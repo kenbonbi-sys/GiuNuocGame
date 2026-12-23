@@ -12,7 +12,9 @@ const a = process.argv.slice(2), opt = (k, d) => { const i = a.indexOf('--' + k)
 const out = a[0], [W, H] = opt('size', '1920x1080').split('x').map(Number), fps = +opt('fps', 60), workers = +opt('workers', 4), base = 'http://localhost:3000/'
 const stills = a.includes('--stills') ? +opt('stills', 2) : 0, dir = stills ? a[a.indexOf('--stills') + 2] : mkdtempSync(join(tmpdir(), 'gn-film-'))
 mkdirSync(dir, { recursive: true }); if (!stills) mkdirSync(dirname(out), { recursive: true })
-const poem = JSON.parse(readFileSync('src/audio/rec/poem.json', 'utf8')), END = poem.hit + 4.4, N = Math.floor(END * 60)
+const poem = JSON.parse(readFileSync('src/audio/rec/poem.json', 'utf8')), END = poem.hit + 4.4
+// how often the film itself is moved on: 60 times a second, or as often as pictures are asked for
+const RATE = Math.max(60, fps), N = Math.floor(END * RATE)
 const t0 = Date.now(), say = (...m) => console.log(((Date.now() - t0) / 1000).toFixed(0) + 's', ...m)
 
 async function open(w, h) {
@@ -40,9 +42,9 @@ async function shoot(from, to, step) {
       g.start(); document.querySelector('.tho-bo').style.display = 'none'
       const born = new Map()
       window.play = (a, b) => { for (let i = a; i < b; i++) {
-        t = i / 60; f(1 / 60)
+        t = i / ${RATE}; f(1 / ${RATE})
         // the page's own transitions keep the film's time, not the clock on the wall
-        for (const q of document.getAnimations()) { if (!born.has(q)) { born.set(q, i); q.pause() } q.currentTime = Math.min((i - born.get(q)) * 1000 / 60, (q.effect?.getComputedTiming().endTime ?? 1e9) - 0.01) }
+        for (const q of document.getAnimations()) { if (!born.has(q)) { born.set(q, i); q.pause() } q.currentTime = Math.min((i - born.get(q)) * 1000 / ${RATE}, (q.effect?.getComputedTiming().endTime ?? 1e9) - 0.01) }
       } return giuNuoc.now }
     })()`)
     for (let i = 0; i < from; i += 60) await page.evaluate(`play(${i}, ${Math.min(i + 60, from)})`)
@@ -70,7 +72,7 @@ async function listen(file) {
       for (let i = 0; i * HOP < sec; i++) void ctx.suspend(i * HOP).then(() => {
         try {
           const now = e.tracks.poem()
-          for (; now >= 0 && n / 60 <= now && n < ${N}; n++) { film.update(n / 60, 1 / 60); sim.step(film.pace / 60); for (const q of sim.drain()) e.on(q) }
+          for (; now >= 0 && n / ${RATE} <= now && n < ${N}; n++) { film.update(n / ${RATE}, 1 / ${RATE}); sim.step(film.pace / ${RATE}); for (const q of sim.drain()) e.on(q) }
           e.update(HOP, sim.s, { x: view.film?.x ?? 0, z: view.film?.z ?? 0 })
         } catch (err) { if (!wrong++) console.error(err) }
         void ctx.resume()
@@ -85,12 +87,12 @@ async function listen(file) {
   } finally { await close() }
 }
 
-const step = stills ? Math.round(60 / stills) : Math.round(60 / fps), part = Math.ceil(N / step / workers) * step
+const step = stills ? Math.round(RATE / stills) : Math.round(RATE / fps), part = Math.ceil(N / step / workers) * step
 const jobs = Array.from({ length: workers }, (_, i) => shoot(i * part, Math.min(N, (i + 1) * part), step).then(() => say('pictures', i + 1, 'of', workers)))
 if (stills) { await Promise.all(jobs); say('stills in', dir) } else {
   const pcm = join(dir, 'sound.pcm')
   await Promise.all([...jobs, listen(pcm)])
-  execFileSync('ffmpeg', ['-v', 'error', '-y', '-framerate', String(60 / step), '-i', join(dir, 'f%05d.jpg'), '-f', 's16le', '-ar', '48000', '-ac', '2', '-i', pcm,
+  execFileSync('ffmpeg', ['-v', 'error', '-y', '-framerate', String(RATE / step), '-i', join(dir, 'f%05d.jpg'), '-f', 's16le', '-ar', '48000', '-ac', '2', '-i', pcm,
     '-c:v', 'libx264', '-preset', 'medium', '-crf', '23', '-pix_fmt', 'yuv420p', '-vf', 'scale=out_color_matrix=bt709:out_range=tv', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709',
     '-af', `afade=t=out:st=${(END - 0.9).toFixed(2)}:d=0.9`, '-c:a', 'aac', '-b:a', '256k', '-movflags', '+faststart', '-shortest', out])
   rmSync(dir, { recursive: true, force: true }); say('done', out)

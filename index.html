@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Giữ Nước</title>
+<meta name="claude:search" content="Giữ Nước là game thủ thành Việt Nam chơi ngay trên trình duyệt. Ban ngày nhặt tre, đá, đồng để dựng làng trên mặt trống đồng Đông Sơn. Ban đêm dùng nỏ thần, súng thần cơ, bãi cọc Bạch Đằng và phép của Sơn Tinh để chặn quân Thủy Tinh theo con nước tràn lên.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#f1e2bf">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='31' fill='%23221510'/%3E%3Ccircle cx='32' cy='32' r='26.5' fill='none' stroke='%23d9a441' stroke-width='2'/%3E%3Ccircle cx='32' cy='32' r='20.5' fill='none' stroke='%23d9a441' stroke-width='4' stroke-dasharray='2.6 2.76'/%3E%3Cpath d='M47.0 32.0L37.8 33.3L45.5 38.5L36.7 35.7L41.4 43.7L34.6 37.4L35.3 46.6L32.0 38.0L28.7 46.6L29.4 37.4L22.6 43.7L27.3 35.7L18.5 38.5L26.2 33.3L17.0 32.0L26.2 30.7L18.5 25.5L27.3 28.3L22.6 20.3L29.4 26.6L28.7 17.4L32.0 26.0L35.3 17.4L34.6 26.6L41.4 20.3L36.7 28.3L45.5 25.5L37.8 30.7Z' fill='%23e2492f'/%3E%3C/svg%3E">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #f1e2bf; overscroll-behavior: none; }
+  #c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
+  #boot { position: fixed; inset: 0; z-index: 50; display: grid; place-content: center; justify-items: center; gap: 22px; background: #f1e2bf; color: #3a2a20; font: 600 17px/1.5 'Be Vietnam Pro', system-ui, sans-serif; text-align: center; transition: opacity .7s ease; }
+  #boot.done { opacity: 0; pointer-events: none; }
+  #boot svg { width: 132px; height: 132px; animation: turn 9s linear infinite; }
+  #boot p { margin: 0; max-width: 30ch; }
+  @keyframes turn { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { #boot svg { animation: none; } #boot { transition: none; } }
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Khung cảnh game Giữ Nước"></canvas>
+<div id="ui"></div>
+<div id="boot" role="status">
+  <svg viewBox="-50 -50 100 100" fill="none" stroke="#3a2a20" aria-hidden="true">
+    <circle r="47" stroke-width="2"/><circle r="41" stroke-width="1"/><circle r="30" stroke-width="1"/>
+    <path id="sun" fill="#c8432b" stroke="none" d=""/>
+    <circle r="35.5" stroke-width="4" stroke-dasharray="2.2 5.76"/>
+  </svg>
+  <p id="boot-text">Đang căng mặt trống…</p>
+</div>
+<script>
+  // the fourteen-ray sun of the bronze drums
+  (function () {
+    var d = '', n = 14;
+    for (var i = 0; i < n * 2; i++) { var a = i / (n * 2) * Math.PI * 2, r = i % 2 ? 9 : 26; d += (i ? 'L' : 'M') + (Math.cos(a) * r).toFixed(2) + ' ' + (Math.sin(a) * r).toFixed(2); }
+    document.getElementById('sun').setAttribute('d', d + 'Z');
+  })();
+</script>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

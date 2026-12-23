@@ -1,0 +1,338 @@
+/**
+ * Thủ lĩnh, the young chieftain: the one figure the player watches all game long. From the play camera one sees a red
+ * cloak with a gold sun, a fan of gold feathers and a red beak that tells where the face is; all the rest is for close-ups.
+ *
+ * Each frame the state picks a pose for the legs and one for the arms, both write joint values into `pose.goal`, and
+ * whatever gap a change of pose leaves melts away. Hands and feet are then reached with two-bone limbs, so a weapon
+ * always sits in both fists and a foot on the ground stays where it is.
+ */
+import * as THREE from 'three'
+import { uber } from '../render/uber.ts'
+import type { Hero, Weapon } from '../core/types.ts'
+import type { HeroPuppet } from './types.ts'
+import { TAU, clamp, damp, lerp, smooth, wrapAngle } from '../core/math.ts'
+import { Pose, aim, elbow, key, type Track } from './boss/kit.ts'
+import { BONE, JOINT, flap, foot, foreArm, head, hips, shin, thigh, torso, upperArm } from './hero/figure.ts'
+import { Cloak, Feathers, type Fall } from './hero/soft.ts'
+import { ARMS, axe, type Arm, type Hold } from './hero/arms.ts'
+import { Horse, SADDLE, STIRRUP } from './hero/horse.ts'
+
+/** Seconds between two strokes of the axe: the beat of the gathering rules (GATHER_EVERY in sim/hero.ts). */
+const STROKE = 0.36
+/**
+ * Weight of the lines inside the figure. The hero is some 70 pixels tall and made of many small parts: at full weight
+ * the ink would swallow the colours. The outline stays strong all the same, it takes its weight from the ground.
+ */
+const INK = 0.5
+/** The last part of being down, when the hero is back at the drum and gets up. */
+const RISE = 0.6
+
+const JOINTS = [
+  'hx', 'hy', 'hz', 'hp', 'hw', 'hr', // hips: place, then pitch, yaw, roll
+  'tp', 'tw', 'tr', 'np', 'nw', 'nr', // chest and head, turned in the space of the group
+  'lx', 'ly', 'lz', 'lp', 'rx', 'ry', 'rz', 'rp', 'fw', 'knee', // feet (left, right), their yaw, knees outward
+  'bx', 'by', 'bz', 'gp', 'gw', 'gr', 'ep', 'ew', 'er', // right fist; how weapon and axe sit in it
+  'ax', 'ay', 'az', 'both', 'elbow', // left fist when it is free; 1 = it holds the weapon too; elbows outward
+  'wrap', 'out', 'open', // cloak and feathers
+] as const
+type Joint = (typeof JOINTS)[number]
+
+/** One stroke of the axe, 0..1. It lands at 0: a flat swing from far right, so that it sweeps a wide arc on the screen. */
+const CHOP = {
+  turn: [[0, 0.25], [0.1, 0.5], [0.44, -1.85], [0.6, -2.05], [1, 0.25, 'in']],
+  cock: [[0, 0.1], [0.1, 0.35], [0.42, -0.7], [0.62, -1.0], [0.88, -0.6], [1, 0.1]],
+  y: [[0, 1.12], [0.12, 1.04], [0.5, 1.72], [0.62, 1.76], [1, 1.12, 'in']],
+  chest: [[0, 0.4], [0.1, 0.52], [0.48, -0.7], [0.62, -0.82], [1, 0.4, 'in']],
+  bow: [[0, 0.36], [0.12, 0.4], [0.5, 0.0], [0.62, -0.04], [1, 0.36, 'in']],
+} satisfies Record<string, Track>
+
+export function makeHero(): HeroPuppet {
+  const group = new THREE.Group(), mat = uber({ who: 2 })
+  const inked = new Set<THREE.BufferGeometry>()
+  const put = (geo: THREE.BufferGeometry, to: THREE.Object3D = group) => {
+    const m = new THREE.Mesh(geo, mat)
+    if (!inked.has(geo)) { inked.add(geo); const a = geo.attributes.aLine.array; for (let i = 0; i < a.length; i++) a[i] *= INK }
+    m.frustumCulled = false; m.rotation.order = 'YXZ'
+    to.add(m)
+    return m
+  }
+  const mHips = put(hips().build()), mChest = put(torso().build()), mHead = put(head().build())
+  const panel = flap().build(), mFront = put(panel, mHips), mBack = put(panel, mHips)
+  mBack.rotation.y = Math.PI
+  const gThigh = thigh().build(), gShin = shin().build(), gFoot = foot().build(), gUpper = upperArm().build()
+  const legs = [1, -1].map(s => ({ s, a: put(gThigh), b: put(gShin), c: put(gFoot) }))
+  const arms = [1, -1].map(s => ({ s, a: put(gUpper), b: put(foreArm(s).build()) }))
+  const cloak = new Cloak(), feathers = new Feathers()
+  put(cloak.live.geo); put(feathers.live.geo)
+  const mAxe = put(axe()), horse = new Horse()
+  group.add(horse.group)
+
+  // weapons are built when first carried
+  interface Gun extends Arm { root: THREE.Group; cord: THREE.Mesh | null }
+  const rack = new Map<Weapon, Gun>()
+  const gunFor = (w: Weapon) => {
+    let u = rack.get(w)
+    if (!u) {
+      const a = ARMS[w](), root = new THREE.Group()
+      put(a.geo, root)
+      const cord = a.string ? put(a.string.geo, root) : null
+      if (cord) cord.position.set(...a.string!.at)
+      group.add(root)
+      rack.set(w, (u = { ...a, root, cord }))
+    }
+    return u
+  }
+  let kind: Weapon = 'no', gun = gunFor(kind), swap = 9
+
+  // ---- what lives between frames
+  const pose = new Pose<Joint>(JOINTS), g = pose.goal
+  const vel = new THREE.Vector2(), last = new THREE.Vector3(), hipAt = new THREE.Vector3()
+  const fall: Fall = { torso: mChest.matrix, hips: hipAt, wrap: 1.3, out: 0.36, floor: 0.05, gust: 0 }
+  let t = 0, state = '', rate = 13, fresh = true, gait = 0, pace = 0, wet = 0, course = 0, back = false, due = 0, stow = 1, saddle = 0, since = 0
+
+  // ---- poses
+
+  /** Feet and hips: standing, walking, running, in any direction whatever the chest is doing. */
+  const travel = (h: Hero) => {
+    const go = smooth(0.2, 1.4, pace), run = smooth(1.2, 6.8, pace), duty = lerp(0.6, 0.31, run), half = stride(run) * duty * 0.5 * go
+    const c = Math.cos(course), s = Math.sin(course), twist = Math.cos(gait * TAU) * go
+    for (const [i, k] of [[0, 1], [1, -1]] as const) {
+      const f = frac(gait + i * 0.5), down = f < duty, q = down ? f / duty : (f - duty) / (1 - duty)
+      const z = down ? half * (1 - 2 * q) : half * (-1 + 2 * smooth(0, 1, q)) + run * 0.1 * Math.sin(q * Math.PI)
+      const y = down ? 0 : key(q, STEP.y) * lerp(0.2, 0.52, run) * go * (1 + wet * 0.3)
+      const p = (down ? key(q, STEP.roll) : key(q, STEP.kick)) * lerp(0.55, 1, run) * go
+      const side = k * lerp(0.23, 0.15, run), x = side * c + z * s, zz = z * c - side * s + k * 0.05 * (1 - go)
+      if (i) { g.rx = x; g.ry = y; g.rz = zz; g.rp = p } else { g.lx = x; g.ly = y; g.lz = zz; g.lp = p }
+    }
+    const beat = Math.cos((gait - duty / 2) * TAU * 2) * go
+    g.fw = course; g.knee = 0.22
+    g.hx = 0; g.hz = -0.03 * run
+    g.hy = JOINT.waist - 0.02 - 0.05 * run * go - beat * lerp(-0.025, 0.115, run) - wet * 0.03 + (1 - go) * 0.012 * Math.sin(t * 2.2)
+    g.hp = 0.08 * run * go; g.hw = clamp(course * 0.6, -0.8, 0.8) - twist * lerp(0.12, 0.22, run); g.hr = Math.sin(gait * TAU) * go * lerp(0.05, 0.04, run) * (1 + wet)
+    // the chest leans into the run, whichever way it goes, and turns against the hips
+    const lean = lerp(0.03, 0.3, run) * go * (back ? -0.4 : 1) + wet * 0.12
+    g.tp = lean * c + 0.03 * beat * run; g.tr = -lean * s * 0.8 + Math.sin(gait * TAU) * go * (0.03 + wet * 0.09); g.tw = twist * lerp(0.1, 0.24, run)
+    g.np = -0.1 - 0.05 * beat * run; g.nw = 0; g.nr = -g.tr * 0.5
+    g.wrap = lerp(1.32, 1.12, run); g.out = 0.36; g.open = lerp(1, 0.86, run)
+    // a look around when there is nothing to do
+    if (go < 0.5 && h.gather < 0) {
+      const n = t * 0.23, hold = smooth(0.1, 0.2, n % 1) * (1 - smooth(0.7, 0.82, n % 1)), to = [0.55, -0.4, 0, -0.65, 0.3][Math.floor(n) % 5]
+      g.nw += hold * to * (1 - go * 2); g.nr += hold * to * 0.12
+    }
+    return twist
+  }
+
+  /** Day: the axe in the right hand, both arms swinging. In deep water they are held clear of it. */
+  const stroll = (twist: number) => {
+    const run = smooth(1.2, 6.8, pace), go = smooth(0.2, 1.4, pace), high = Math.abs(twist)
+    g.bx = -lerp(0.62, 0.56, run); g.by = lerp(0.98, 1.2, go) + 0.12 * high * run; g.bz = 0.12 + twist * lerp(0.2, 0.46, run)
+    g.ax = lerp(0.6, 0.5, run); g.ay = lerp(0.96, 1.22, go) + 0.14 * high * run; g.az = 0.1 - twist * lerp(0.2, 0.52, run)
+    g.ep = 1.3 - twist * 0.25 * run; g.ew = -0.22; g.er = 0.1
+    g.elbow = 0.5; g.both = 0
+    if (wet > 0.01) {
+      const s = Math.sin(gait * TAU) * 0.12
+      g.bx = lerp(g.bx, -0.86, wet); g.by = lerp(g.by, 2.02 + s, wet); g.bz = lerp(g.bz, 0.22, wet); g.ep = lerp(g.ep, 0.5, wet); g.ew = lerp(g.ew, -0.9, wet)
+      g.ax = lerp(g.ax, 0.9, wet); g.ay = lerp(g.ay, 1.92 - s, wet); g.az = lerp(g.az, 0.18, wet); g.elbow = lerp(g.elbow, 1.2, wet)
+    }
+  }
+
+  const carry = (o: Hold) => { g.bx = o[0]; g.by = o[1]; g.bz = o[2]; g.gp = -o[3]; g.gw = o[4]; g.gr = 0; g.both = 1; g.elbow = 0.75 }
+  /** Night: the weapon across the body, ready to come up. */
+  const ready = (twist: number) => {
+    carry(gun.ready)
+    const run = smooth(1.2, 6.8, pace)
+    g.by += 0.05 * Math.cos(gait * TAU * 2) * run; g.gw += twist * 0.16; g.bx += twist * 0.05; g.gp += 0.05 * Math.sin(gait * TAU * 2) * run
+    g.tw -= 0.3
+    if (wet > 0.01) { g.by = lerp(g.by, 2.0, wet); g.bz = lerp(g.bz, 0.42, wet); g.gp = lerp(g.gp, -0.12, wet); g.gw = lerp(g.gw, 0.75, wet); g.elbow = lerp(g.elbow, 1.1, wet) }
+  }
+  /** Weapon up and level. The shot throws it back; the body takes it in the shoulders and the hips. */
+  const shooting = (h: Hero) => {
+    carry(gun.aim)
+    // the repeater kicks once for each of its three bolts
+    const s = kind === 'lienChau' && h.sinceShot < 0.21 ? h.sinceShot % 0.07 : h.sinceShot
+    const [dz, up, body, long] = gun.kick, k = clamp(1 - s / long) ** 2, still = 1 - smooth(0.2, 1.4, pace)
+    g.bz -= dz * k; g.by += up * k * 0.12; g.gp -= up * k
+    g.tw = -0.42 + g.tw * 0.5; g.tp = g.tp * 0.7 + 0.06 - body * k; g.np = -0.06 - body * k * 0.3; g.nw = 0; g.nr = 0
+    g.hz -= dz * k * 0.3; g.hy -= 0.06 * still
+    // a firing stance: left foot forward
+    g.lz += 0.26 * still; g.rz -= 0.24 * still; g.rx -= 0.06 * still; g.lx += 0.04 * still
+    if (wet > 0.01) { g.by += wet * 0.42; g.elbow = lerp(g.elbow, 1.1, wet) }
+  }
+  const chopping = () => {
+    const k = 1 - due / STROKE, a = key(k, CHOP.turn), haft = a + key(k, CHOP.cock), still = 1 - smooth(0.2, 1.4, pace), bow = key(k, CHOP.bow)
+    g.tw = key(k, CHOP.chest); g.tp = bow; g.np = 0.12 - bow * 0.3; g.nw = 0; g.nr = 0
+    g.bx = -0.08 + Math.sin(a) * 0.74; g.by = key(k, CHOP.y); g.bz = Math.cos(a) * 0.74
+    g.ep = 0; g.ew = Math.PI / 2 + haft; g.er = Math.PI / 2 - 0.12
+    g.ax = lerp(0.7, 0.36, smooth(0.35, -0.7, g.tw)); g.ay = 1.36; g.az = lerp(-0.12, 0.62, smooth(0.35, -0.7, g.tw)); g.both = 0; g.elbow = 0.8
+    g.hw += g.tw * 0.4; g.hy -= (0.04 + bow * 0.14) * still; g.hz += (bow - 0.15) * 0.25 * still
+    g.lz += 0.24 * still; g.rz -= 0.2 * still; g.rx -= 0.1 * still; g.lx += 0.08 * still
+  }
+  const riding = (armed: boolean) => {
+    const y = SADDLE + horse.bob * 1.1
+    g.hx = 0; g.hy = y + 0.14; g.hz = -0.12; g.hp = 0.2 + horse.pitch * 0.6; g.hw = 0; g.hr = 0
+    g.tp = 0.52 + horse.pitch * 0.3; g.tw = armed ? -0.15 : -0.3; g.tr = 0; g.np = 0.02; g.nw = 0; g.nr = 0
+    g.lx = STIRRUP[0]; g.rx = -STIRRUP[0]; g.ly = g.ry = STIRRUP[1] + horse.bob * 0.8 - BONE.sole; g.lz = g.rz = STIRRUP[2] - 0.2; g.lp = g.rp = -0.25; g.fw = 0; g.knee = 1.5
+    g.ax = 0.14; g.ay = y + 0.62; g.az = 0.78; g.both = 0; g.elbow = 0.7
+    if (armed) { g.bx = -0.6; g.by = y + 0.72; g.bz = 0.34; g.gp = 0.04; g.gw = 0; g.gr = 0 } else {
+      g.bx = -0.72; g.by = y + 1.62; g.bz = -0.12; g.ep = -0.75; g.ew = -0.35; g.er = 0.2
+    }
+    g.wrap = 1.0; g.out = 0.55; g.open = 0.62
+  }
+  /** On one knee behind the planted weapon, then slowly down until there is little left to see but the cloak. */
+  const fallen = () => {
+    const k = smooth(0.35, 1.9, since), breath = Math.sin(t * 1.7) * 0.012
+    g.hx = -0.02; g.hy = lerp(0.56, 0.42, k) + breath; g.hz = lerp(-0.1, -0.16, k); g.hp = lerp(0.2, 0.4, k); g.hw = 0; g.hr = 0.05
+    g.tp = lerp(0.62, 1.02, k) - breath; g.tw = 0.1; g.tr = lerp(0.05, 0.14, k); g.np = lerp(0.85, 1.12, k); g.nw = 0.1; g.nr = 0.12
+    g.lx = 0.27; g.ly = 0; g.lz = 0.26; g.lp = 0; g.rx = -0.24; g.ry = 0.02; g.rz = -0.62; g.rp = 1.25; g.fw = 0; g.knee = 0.35
+    g.bx = lerp(-0.36, -0.3, k); g.by = lerp(0.92, 0.42, k); g.bz = lerp(0.52, 0.66, k); g.gp = lerp(-1.35, -0.25, k); g.gw = lerp(0, 0.9, k); g.gr = 0
+    g.ep = lerp(0.1, 1.2, k); g.ew = 0.4; g.er = 0
+    g.ax = 0.34; g.ay = lerp(0.72, 0.36, k); g.az = lerp(0.5, 0.62, k); g.both = 0; g.elbow = 0.5
+    g.wrap = 2.35; g.out = 0.52; g.open = 1.12
+  }
+
+  // ---- from joint values to meshes
+
+  const place = (p: Record<Joint, number>) => {
+    mHips.position.set(p.hx, p.hy, p.hz); mHips.rotation.set(p.hp, p.hw, p.hr); mHips.updateMatrix()
+    mChest.position.copy(mHips.position); mChest.rotation.set(p.tp, p.tw, p.tr); mChest.updateMatrix()
+    mHead.position.set(...JOINT.neck).applyMatrix4(mChest.matrix); mHead.rotation.set(p.np, p.nw, p.nr); mHead.updateMatrix()
+    let ahead = 0, behind = 0
+    legs.forEach((L, i) => {
+      A.set(JOINT.hip[0] * L.s, JOINT.hip[1], JOINT.hip[2]).applyMatrix4(mHips.matrix)
+      const [x, y, z, tip] = i ? [p.rx, p.ry, p.rz, p.rp] : [p.lx, p.ly, p.lz, p.lp], yaw = p.fw + L.s * 0.14
+      // heel up turns about the ball of the foot, toes up about the heel
+      const ball = tip > 0 ? 0.2 : -0.1, rise = ball - ball * Math.cos(tip), lift = Math.sin(tip) * ball
+      const dz = rise + BONE.sole * Math.sin(tip)
+      B.set(x + Math.sin(yaw) * dz, y + BONE.sole * Math.cos(tip) + lift, z + Math.cos(yaw) * dz)
+      const stretch = elbow(A, B, BONE.thigh, BONE.shin, P.set(L.s * p.knee + Math.sin(p.fw), 0.15, Math.cos(p.fw)), E)
+      L.a.position.copy(A); aim(L.a, D.subVectors(A, E), FWD); L.b.position.copy(E); aim(L.b, D.subVectors(E, B), FWD)
+      L.a.scale.y = L.b.scale.y = Math.max(1, stretch)
+      L.c.position.copy(B); L.c.rotation.set(tip, yaw, 0)
+      const swing = Math.atan2(E.z - A.z, A.y - E.y)
+      ahead = Math.max(ahead, swing); behind = Math.min(behind, swing)
+    })
+    // the kilt gives way to the knee in front and trails behind
+    mFront.rotation.x = -Math.max(0, ahead * 0.92 + p.hp); mBack.rotation.x = Math.min(0, behind * 0.7 + p.hp - 0.03 * Math.min(pace, 8))
+  }
+  const reach = (i: number, to: THREE.Vector3, out: number) => {
+    const L = arms[i]
+    A.set(JOINT.shoulder[0] * L.s, JOINT.shoulder[1], JOINT.shoulder[2]).applyMatrix4(mChest.matrix)
+    const stretch = elbow(A, to, BONE.upper, BONE.fore, P.set(L.s * out, -0.5, -0.7), E)
+    L.a.position.copy(A); aim(L.a, D.subVectors(A, E), FWD); L.b.position.copy(E); aim(L.b, D.subVectors(E, to), FWD)
+    L.a.scale.y = L.b.scale.y = clamp(stretch, 1, 1.12)
+  }
+  /** Weapon and axe trade places between hand, back and belt; `stow` 1 = the weapon is slung. */
+  const hold = (p: Record<Joint, number>, h: Hero, dt: number) => {
+    const e = smooth(0, 1, stow), { p: at, out, down } = cloak.seat
+    HAND.set(p.bx, p.by, p.bz)
+    Q.setFromEuler(EU.set(p.gp, p.gw, p.gr, 'YXZ'))
+    // on the back: belly to the cloth, nose up over the left shoulder
+    D.copy(down).multiplyScalar(-0.62).addScaledVector(P.crossVectors(down, out), 0.78).normalize(); P.crossVectors(out, D).normalize(); E.crossVectors(D, P)
+    Q2.setFromRotationMatrix(M.makeBasis(P, E, D))
+    B.copy(at).addScaledVector(D, -gun.sling)
+    gun.root.position.lerpVectors(HAND, B, e).addScaledVector(out, Math.sin(e * Math.PI) * 0.4)
+    gun.root.quaternion.slerpQuaternions(Q, Q2, e)
+    swap += dt
+    gun.root.scale.setScalar(key(swap, [[0, 0.2], [0.16, 1.25, 'out'], [0.34, 1]]))
+    if (gun.cord) {
+      // drawn again slowly after the shot; let go, string and bolt lie flat on the bow
+      const every = kind === 'no' ? 0.62 : 0.72, d = stow > 0.5 ? 0 : smooth(0.3, 0.82, h.sinceShot / every)
+      gun.cord.scale.z = Math.max(0.01, gun.string!.pull * d)
+    }
+    // the axe: from the belt, head down along the left thigh and under the cloak, to the fist
+    Q.setFromEuler(EU.set(p.ep, p.ew, p.er, 'YXZ'))
+    A.set(0.42, 0.14, 0).applyMatrix4(mHips.matrix)
+    Q2.setFromEuler(EU.set(Math.PI + 0.12, p.hw + 0.15, -0.1, 'YXZ'))
+    mAxe.position.lerpVectors(A, HAND, e); mAxe.quaternion.slerpQuaternions(Q2, Q, e)
+  }
+
+  return {
+    group, height: 4.2,
+    update(dt, h, night) {
+      t += dt; since += dt
+      if (h.weapon !== kind) {
+        gun.root.visible = false; kind = h.weapon; gun = gunFor(kind); gun.root.visible = true
+        swap = fresh ? 9 : 0
+      }
+      // ---- where to, how fast
+      const yaw = h.face, dx = h.x - last.x, dz = h.z - last.z, jump = fresh || dx * dx + dz * dz > 6
+      if (jump) vel.set(0, 0)
+      else if (dt > 0) { vel.x = damp(vel.x, dx / dt, 16, dt); vel.y = damp(vel.y, dz / dt, 16, dt) }
+      last.set(h.x, h.y, h.z)
+      pace = damp(pace, h.dash > 0 ? 8 : h.speed, 15, dt)
+      wet = damp(wet, smooth(0.45, 1.35, h.wade), 6, dt)
+      if (vel.lengthSq() > 0.3) {
+        const way = wrapAngle(Math.atan2(vel.x, vel.y) - yaw)
+        back = Math.abs(way) > (back ? 1.75 : 2.05)
+        course += wrapAngle((back ? wrapAngle(way + Math.PI) : way) - course) * (1 - Math.exp(-14 * dt))
+      } else course = damp(course, 0, 10, dt)
+      gait = frac(gait + ((back ? -1 : 1) * Math.max(h.dash > 0 ? 0 : h.speed, pace * 0.3) * dt) / stride(smooth(1.2, 6.8, pace)))
+      due -= dt
+
+      // ---- which pose
+      const down = h.down > RISE, ride = h.dash > 0 && !down, work = h.gather >= 0 && !ride && !down
+      const armed = !work && (night > 0.5 || h.sinceShot < 1), aims = armed && h.sinceShot < 1.1 && !ride && !down
+      if (work && due <= 0) due = STROKE
+      const now = down ? 'nga' : ride ? 'cuoi' : work ? 'chat' : aims ? 'ngam' : armed ? 'cam' : 'di'
+      const change = now !== state
+      if (change) {
+        rate = now === 'ngam' || now === 'chat' ? 32 : now === 'nga' ? 9 : state === 'nga' ? 8 : now === 'cuoi' ? 20 : 13
+        state = now; since = 0
+      }
+      const twist = travel(h)
+      if (down) fallen()
+      else if (ride) riding(armed)
+      else if (work) chopping()
+      else if (aims) shooting(h)
+      else if (armed) ready(twist)
+      else stroll(twist)
+      pose.step(dt, change, rate)
+      const p = pose.now
+      // a flinch on top of everything
+      const hurt = clamp(1 - h.hurtT / 0.12), ouch = Math.exp(-h.hurtT * 9) * 0.16
+      p.tp -= ouch; p.np -= ouch * 0.8
+
+      group.position.set(h.x, h.y, h.z)
+      group.rotation.y = yaw
+      horse.update(dt, ride, group.position, yaw, Math.max(h.speed, 9), hurt)
+      saddle = damp(saddle, ride ? 1 : 0, ride ? 18 : 7, dt)
+
+      place(p)
+      stow = fresh ? (armed ? 0 : 1) : clamp(stow + (armed || (down && stow < 0.5) ? -dt : dt) / 0.24)
+      hipAt.copy(mHips.position)
+      fall.wrap = p.wrap; fall.out = p.out; fall.gust = Math.min(h.speed, 14)
+      fall.floor = Math.max(0.05, h.wade > 0.15 ? h.wade + 0.03 : 0, saddle * (SADDLE - 0.05))
+      cloak.step(dt, group.position, yaw, fall)
+      hold(p, h, dt)
+      reach(1, HAND, p.elbow)
+      B.set(...gun.fore).applyQuaternion(gun.root.quaternion).add(gun.root.position)
+      A.set(p.ax, p.ay, p.az); A.lerp(B, p.both * (1 - smooth(0, 1, stow)))
+      LEFT.copy(A); reach(0, LEFT, p.elbow)
+      feathers.step(dt, mHead.matrix, yaw, vel.x, vel.y, p.open)
+
+      // carried back to the drum by its spirit: burn out here, light up there
+      const gone = h.down > RISE ? smooth(1.05, RISE + 0.03, h.down) : smooth(0.32, RISE, h.down)
+      mat.uniforms.uA.value.set(hurt * 0.9, (t * 11) % TAU, 1e-6, gone)
+      fresh = false
+    },
+    muzzle(out) {
+      gun.root.updateWorldMatrix(true, false)
+      return out.set(...gun.mouth).applyMatrix4(gun.root.matrixWorld)
+    },
+  }
+}
+
+const frac = (v: number) => v - Math.floor(v)
+/** Length of a full cycle of two steps, from a walk to a run. */
+const stride = (run: number) => lerp(1.55, 3.3, run)
+const STEP = {
+  /** height of the swinging foot, 0..1 of its swing: heel kicked up behind, knee driven through */
+  y: [[0, 0], [0.28, 1], [0.68, 0.66], [1, 0]],
+  /** foot on the ground: lands on the heel, rolls off the ball */
+  roll: [[0, -0.24], [0.2, 0], [0.5, 0], [1, 0.8]],
+  kick: [[0, 0.8], [0.26, 1.25], [0.66, 0.2], [0.88, -0.35], [1, -0.24]],
+} satisfies Record<string, Track>
+
+const A = new THREE.Vector3(), B = new THREE.Vector3(), D = new THREE.Vector3(), E = new THREE.Vector3(), P = new THREE.Vector3()
+const HAND = new THREE.Vector3(), LEFT = new THREE.Vector3(), FWD = new THREE.Vector3(0, 0, 1)
+const Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), EU = new THREE.Euler(), M = new THREE.Matrix4()

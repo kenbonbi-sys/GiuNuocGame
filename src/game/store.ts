@@ -1,0 +1,9 @@
+/** localStorage that never throws: a private window or a full disk just means nothing is remembered. */
+const key = (k: string) => 'giu-nuoc.' + k
+export const store = {
+  get<T>(k: string): T | null {
+    try { const v = localStorage.getItem(key(k)); return v === null ? null : (JSON.parse(v) as T) } catch { return null }
+  },
+  set(k: string, v: unknown) { try { localStorage.setItem(key(k), JSON.stringify(v)) } catch { /* not remembered */ } },
+  drop(k: string) { try { localStorage.removeItem(key(k)) } catch { /* nothing to drop */ } },
+}

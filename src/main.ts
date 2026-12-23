@@ -1,0 +1,27 @@
+import './fonts.css'
+import { Game } from './game/game.ts'
+
+const boot = document.getElementById('boot')!, say = document.getElementById('boot-text')!
+const paint = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)))
+
+async function open() {
+  await paint()
+  // the damage numbers and the logo are drawn with these
+  const fonts = ['700 32px "Phudu Variable"', '400 16px "Be Vietnam Pro"', '700 16px "Be Vietnam Pro"'].map(f => document.fonts.load(f, 'Giữ Nước'))
+  await Promise.race([Promise.allSettled(fonts), new Promise(r => setTimeout(r, 2500))])
+  const game = new Game(document.getElementById('c') as HTMLCanvasElement, document.getElementById('ui')!)
+  game.frame(0.016)
+  await paint()
+  game.run()
+  boot.classList.add('done')
+  setTimeout(() => boot.remove(), 800)
+  Object.assign(globalThis, { giuNuoc: game, __ready: true })
+}
+
+open().catch(err => {
+  console.error(err)
+  const gl = document.createElement('canvas').getContext('webgl2')
+  say.textContent = gl
+    ? 'Game không mở được. Tải lại trang thử xem.'
+    : 'Trình duyệt này chưa bật đồ họa 3D (WebGL 2). Mở bằng Chrome, Edge, Safari hoặc Firefox bản mới rồi thử lại.'
+})

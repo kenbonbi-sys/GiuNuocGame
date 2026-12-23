@@ -1,0 +1,19 @@
+# cài đặt và bản dựng
+node_modules
+dist
+dist-web
+
+# ảnh thử, video xuất ra
+.shots
+video
+
+# bản nhạc cũ và bản thu dự phòng
+audio-src/ban-cu-nhip-nhanh
+audio-src/ban-khac
+
+# ghi chú làm việc và ảnh tham khảo, chỉ để ở máy
+docs/CONTRACT.md
+docs/ref
+
+# khóa
+.env*

@@ -1,0 +1,308 @@
+/* Playing. All sizes hang on --u, one design pixel (1440 x 810). Colours and dress come from base.css and skin.ts. */
+.gn { --u: 1px; --t13: max(13px, calc(13.5 * var(--u))); --t15: max(14px, calc(15 * var(--u))); --giay-chu: color-mix(in oklab, #fbf0d6, #ffe7ae var(--m)) }
+.choi, .menu { position: absolute; inset: 0 }
+.ve { position: absolute; inset: 0; width: 100%; height: 100% }
+.xuong { position: absolute; width: 0; height: 0 }
+
+/* printed words */
+.chu { display: block; overflow: visible; width: 100%; height: 1.4em; font: 900 1em/1 var(--fd); filter: url(#gn-dao) }
+.chu text { stroke-linejoin: round }
+.c-giay { fill: var(--vien); stroke: var(--vien); stroke-width: .27em }
+.c-khoi, .c-muc { fill: var(--khoi); stroke: var(--khoi); stroke-width: .115em }
+.c-khoi { transform: translate(.03em, .055em) }
+.c-son { fill: url(#gn-son); opacity: calc(1 - var(--k)) }
+.c-vang { fill: url(#gn-vang); opacity: var(--k) }
+.gn, .sk { --vien: color-mix(in oklab, #f6ead0, #120604 var(--m)); --khoi: color-mix(in oklab, #231d18, #6b130c var(--m)) }
+
+/* pictures of buildings and creatures, cut out of their paper: see cutout.ts */
+.anh { background: center bottom / contain no-repeat }
+.tem { display: block; flex: none; width: calc(36 * var(--u)); height: calc(36 * var(--u)) }
+.bang-chim { display: block; background: var(--ink); -webkit-mask: var(--b-chim) 0 0 / auto 100% repeat-x; mask: var(--b-chim) 0 0 / auto 100% repeat-x }
+
+/* prices */
+.gia { display: flex; justify-content: center; gap: calc(7 * var(--u)) }
+.g { display: flex; align-items: center; gap: calc(2 * var(--u)); font: 700 var(--t15)/1 var(--fd) }
+.g .ic { font-size: max(16px, calc(17 * var(--u))) }
+.g.thieu { color: var(--son) }
+
+/* ---------------------------------------------------------------- top */
+.tren {
+  position: absolute; top: calc(12 * var(--u) + var(--st)); left: calc(16 * var(--u) + var(--sl)); right: calc(16 * var(--u) + var(--sr));
+  display: grid; grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr); align-items: start; column-gap: calc(14 * var(--u));
+}
+.kho { justify-self: start; display: flex; height: calc(46 * var(--u)); padding: 0 calc(8 * var(--u)); align-items: center }
+.o-kho { display: flex; align-items: center; gap: calc(5 * var(--u)); padding: 0 calc(8 * var(--u)); min-width: calc(66 * var(--u)); pointer-events: auto }
+.o-kho .ic { font-size: calc(28 * var(--u)) }
+.o-kho b { font: 800 calc(23 * var(--u))/1 var(--fd) }
+.o-kho + .o-kho { box-shadow: -1.5px 0 0 -0px color-mix(in oklab, var(--ink) 28%, transparent) }
+.o-kho.tang .ic, .o-kho.tang b { animation: nhun .34s var(--e-back) }
+.o-kho.het { animation: lac .42s }
+.o-kho.het b { animation: do-len .9s }
+
+.bang { display: grid; grid-template: 100% / calc(262 * var(--u)) calc(112 * var(--u)) calc(262 * var(--u)); height: calc(84 * var(--u)) }
+.canh { display: flex; flex-direction: column; gap: calc(3 * var(--u)); padding: calc(8 * var(--u)) calc(6 * var(--u)) calc(7 * var(--u)) calc(20 * var(--u)); min-width: 0 }
+.canh.phai { padding: calc(8 * var(--u)) calc(18 * var(--u)) calc(7 * var(--u)) calc(8 * var(--u)) }
+.nhan { font: 700 var(--t15)/1.25 var(--fd); white-space: nowrap }
+.trieu { flex: 1; min-height: 0; position: relative }
+.trieu svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible }
+.t-bac { stroke: var(--dim); stroke-width: 1; stroke-dasharray: 3 3.5; opacity: .7; fill: none }
+.t-nuoc { fill: var(--t-nuoc) } .t-mat { fill: none; stroke: var(--ink); stroke-width: 2.2; stroke-linejoin: round }
+.t-cat { fill: none; stroke: var(--paper); stroke-width: 1.3; stroke-dasharray: 15 5 8 9; opacity: .75 }
+.t-dao { fill: var(--t-giay2); stroke: var(--ink); stroke-width: 1.7; stroke-linejoin: round }
+.t-ngap { fill: var(--t-nuoc); opacity: .82 }
+.t-qua { fill: var(--paper); opacity: 0 } .chay .t-qua { opacity: .62 }
+.t-kim { display: none; stroke: var(--son); stroke-width: 2; fill: var(--son) } .chay .t-kim { display: block } circle.t-kim { stroke: var(--paper) }
+.t-o { stroke: var(--son); stroke-width: 2.4; fill: none; stroke-dasharray: 6 3 }
+
+.mat { position: relative; width: calc(116 * var(--u)); height: calc(116 * var(--u)); margin: calc(-8 * var(--u)) 0 0 calc(-2 * var(--u)); display: grid; place-items: center }
+.vong { position: absolute; inset: 0 }
+.vong circle { fill: none; stroke: var(--son-nen); stroke-width: 7.4 }
+.so { position: relative; font: 900 calc(27 * var(--u))/1 var(--fd); margin-top: calc(-2 * var(--u)) }
+.nang { display: none; position: absolute; font-size: calc(31 * var(--u)) } .cho .nang { display: block }
+.ngay-thu { position: absolute; bottom: calc(-9 * var(--u)); padding: calc(2 * var(--u)) calc(13 * var(--u)) calc(4 * var(--u)); font-weight: 800; font-size: var(--t15); line-height: 1.3; color: var(--giay-chu); white-space: nowrap }
+.mat.gap .so { color: var(--son); animation: dap 1s infinite }
+.mat.dau { animation: lac .3s }
+
+.khach { display: flex; align-items: flex-start; gap: calc(6 * var(--u)) }
+.ngasong { flex: none; width: calc(44 * var(--u)); height: calc(44 * var(--u)); overflow: visible }
+.n-dao { fill: var(--t-tre); stroke: var(--ink); stroke-width: 2.2 } .n-vong { fill: none; stroke: var(--ink); stroke-width: 1.2; opacity: .6 } .n-tam { fill: var(--son) }
+.n-mui { fill: var(--son); stroke: var(--ink); stroke-width: 1.5; stroke-linejoin: round; transform-box: fill-box; transform-origin: 0 50% }
+.ngasong g:not(.co) { display: none }
+.n-mui.vao { animation: thuc .5s 4 }
+.tems { display: flex; flex: 1; min-width: 0; gap: calc(9 * var(--u)); align-items: flex-start }
+.khach-moi { text-align: center } .khach-moi b { display: block; margin-top: calc(1 * var(--u)); font: 700 var(--t13)/1.1 var(--ft) }
+.khach .tem { width: calc(31 * var(--u)); height: calc(30 * var(--u)) }
+.la-trum b { color: var(--son) } .khach .la-trum .tem { width: calc(42 * var(--u)); height: calc(42 * var(--u)); margin-top: calc(-12 * var(--u)) } .da-ha { opacity: .3 }
+
+.nut { justify-self: end; display: flex; gap: calc(8 * var(--u)) }
+.nho-nut { width: max(44px, calc(46 * var(--u))); height: max(44px, calc(46 * var(--u))); display: grid; place-items: center; font-size: calc(26 * var(--u)) }
+.nho-nut:hover .ic { transform: scale(1.12) } .nho-nut:active { transform: translateY(2px) }
+
+.trum { grid-column: 1 / -1; justify-self: center; display: flex; gap: calc(12 * var(--u)); align-items: center; width: calc(470 * var(--u)); height: calc(50 * var(--u)); margin-top: calc(24 * var(--u)); padding: 0 calc(22 * var(--u)) 0 calc(16 * var(--u)) }
+.trum .tem { width: calc(58 * var(--u)); height: calc(58 * var(--u)) }
+.trum-than { flex: 1; min-width: 0 }
+.trum-ten { display: flex; align-items: baseline; gap: calc(9 * var(--u)); white-space: nowrap }
+.trum-ten b { font-weight: 800; font-size: calc(20 * var(--u)); line-height: 1.3 } .trum-ten span { color: var(--dim); font-size: var(--t13) }
+
+/* a splint that burns down, with the last blow still glowing behind it */
+.thanh { position: relative; height: calc(9 * var(--u)); background: color-mix(in oklab, var(--ink) 22%, var(--paper)); outline: calc(1.6 * var(--u)) solid var(--ink) }
+.thanh i { position: absolute; inset: 0; background: var(--son-nen); transform-origin: 0 50%; transform: scaleX(var(--v, 1)) }
+.thanh .sau { background: var(--t-vang); transition: transform .5s .25s linear }
+
+/* ---------------------------------------------------------------- bottom */
+.duoi { position: absolute; left: calc(12px + var(--sl)); right: calc(12px + var(--sr)); bottom: calc(14 * var(--u) + var(--sb)); display: flex; flex-direction: column; align-items: center; gap: calc(8 * var(--u)) }
+.loi { padding: calc(4 * var(--u)) calc(20 * var(--u)) calc(6 * var(--u)); font-weight: 700; font-size: calc(17 * var(--u)); line-height: 1.35; color: var(--son) }
+.lac { animation: lac .4s }
+.mach { display: flex; align-items: center; gap: calc(10 * var(--u)); max-width: min(100%, calc(640 * var(--u))); padding: calc(7 * var(--u)) calc(24 * var(--u)) calc(9 * var(--u)); font-weight: 700; font-size: calc(16 * var(--u)); line-height: 1.4 }
+.mach.vao { animation: len .34s var(--e-out) }
+
+.khay { display: flex; flex-direction: column; align-items: center; max-width: 100% }
+.dong { position: relative; margin-bottom: calc(6 * var(--u)); padding: calc(3 * var(--u)) calc(22 * var(--u)) calc(5 * var(--u)); min-width: calc(300 * var(--u)); text-align: center }
+.dong-o { display: flex; justify-content: center; align-items: center; gap: calc(10 * var(--u)); font-size: var(--t13); white-space: nowrap }
+.dong-o b { font-weight: 800; font-size: calc(18 * var(--u)); line-height: 1.4 }
+.dong-loi { font-size: max(13px, calc(14.5 * var(--u))); line-height: calc(25 * var(--u)); white-space: nowrap }
+.ngap { display: flex; align-items: center; gap: calc(4 * var(--u)); color: var(--dim) } .ngap .ic { display: none; font-size: calc(19 * var(--u)) } .ngap.uot { color: var(--cham); font-weight: 700 } .ngap.uot .ic { display: block }
+.cap-do { display: flex; gap: calc(4 * var(--u)) } .cap-do i { width: calc(10 * var(--u)); height: calc(10 * var(--u)); border-radius: 50%; border: calc(1.8 * var(--u)) solid var(--ink) }
+.cap-do:is([data-cap='1'] , [data-cap='2'], [data-cap='3']) i:nth-child(1), .cap-do:is([data-cap='2'], [data-cap='3']) i:nth-child(2), .cap-do[data-cap='3'] i:nth-child(3) { background: var(--son) }
+
+.the-hang { display: flex; gap: calc(6 * var(--u)); max-width: 100% }
+.the { position: relative; flex: none; display: flex; flex-direction: column; align-items: center; width: calc(89 * var(--u)); height: calc(108 * var(--u)); padding: calc(4 * var(--u)) calc(4 * var(--u)) calc(6 * var(--u)); transition: transform .14s var(--e-out) }
+.the-anh { position: relative; display: block; width: 100%; height: calc(55 * var(--u)) }
+.the.khoa > :is(.the-anh, .the-ten) { opacity: .3; filter: grayscale(1) } .the.khoa .gia { display: none } .the-khoa { display: none; font: 700 var(--t13)/1.3 var(--fd); color: var(--dim) } .the.khoa .the-khoa { display: block }
+.the.chon { transform: translateY(calc(-9 * var(--u))); outline: calc(3.4 * var(--u)) solid var(--son); outline-offset: calc(1 * var(--u)) }
+/* the board of one building stands over the row */
+.bang-nha { display: flex; flex-direction: column; align-items: center; margin-bottom: calc(14 * var(--u)) } .nha-viec { display: flex; gap: calc(6 * var(--u)) } .nha-viec .the { height: calc(116 * var(--u)) }
+.dong { display: flex; align-items: center; justify-content: center; gap: calc(10 * var(--u)) } .nha-dau { font-size: var(--t13); white-space: nowrap } .nha-dau b { font-weight: 800; font-size: calc(18 * var(--u)); line-height: 1.4 }
+.dong-x { flex: none; width: 34px; height: 30px; margin: -4px calc(-10 * var(--u)) -4px 0; display: grid; place-items: center; font-size: 17px }
+
+/* E, over what can be worked on */
+.goi-y { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: calc(8 * var(--u)); padding: calc(5 * var(--u)) calc(14 * var(--u)) calc(7 * var(--u)) calc(6 * var(--u)); font-weight: 800; font-size: max(15px, calc(17 * var(--u))); line-height: 1.3; white-space: nowrap; visibility: hidden; cursor: pointer }
+.goi-y.hien { visibility: visible; pointer-events: auto } .goi-y:not(.hien) .sk-bg canvas { visibility: hidden } .goi-y .cap.to { background: none }
+.gn:not(.tay) .o-nhat { display: none }
+
+/* a line about what is pointed at */
+.co-chu { pointer-events: auto } .tren .co-chu { cursor: help } .nut .co-chu { cursor: pointer }
+.chu-thich { position: absolute; left: 0; top: 0; z-index: 6; display: grid; width: max-content; max-width: min(calc(330 * var(--u)), calc(100vw - 24px)); padding: calc(7 * var(--u)) calc(15 * var(--u)) calc(9 * var(--u)); pointer-events: none }
+.chu-thich b { font-weight: 800; font-size: max(15px, calc(17 * var(--u))); line-height: 1.35 } .chu-thich span { font-size: max(13px, calc(14 * var(--u))); line-height: 1.42 }
+
+/* the tour: one light, everything else dark */
+.tour { position: absolute; inset: 0; z-index: 4 }
+.man-toi { position: absolute; inset: 0; background: #0d0603; opacity: 0 }
+.den { position: absolute; left: 0; top: 0; box-shadow: 0 0 0 3px #ffd36b, 0 0 0 7px rgba(226, 73, 47, .9), 0 0 46px 14px rgba(255, 211, 107, .5) }
+.den-chu { position: absolute; left: 0; top: 0; width: max-content; max-width: min(calc(430 * var(--u)), calc(100vw - 20px)); padding: calc(10 * var(--u)) calc(20 * var(--u)) calc(9 * var(--u)); text-align: center; transition: opacity .2s }
+.den-cau { display: flex; align-items: center; justify-content: center; gap: calc(12 * var(--u)) } .den-cau b { font-weight: 800; font-size: max(18px, calc(23 * var(--u))); line-height: 1.3; text-wrap: balance }
+.den-phim { display: flex; flex: none; gap: calc(5 * var(--u)) } .tay .den-phim, .den-phim:not(:has(> :not([hidden]))) { display: none }
+.den-tiep { display: block; margin-top: 2px; font-weight: 700; font-size: max(14px, calc(15 * var(--u))); color: var(--son) }
+.den-bo { min-height: 26px; padding: 0 10px; font-weight: 500; font-size: 13px; color: var(--dim) } .den-bo:hover { color: var(--text) }
+.nghi .tour { display: none }
+/* the advice ribbon and the prompt stay away while the light is on */
+.choi:has(> .tour:not([hidden])) .mach { display: none } .choi:has(> .tour:not([hidden])) .goi-y { visibility: hidden }
+.the-anh.do { height: calc(50 * var(--u)) }
+.the-anh.hinh { display: grid; place-items: center; font-size: calc(46 * var(--u)) }
+.the-ten { margin: auto 0; font-weight: 800; font-size: max(13px, calc(15 * var(--u))); line-height: 1.15; white-space: nowrap }
+.the .cap { position: absolute; left: calc(-3 * var(--u)); top: calc(-7 * var(--u)) }
+.the:hover { transform: translateY(calc(-6 * var(--u))) } .the:active, .the.nhan { transform: translateY(1px) }
+.the.ngheo .the-anh, .the.ngheo .the-ten { opacity: .45 }
+.the.rong { width: calc(228 * var(--u)); display: grid; grid-template: 1fr auto auto 1fr / calc(92 * var(--u)) 1fr; column-gap: calc(8 * var(--u)); justify-items: start; text-align: left }
+.the.rong .the-anh { grid-row: 1 / -1; height: 100% }
+.the.rong .the-ten { grid-area: 1 / 2; font-size: calc(18 * var(--u)); align-self: end } .the-loi { grid-area: 2 / 2; font-size: var(--t13); line-height: 1.3; padding-bottom: calc(6 * var(--u)) } .the.rong .gia { grid-area: 3 / 2 }
+.the-nang { position: absolute; right: calc(5 * var(--u)); bottom: calc(5 * var(--u)); font-size: calc(26 * var(--u)) }
+.do-cao { display: block; width: 100%; height: 100% }
+.d-nuoc { fill: var(--t-nuoc); opacity: .75 } .d-song { fill: none; stroke: var(--ink); stroke-width: 2.2 } .d-dat { fill: var(--t-go); stroke: var(--ink); stroke-width: 2.6; stroke-linejoin: round } .d-co { fill: var(--t-tre); stroke: var(--ink); stroke-width: 2 }
+.d-them { fill: none; stroke: var(--son); stroke-width: 2.4; stroke-dasharray: 5 3.5 } .d-mui { fill: var(--son); stroke: var(--ink); stroke-width: 2 }
+.the-ngap { font-size: 13px; line-height: 1.2; color: var(--la); font-weight: 700 } .the-ngap.uot { color: var(--cham) }
+.mai { margin-top: calc(6 * var(--u)); font-size: var(--t13); color: #f8ecd0; text-shadow: 0 1px 0 #231d18, 1px 0 0 #231d18, 0 -1px 0 #231d18, -1px 0 0 #231d18; font-weight: 700 }
+
+.an { position: absolute; right: calc(24 * var(--u) + var(--sr)); bottom: calc(24 * var(--u) + var(--sb)); width: calc(126 * var(--u)); height: calc(132 * var(--u)); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(2 * var(--u)); text-align: center; color: var(--giay-chu); rotate: -2deg; transition: transform .14s var(--e-out) }
+.an > .ic { font-size: calc(50 * var(--u)) } .an .fd { font-weight: 900; font-size: calc(24 * var(--u)); line-height: 1.12 }
+.an .cap { position: absolute; left: calc(-7 * var(--u)); top: calc(-9 * var(--u)) }
+.an:hover { transform: scale(1.05) } .an:active { transform: scale(.96) }
+.an.gap { animation: dap 1s infinite }
+
+.phep { display: none; align-items: flex-end; gap: calc(16 * var(--u)) } .phep.dem-roi { display: flex }
+.tuong { display: flex; align-items: center; gap: calc(10 * var(--u)); height: calc(66 * var(--u)); padding: 0 calc(16 * var(--u)) 0 calc(10 * var(--u)); width: calc(252 * var(--u)) }
+.vu-khi { font-size: calc(46 * var(--u)) } .tuong-than { flex: 1; min-width: 0 } .tuong-than > b { font-weight: 800; font-size: calc(17 * var(--u)); line-height: 1.4; white-space: nowrap }
+.mau { display: flex; align-items: center; gap: calc(7 * var(--u)) } .mau .ic { font-size: calc(19 * var(--u)) } .mau .thanh { flex: 1 } .mau b { font-weight: 800; font-size: calc(17 * var(--u)); line-height: 1; min-width: calc(28 * var(--u)); text-align: right }
+.nga > b, .nga .tuong-than > b { color: var(--son) } .nga .vu-khi { opacity: .4 }
+.yeu .mau b { color: var(--son) } .tuong.dau { animation: lac .3s }
+
+.phep-giua { display: flex; flex-direction: column; align-items: center; gap: calc(6 * var(--u)) } .phep-hang { display: flex; gap: calc(10 * var(--u)) }
+.o { position: relative; width: calc(76 * var(--u)); height: calc(76 * var(--u)); display: grid; place-items: center; pointer-events: auto; cursor: pointer; touch-action: none }
+.o > .ic { font-size: calc(40 * var(--u)); opacity: .5 } .o.sang > .ic { opacity: 1 }
+.quet { position: absolute; inset: calc(8 * var(--u)); border-radius: 50%; background: conic-gradient(transparent calc(var(--q, 1) * 1turn), color-mix(in oklab, var(--paper) 78%, transparent) 0) }
+.giay { position: absolute; font-weight: 900; font-size: calc(28 * var(--u)); line-height: 1; color: var(--text) }
+.o .cap { position: absolute; left: calc(-3 * var(--u)); top: calc(-5 * var(--u)) }
+.ton { position: absolute; right: calc(-6 * var(--u)); bottom: calc(-3 * var(--u)); display: flex; align-items: center; padding: calc(2 * var(--u)) calc(6 * var(--u)) calc(2 * var(--u)) calc(3 * var(--u)); background: var(--paper); outline: 1.5px solid var(--ink); font-size: var(--t13) } .ton b { font-weight: 800; line-height: 1 } .ton .ic { font-size: 1.05em }
+.o.sang .ton { color: var(--linh) }
+.o.xong { animation: xong .5s } .o.nhan { animation: nhun .2s }
+.ngam { filter: brightness(1.35) } .thoi { opacity: .45 }
+.linh-khi { position: relative; display: flex; align-items: center; gap: calc(8 * var(--u)); height: calc(26 * var(--u)); padding: 0 calc(12 * var(--u)); width: calc(336 * var(--u)) }
+.linh-so { order: -1; display: flex; align-items: center; gap: calc(3 * var(--u)); font-size: calc(17 * var(--u)); min-width: calc(44 * var(--u)) } .linh-so b { font-weight: 800; line-height: 1 }
+.linh-ong { position: relative; flex: 1; height: calc(8 * var(--u)); background: color-mix(in oklab, var(--ink) 22%, var(--paper)) }
+.linh-ong i { position: absolute; inset: 0; background: var(--linh); transform-origin: 0 50%; transform: scaleX(var(--v, 0)) }
+.moc { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--ink) }
+
+/* ---------------------------------------------------------------- announcements */
+.tin { position: absolute; inset: calc(134 * var(--u) + var(--st)) 0 auto; display: grid; justify-items: center }
+.tin > * { grid-area: 1 / 1 }
+.tin > .vao { animation: tin-vao .38s var(--e-back) both } .tin > .ra { animation: tin-ra .26s ease-in both }
+.tin-chuong { width: 100%; margin-top: calc(12 * var(--u)); text-align: center; font-size: calc(92 * var(--u)) }
+.chuong-nho { display: inline-block; padding: calc(3 * var(--u)) calc(22 * var(--u)) calc(6 * var(--u)); font-size: calc(26 * var(--u)); font-weight: 800; line-height: 1.3; color: var(--giay-chu); rotate: -1.5deg }
+.chuong-to { margin-top: -.12em }
+.tin-trum { display: flex; align-items: center; gap: calc(24 * var(--u)); margin-top: calc(72 * var(--u)); padding: calc(10 * var(--u)) calc(54 * var(--u)) calc(10 * var(--u)) calc(26 * var(--u)); width: max-content }
+.tin-trum .tem { width: calc(136 * var(--u)); height: calc(136 * var(--u)); margin: calc(-24 * var(--u)) 0 } .trum-chu { font-size: calc(68 * var(--u)); width: calc(330 * var(--u)) } .tin-trum p { font-weight: 700; font-size: calc(21 * var(--u)) }
+.tin-qua { display: flex; align-items: center; gap: calc(20 * var(--u)); padding: calc(14 * var(--u)) calc(30 * var(--u)) calc(16 * var(--u)); max-width: calc(560 * var(--u)) }
+.qua-hinh { font-size: calc(76 * var(--u)) } .qua-tu { color: var(--dim); font-weight: 700; font-size: var(--t15) } .qua-loi h3 { font-weight: 900; font-size: calc(34 * var(--u)); line-height: 1.25 } .qua-loi p { font-size: max(13px, calc(15 * var(--u))) }
+.cap.to { min-width: calc(40 * var(--u)); height: calc(42 * var(--u)); padding-inline: calc(9 * var(--u)); font-size: calc(24 * var(--u)) }
+.tin-nha { padding: calc(8 * var(--u)) calc(28 * var(--u)) calc(16 * var(--u)); text-align: center } .tin-nha > p { font-weight: 800; font-size: calc(22 * var(--u)); line-height: 1.5 }
+.nha-moi { display: flex; gap: calc(16 * var(--u)) } .nha-mot .tem { width: calc(84 * var(--u)); height: calc(84 * var(--u)); margin: 0 auto calc(5 * var(--u)) } .nha-mot b { font-weight: 700; font-size: var(--t15) }
+.tin-dai { display: flex; align-items: center; gap: calc(9 * var(--u)); padding: calc(6 * var(--u)) calc(26 * var(--u)) calc(8 * var(--u)) calc(20 * var(--u)); font-weight: 800; font-size: calc(20 * var(--u)); line-height: 1.35; white-space: nowrap } .dai-hinh { font-size: calc(26 * var(--u)) }
+
+/* ---------------------------------------------------------------- the last contest */
+.gn .tran-cuoi :is(.bang, .kho, .tin, .duoi, .can) { display: none }
+.danh { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: calc(16 * var(--u) + var(--st)) 0 calc(30 * var(--u) + var(--sb)) }
+.danh-bang { width: calc(600 * var(--u)); height: calc(158 * var(--u)); padding: calc(10 * var(--u)) }
+.danh-bang svg { display: block; width: 100%; height: 100% }
+.f-nui { fill: var(--t-nui); stroke: var(--ink); stroke-width: 3; stroke-linejoin: round } .f-cat { stroke: var(--ink); stroke-width: 2.6; fill: none } .f-bien { fill: var(--t-nuoc); opacity: .84 } .f-song { fill: none; stroke: #ebe0c4; stroke-width: 3 }
+.f-gio { position: absolute; left: calc(14 * var(--u)); right: calc(14 * var(--u)); bottom: calc(-11 * var(--u)); height: calc(5 * var(--u)); background: var(--ink) } .f-gio .ic { position: absolute; left: calc(var(--v, 0) * 100%); top: 50%; translate: -50% -50%; font-size: calc(32 * var(--u)) }
+.f-loi { position: absolute; top: calc(14 * var(--u)); left: calc(20 * var(--u)); font-weight: 800; font-size: calc(18 * var(--u)); line-height: 1.3 } .chim .f-loi { color: var(--son) }
+.danh-cau { margin: calc(20 * var(--u)) 0 auto; font-weight: 800; font-size: calc(27 * var(--u)); color: #ffe7ae; text-shadow: 0 2px 0 #1a0906, 2px 0 0 #1a0906, 0 -2px 0 #1a0906, -2px 0 0 #1a0906 }
+.danh-goi { display: flex; align-items: center; gap: calc(18 * var(--u)); padding: calc(16 * var(--u)) calc(44 * var(--u)) calc(20 * var(--u)); color: var(--giay-chu); animation: dap .6s infinite } .danh-goi > .ic { font-size: calc(84 * var(--u)) } .danh-goi .fd { font-weight: 900; font-size: calc(72 * var(--u)); line-height: 1.2 }
+.danh-goi.nhan { animation: nhan .16s } .danh-goi .cap { position: absolute; right: calc(-14 * var(--u)); top: calc(-16 * var(--u)) }
+
+/* ---------------------------------------------------------------- touch */
+.can { display: none; position: absolute; left: 0; bottom: 0; top: 24%; width: 45%; pointer-events: auto; touch-action: none } .tay .can { display: block } .nghi .can { display: none }
+.can-de, .can-num { position: fixed; left: 0; top: 0; visibility: hidden; pointer-events: none } .cam > * { visibility: visible }
+.can-de { width: 124px; height: 124px; margin: -62px } .can-num { width: 58px; height: 58px; margin: -29px; display: grid; place-items: center; font-size: 30px }
+.tay .cap { display: none }
+.nghi .choi { opacity: .35 }
+
+@keyframes nhun { 40% { transform: scale(1.28) } }
+@keyframes lac { 20% { transform: translateX(-5px) } 40% { transform: translateX(5px) } 60% { transform: translateX(-4px) } 80% { transform: translateX(3px) } }
+@keyframes do-len { 0%, 70% { color: var(--son) } }
+@keyframes dap { 50% { transform: scale(1.045) } }
+@keyframes nhan { 40% { transform: scale(.93) } }
+@keyframes thuc { 50% { transform: scale(1.5) } }
+@keyframes len { from { transform: translateY(14px); opacity: 0 } }
+@keyframes tin-vao { from { transform: scale(1.18) rotate(-1.5deg); opacity: 0 } }
+@keyframes tin-ra { to { transform: translateY(-18px); opacity: 0 } }
+@keyframes xong { 30% { transform: scale(1.16); filter: brightness(1.7) } }
+
+/* ---------------------------------------------------------------- narrow windows and phones */
+.hep .tren { grid-template-columns: 1fr auto } .hep .bang { grid-row: 2; grid-column: 1 / -1; justify-self: center; margin-top: calc(12 * var(--u)) } .hep .nut { grid-area: 1 / 2 } .hep .trum { grid-row: 3 }
+.hep .tin { top: calc(200 * var(--u) + var(--st)) }
+.hep .the-hang, .thap .the-hang { overflow-x: auto; pointer-events: auto; touch-action: pan-x; padding: 14px 6px 4px; margin-top: -12px }
+
+.doc .tren { top: calc(8px + var(--st)); left: calc(8px + var(--sl)); right: calc(8px + var(--sr)); grid-template-columns: 1fr auto; row-gap: 10px }
+.doc .kho { height: 44px; padding: 0 3px } .doc .o-kho { min-width: 0; padding: 0 6px; gap: 3px } .doc .o-kho .ic { font-size: 22px } .doc .o-kho b { font-size: 19px }
+.doc .nut { grid-area: 1 / 2 } .doc .nut > :first-child, .thap .nut > :first-child { display: none }
+.doc .bang { grid-area: 2 / 1 / 3 / 3; width: 100%; grid-template-columns: 1fr 84px 1fr; height: 72px } .doc .mat { width: 88px; height: 88px } .doc .so { font-size: 21px } .doc .nang { font-size: 24px }
+.doc .canh { padding: 6px 2px 6px 14px; gap: 2px } .doc .canh.phai { padding: 6px 12px 6px 4px } .doc .nhan { font-size: clamp(12.5px, 3.55vw, 14px) } :is(.doc, .thap) .tu-phia .ngasong { display: none }
+.doc .tems { gap: 0 } .doc .khach-moi { flex: 0 1 30px; min-width: 0; display: grid; justify-items: center } .doc .khach { gap: 3px } .doc .ngasong { width: 30px; height: 30px } .doc .khach .tem { width: min(24px, 100%); height: 24px } .doc .khach-moi b { font-size: 13px } .doc .la-trum b { display: none }
+.doc .trum { grid-row: 3; width: 100%; height: 46px; margin-top: 8px } .doc .trum .tem { width: 48px; height: 48px }
+.doc .tin { top: calc(170px + var(--st)) } .doc .tin-chuong { font-size: 52px; margin-top: 10px } .doc .chuong-nho { font-size: 20px }
+.doc .tin-trum { padding: 8px 20px 8px 14px; gap: 14px } .doc .tin-trum .tem { width: 96px; height: 96px; margin: -12px 0 } .doc .trum-chu { font-size: 42px; width: 200px } .doc .tin-trum p { font-size: 16px }
+.doc .tin-qua { max-width: calc(100vw - 24px); padding: 12px 18px 14px; gap: 14px } .doc .qua-hinh { font-size: 58px } .doc .qua-loi h3 { font-size: 25px }
+.doc .tin-nha { padding: 8px 14px 12px } .doc .nha-moi { gap: 8px } .doc .nha-mot .tem { width: 66px; height: 66px } .doc .tin-dai { font-size: 17px }
+.doc .dong { min-width: 0; max-width: 100% } .doc .dong-loi { white-space: normal; line-height: 1.35 } .doc .khay { width: 100% }
+/* all ten at once, five and five */
+.doc .the-hang { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; width: 100%; max-width: 460px } .doc .the-hang .the { width: auto; height: 84px; padding: 3px 2px 4px } .doc .the-hang .the-anh { height: 42px } .doc .the-hang .the-ten { font-size: 12px; letter-spacing: -.02em } .doc .the-hang .g { font-size: 13px } .doc .the-hang .g .ic { font-size: 14px } .doc .the-hang .gia { gap: 4px }
+:is(.doc, .thap) .co-nha :is(.the-hang, .khay > .dong) { display: none }
+.doc .danh { padding-top: calc(66px + var(--st)); padding-bottom: calc(34px + var(--sb)) } .doc .danh-bang { width: calc(100% - 20px); height: 130px; padding: 8px } .doc .f-loi { font-size: 16px; top: 10px; left: 16px } .doc .danh-cau { padding: 0 16px; font-size: min(20px, 5vw); text-align: center }
+.doc .danh-goi { gap: 12px; padding: 14px 30px 18px } .doc .danh-goi > .ic { font-size: 54px } .doc .danh-goi .fd { font-size: min(42px, 10.4vw); white-space: nowrap }
+.doc .an { width: 88px; height: 88px; right: calc(10px + var(--sr)); bottom: calc(236px + var(--sb)) } .doc .an .fd { font-size: 17px } .doc .an > .ic { font-size: 32px }
+
+.thap .tren { top: calc(6px + var(--st)); left: calc(8px + var(--sl)); right: calc(8px + var(--sr)); column-gap: 8px }
+.thap .kho { display: grid; grid-template-columns: auto auto auto; height: 58px; padding: 4px 4px } .thap .o-kho { min-width: 0; padding: 0 6px; gap: 3px; box-shadow: none } .thap .o-kho .ic { font-size: 20px } .thap .o-kho b { font-size: 17px }
+.thap .bang { grid-template-columns: 150px 72px 168px; height: 58px } .thap .mat { width: 76px; height: 76px; margin-top: -4px } .thap .so { font-size: 18px } .thap .nang { font-size: 21px } .thap .ngay-thu { font-size: 13px; padding: 0 9px 2px; bottom: -7px }
+.thap .canh { padding: 4px 2px 5px 14px; gap: 1px } .thap .canh.phai { padding: 4px 12px 4px 4px } .thap .nhan { font-size: 13px; line-height: 1.2 }
+.thap .khach { gap: 4px } .thap .ngasong { width: 28px; height: 28px } .thap .tems { gap: 3px } .thap .khach .tem { width: 22px; height: 18px } .thap .khach-moi b { font-size: 13px; margin: 0; line-height: 1 } .thap .la-trum b { display: none }
+.thap .trum { width: 330px; height: 32px; margin-top: 19px } .thap .trum .tem { width: 36px; height: 36px } .thap .trum-ten b { font-size: 15px } .thap .trum-ten span { display: none } .thap .trum .thanh { height: 6px }
+.thap .tin { top: calc(84px + var(--st)) } .thap .tin-chuong { font-size: 52px; margin-top: 0 } .thap .chuong-nho { font-size: 17px }
+.thap .tin-trum { margin-top: 36px; padding: 4px 24px 4px 16px; gap: 14px } .thap .tin-trum .tem { width: 84px; height: 84px; margin: -8px 0 } .thap .trum-chu { font-size: 40px; width: 190px } .thap .tin-trum p { font-size: 15px }
+.thap .tin-qua { max-width: 420px; padding: 6px 18px 8px; gap: 12px } .thap .qua-hinh { font-size: 50px } .thap .qua-loi h3 { font-size: 23px } .thap .tin-nha { padding: 4px 16px 8px } .thap .tin-nha > p { font-size: 17px } .thap .nha-mot .tem { width: 54px; height: 54px } .thap .tin-dai { font-size: 16px; padding: 3px 20px 5px 16px }
+.thap .duoi { bottom: calc(6px + var(--sb)); gap: 5px; left: calc(10px + var(--sl)); right: calc(112px + var(--sr)) }
+.thap .dong { margin-bottom: 4px; padding: 1px 18px 3px; min-width: 0 } .thap .the { width: 86px; height: 98px; padding: 3px 3px 5px } .thap .the-anh { height: 48px }
+.thap .the-hang { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(63px, 74px); gap: 5px } .thap .the-hang .the { width: auto; height: 82px } .thap .the-hang .the-anh { height: 41px } .thap .the-hang .the-ten { font-size: 12px; letter-spacing: -.02em } .thap .the-hang .g { font-size: 13px } .thap .the-hang .g .ic { font-size: 14px } .thap .the-hang .gia { gap: 4px }
+.thap .mai { display: none } .thap .mach { font-size: 14px; padding: 4px 18px 6px }
+.thap .danh { padding-top: calc(8px + var(--st)); padding-bottom: calc(16px + var(--sb)) } .thap .danh-bang { width: min(430px, 62vw); height: 96px; padding: 7px } .thap .f-loi { font-size: 15px; top: 8px; left: 14px } .thap .danh-cau { margin-top: 16px; font-size: 18px }
+.thap .danh-goi { gap: 12px; padding: 7px 30px 11px } .thap .danh-goi > .ic { font-size: 46px } .thap .danh-goi .fd { font-size: 38px }
+.thap .an { width: 88px; height: 88px; right: calc(14px + var(--sr)); bottom: calc(14px + var(--sb)) } .thap .an .fd { font-size: 17px } .thap .an > .ic { font-size: 32px }
+
+/* the right thumb: the horse in the corner, the gods on an arc around it. --hx, --hy: middle of the horse from the corner */
+.tay { --c: 1; --hx: calc(50px + var(--sr)); --hy: calc(50px + var(--sb)); --vong: calc(132px * var(--c)); --cum: calc(var(--hx) + var(--vong) + 40px * var(--c)) }
+.tay.rong { --c: 1.25; --hx: calc(64px + var(--sr)); --hy: calc(64px + var(--sb)) }
+.tay.doc { --hy: calc(112px + var(--sb)) }
+.tay .duoi { pointer-events: none }
+.tay .o { --d: calc(60px * var(--c)); position: fixed; width: var(--d); height: var(--d); right: calc(var(--hx) + var(--vong) * var(--ox, 0) - var(--d) / 2); bottom: calc(var(--hy) + var(--vong) * var(--oy, 0) - var(--d) / 2) }
+.tay .o > .ic { font-size: calc(32px * var(--c)) } .tay .o .giay { font-size: calc(23px * var(--c)) } .tay .o .ton { right: -5px; bottom: -4px }
+.tay .o-ngua { --d: calc(74px * var(--c)) } .tay .o-ngua > .ic { font-size: calc(42px * var(--c)) }
+.tay .phep-hang .o:nth-child(1) { --ox: 1; --oy: 0 } .tay .phep-hang .o:nth-child(2) { --ox: .866; --oy: .5 } .tay .phep-hang .o:nth-child(3) { --ox: .5; --oy: .866 } .tay .phep-hang .o:nth-child(4) { --ox: 0; --oy: 1 }
+.tay .phep-giua, .tay .phep-hang { display: contents }
+
+/* by day only the horse, above the seal */
+.tay .phep:not(.dem-roi) { display: contents } .tay .phep:not(.dem-roi) :is(.tuong, .linh-khi, .phep-hang) { display: none }
+.tay .phep:not(.dem-roi) .o-ngua { --d: calc(60px * var(--c)); right: calc(24 * var(--u) + 63 * var(--u) - var(--d) / 2 + var(--sr)); bottom: calc(170 * var(--u) + var(--sb)) }
+.tay.doc .phep:not(.dem-roi) .o-ngua { right: calc(24px + var(--sr)); bottom: calc(334px + var(--sb)) }
+.tay.thap .phep:not(.dem-roi) .o-ngua { right: calc(28px + var(--sr)); bottom: calc(114px + var(--sb)) }
+/* what E is on a keyboard: a big button beside the horse */
+.tay .o-nhat { --d: calc(76px * var(--c)); display: grid; right: calc(176 * var(--u) + var(--sr)); bottom: calc(150 * var(--u) + var(--sb)); animation: xong .4s } .tay .o-nhat > .ic { font-size: calc(42px * var(--c)); opacity: 1 }
+.tay.doc .o-nhat { right: calc(108px + var(--sr)); bottom: calc(262px + var(--sb)) } .tay.thap .o-nhat { right: calc(104px + var(--sr)); bottom: calc(108px + var(--sb)) }
+
+/* by night health and spirit lie side by side at the foot of the page, clear of the thumb */
+.tay .phep.dem-roi { display: flex; justify-content: center; align-items: stretch; gap: 8px; width: 100% }
+.tay :is(.tuong, .linh-khi) { flex: 1 1 0; min-width: 0; height: 46px; padding: 0 14px 0 10px }
+.tay .tuong { max-width: 250px; gap: 8px } .tay .linh-khi { max-width: 270px }
+.tay .vu-khi { font-size: 30px } .tay .tuong-than > b { font-size: 14px; line-height: 1.3; overflow: hidden; text-overflow: ellipsis }
+.tay .mau { gap: 5px } .tay .mau .ic { font-size: 15px } .tay .mau b { font-size: 15px; min-width: 25px } .tay .linh-so { font-size: 17px }
+.tay:not(.doc) .duoi:has(> .dem-roi) { left: calc(12px + var(--sl)); right: var(--cum) }
+.tay.rong.hep .phep.dem-roi { flex-direction: column; align-items: center } .tay.rong.hep :is(.tuong, .linh-khi) { flex: none; width: 100%; max-width: 300px }
+/* one thing at a time on a small page: while a boss is announced the advice waits */
+:is(.doc, .thap) .tin:has(> .tin-trum:not([hidden])) ~ .duoi .mach { opacity: 0 }
+/* the seal keeps its corner clear of the cards */
+.rong.hep .duoi:not(:has(> .dem-roi)) { right: calc(162 * var(--u) + var(--sr)) }
+/* upright, words go above the arc instead of under it */
+.tay.doc .duoi:has(> .dem-roi) { bottom: calc(var(--hy) + var(--vong) + 48px) }
+.tay.doc .phep.dem-roi { position: fixed; left: calc(10px + var(--sl)); right: calc(10px + var(--sr)); bottom: calc(10px + var(--sb)); width: auto } .tay.doc :is(.tuong, .linh-khi) { max-width: none }
+
+@media (prefers-reduced-motion: reduce) { .gn *, .gn *::before, .gn *::after { animation-duration: .01s !important; animation-iteration-count: 1 !important; transition-duration: .01s !important } }

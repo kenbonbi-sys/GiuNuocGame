@@ -1,0 +1,76 @@
+/* Every screen that is not play. */
+.menu > section { position: absolute; inset: 0; pointer-events: auto }
+.menu .mo { pointer-events: none } .mo-nut { pointer-events: auto }
+.gn :is(button, input):focus-visible { outline: 3px solid var(--son); outline-offset: 4px }
+
+/* title */
+.mo { display: flex; flex-direction: column; justify-content: space-between; padding: calc(26 * var(--u) + var(--st)) calc(56 * var(--u) + var(--sr)) calc(46 * var(--u) + var(--sb)) calc(56 * var(--u) + var(--sl)) }
+.logo { display: block; width: calc(860 * var(--u)); aspect-ratio: 2.62; opacity: 0; transition: opacity .5s } .logo.xong { opacity: 1 }
+.mo-cau { margin: calc(4 * var(--u)) 0 0 calc(16 * var(--u)); font-weight: 700; font-size: calc(25 * var(--u)); line-height: 1.4; color: color-mix(in oklab, #fbf1da, #ffe2a0 var(--m)); text-shadow: 0 2px 0 #231d18, 2px 0 0 #231d18, 0 -2px 0 #231d18, -2px 0 0 #231d18 }
+.mo-nut { width: calc(330 * var(--u)) }
+.nut-chu { position: relative; display: flex; align-items: baseline; justify-content: center; gap: calc(10 * var(--u)); width: 100%; min-height: max(44px, calc(48 * var(--u))); padding: calc(6 * var(--u)) calc(18 * var(--u)) calc(9 * var(--u)); font-weight: 800; font-size: calc(21 * var(--u)); line-height: 1.4; text-align: center; transition: transform .14s var(--e-out) }
+.nut-chu:not(.to) { align-items: center }
+.nut-chu:hover { transform: translateX(calc(6 * var(--u))) } .nut-chu:active { transform: scale(.98) }
+.nut-chu.to { padding: calc(12 * var(--u)) calc(20 * var(--u)) calc(17 * var(--u)); font-weight: 900; font-size: calc(37 * var(--u)); line-height: 1.25; color: var(--giay-chu) } .nut-chu small { font-weight: 700; font-size: calc(18 * var(--u)) } .nut-chu small:empty { display: none }
+.mo-phu { display: flex; flex-direction: column; gap: calc(8 * var(--u)); margin-top: calc(12 * var(--u)) }
+.mo-phu .nut-chu { width: 74% }
+
+/* sheets on top */
+.tam, .dung { display: grid; place-items: center; padding: calc(14px + var(--st)) calc(14px + var(--sr)) calc(14px + var(--sb)) calc(14px + var(--sl)) }
+.tam-to { position: relative; display: flex; flex-direction: column; max-width: 100%; max-height: 100%; padding: calc(16 * var(--u)) calc(34 * var(--u)) calc(28 * var(--u)); animation: len .3s var(--e-out) }
+.tam-to header { display: flex; align-items: baseline; gap: calc(18 * var(--u)); padding-right: 56px } .tam-to h2, .dung h2 { font-weight: 900; font-size: calc(40 * var(--u)); line-height: 1.3 } .tam-to header p { color: var(--dim) }
+.dong-lai { position: absolute; right: calc(16 * var(--u)); top: calc(16 * var(--u)); width: 48px; height: 48px; display: grid; place-items: center; font-size: 26px }
+.tam-than { min-height: 0; overflow: auto; margin-top: calc(12 * var(--u)); scrollbar-width: none; padding: 4px }
+.bang-chim { height: calc(22 * var(--u)); margin: calc(2 * var(--u)) 0 }
+
+.dem-hang { display: grid; grid-template-columns: repeat(5, calc(200 * var(--u))); gap: calc(14 * var(--u)) }
+.dem-the { display: grid; justify-items: center; text-align: center; padding: calc(6 * var(--u)) calc(6 * var(--u)) calc(14 * var(--u)); transition: transform .16s var(--e-out) } .dem-the:hover { transform: translateY(calc(-6 * var(--u))) }
+.dem-anh { width: 100%; aspect-ratio: 1; border-bottom: calc(2.4 * var(--u)) solid var(--ink) } .dem-so { margin-top: calc(8 * var(--u)); font-weight: 700; color: var(--son); font-size: var(--t15) } .dem-ten { font-weight: 800; font-size: calc(20 * var(--u)); line-height: 1.25 } .dem-phu { margin-top: 4px; color: var(--dim); font-size: 13px; line-height: 1.35 }
+
+.cach-hang { display: grid; grid-template-columns: repeat(5, calc(206 * var(--u))); gap: calc(18 * var(--u)) }
+.cach-hinh { display: flex; flex-wrap: wrap; justify-content: center; align-content: center; gap: 10px; height: calc(150 * var(--u)); font-size: calc(58 * var(--u)) } .cach h3 { font-weight: 800; font-size: calc(22 * var(--u)); line-height: 1.4 } .cach-phim { display: flex; gap: 5px; min-height: 30px; margin: 4px 0 } .cach p { line-height: 1.5 }
+.chu-tay, .tay .chu-may, .tay .cach-phim { display: none } .tay .chu-tay { display: block }
+
+.dat { display: grid; grid-template-columns: calc(150 * var(--u)) calc(280 * var(--u)); align-items: center; min-height: 54px; font-weight: 700; font-size: max(15px, calc(16 * var(--u))) }
+.keo { width: 100%; height: 44px; margin: 0; appearance: none; background: none; cursor: pointer }
+.keo::-webkit-slider-runnable-track { height: 12px; background: linear-gradient(to right, var(--son-nen) calc(var(--v) * 100%), color-mix(in oklab, var(--ink) 20%, var(--paper)) 0); border: 2px solid var(--ink) } .keo::-webkit-slider-thumb { appearance: none; width: 26px; height: 32px; margin-top: -12px; background: var(--paper); border: 3px solid var(--ink) }
+.keo::-moz-range-track { height: 8px; background: linear-gradient(to right, var(--son-nen) calc(var(--v) * 100%), color-mix(in oklab, var(--ink) 20%, var(--paper)) 0); border: 2px solid var(--ink) } .keo::-moz-range-thumb { width: 20px; height: 26px; border-radius: 0; background: var(--paper); border: 3px solid var(--ink) }
+.chon-mot { display: flex; gap: 8px } .chon-mot button { flex: 1; min-height: 44px; display: grid; place-items: center; border: 2px solid var(--ink); font-weight: 700 } .chon-mot [aria-pressed='true'] { background: var(--son-nen); color: var(--giay-chu) }
+
+.dung { background: color-mix(in oklab, #1a0c08 46%, transparent) }
+.dung-to { display: flex; flex-direction: column; gap: calc(9 * var(--u)); width: calc(350 * var(--u)); max-height: 100%; padding: calc(18 * var(--u)) calc(36 * var(--u)) calc(34 * var(--u)); text-align: center }
+.dung-to .nut-chu.to { font-size: calc(30 * var(--u)) }
+
+/* the two endings */
+.het { display: grid; place-items: center }
+.het-than { display: flex; flex-direction: column; align-items: center; gap: calc(14 * var(--u)); width: 100%; height: 100%; padding: calc(60 * var(--u) + var(--st)) 20px calc(60 * var(--u) + var(--sb)) }
+.het-chu { font-size: calc(118 * var(--u)) } .het-cau { max-width: 40em; text-align: center; font-weight: 700; font-size: calc(20 * var(--u)); color: #fbf0d6; text-shadow: 0 2px 0 #231d18, 2px 0 0 #231d18, 0 -2px 0 #231d18, -2px 0 0 #231d18 }
+.het-so { display: flex; margin: auto 0 0; padding: calc(12 * var(--u)) calc(18 * var(--u)) calc(14 * var(--u)) } .het-so div { padding: 0 calc(20 * var(--u)); text-align: center } .het-so dt { font-weight: 900; font-size: calc(36 * var(--u)); line-height: 1.2 } .het-so dd { margin: 0; color: var(--dim) }
+.het-nut { display: flex; gap: calc(16 * var(--u)); margin-top: calc(10 * var(--u)) } .thua .het-nut { margin-top: auto } .het-nut .nut-chu { width: auto; padding-inline: calc(34 * var(--u)) }
+
+/* phones */
+.doc .mo { align-items: center; padding: calc(10px + var(--st)) 16px calc(18px + var(--sb)) } .doc .logo { width: min(330px, 86vw, 42vh); margin: 0 auto; aspect-ratio: .95 } .doc .mo-cau { margin: 0; font-size: 18px; text-align: center }
+.doc .mo-nut { width: 100%; max-width: 420px } .doc .mo-phu { flex-direction: row; gap: 8px; margin-top: 10px } .doc .mo-phu .nut-chu { width: auto; flex: 1; padding-inline: 4px; font-size: 17px; white-space: nowrap }
+.doc .tam-to { width: 100%; padding: 12px 18px 20px } .doc .tam-to h2 { font-size: 32px } .doc .tam-to header { flex-direction: column; gap: 0 }
+.doc .dem-hang { grid-template-columns: 1fr; gap: 9px } .doc .dem-the { grid-template: auto auto 1fr / 92px 1fr; justify-items: start; text-align: left; column-gap: 12px; padding: 5px } .doc .dem-anh { grid-row: 1 / -1; border: 0; border-right: 2px solid var(--ink) } .doc .dem-so { margin-top: 6px }
+.doc .cach-hang { grid-template-columns: 1fr; gap: 14px } .doc article.cach { display: grid; grid-template-columns: 104px 1fr; column-gap: 12px } .doc .cach-hang .cach-hinh { align-content: start; padding-top: 4px } .doc .cach-hinh { grid-row: 1 / 9; height: auto; font-size: 38px }
+.doc .dat { grid-template-columns: 1fr; gap: 0; margin-bottom: 8px }
+.doc .het-chu { font-size: min(44px, 9.2vw) } .doc .thang .het-chu { font-size: min(64px, 15.5vw) } .doc .het-than { padding: calc(44px + var(--st)) 20px calc(26px + var(--sb)); gap: 12px } .doc .het-cau { font-size: 17px } .doc .het-so dt { font-size: 28px } .doc .het-so { padding: 4px 12px 8px; flex-wrap: wrap; justify-content: center } .doc .het-so div { width: 45%; padding: 6px } .doc .het-nut { flex-direction: column; width: 100%; max-width: 340px }
+
+.thap .mo { padding: calc(4px + var(--st)) calc(20px + var(--sr)) calc(12px + var(--sb)) calc(22px + var(--sl)) } .thap .logo { width: min(480px, 58vw) } .thap .mo-cau { font-size: 16px; margin: 0 0 0 8px }
+.thap .mo-nut { width: 420px } .thap .nut-chu.to { width: 240px; padding: 5px 16px 9px; font-size: 27px } .thap .mo-phu { flex-direction: row; gap: 8px; margin-top: 8px } .thap .mo-phu .nut-chu { width: auto; flex: 1; font-size: 16px; padding: 4px 6px 7px; white-space: nowrap }
+.thap .tam-to { padding: 6px 18px 12px } .thap .tam-to h2, .thap .dung h2 { font-size: 26px } .thap .tam-than { margin-top: 8px }
+.thap .dem-hang { grid-template-columns: repeat(5, minmax(0, 142px)); gap: 8px } .thap .dem-the { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto 1fr; padding: 4px 4px 8px } .thap .dem-anh { aspect-ratio: 1.7 } .thap .dem-so { margin-top: 3px } .thap .dem-phu { margin-top: 1px; line-height: 1.3; text-wrap: balance } .thap .dem-ten { font-size: 16px } .thap .cach-hang { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px } .thap .cach-hinh { height: 62px; gap: 5px; font-size: 32px } .thap .cach h3 { font-size: 18px } .thap .cach p { font-size: 13px; line-height: 1.42 } .thap .dong-lai { right: 6px; top: 2px } .thap .tam-to > .bang-chim { margin-right: 40px }
+.thap .dung-to { display: grid; grid-template-columns: 1fr 1fr; width: 460px; gap: 7px; padding: 10px 20px 16px } .thap .dung-to :is(h2, .bang-chim, .to) { grid-column: 1 / -1 } .thap .dung-to .to { width: 100% }
+.thap .het-than { padding: calc(14px + var(--st)) 20px calc(14px + var(--sb)); gap: 6px } .thap .het-chu { font-size: 62px } .thap .het-cau { font-size: 15px } .thap .het-so { padding: 5px 10px 7px } .thap .het-so dt { font-size: 24px } .thap .het-so div { padding: 0 12px } .thap .het-nut { flex-direction: row }
+
+/* the poem over the opening film */
+.tho { position: absolute; inset: 0; pointer-events: auto }
+.tho-chong { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0 } .tho-chop { position: absolute; inset: 0; background: #fff0c4; opacity: 0 }
+.tho-man { position: absolute; inset: 0; background: #120705 } .tho-man.sang { background: #f1e2bf }
+.tho-vach { position: absolute; left: 0; right: 0; bottom: 0; height: 8.5% ; background: #120705 } .tho-vach.tren-vach { top: 0; bottom: auto }
+.tho-hai { position: absolute; left: calc(46 * var(--u) + var(--sl)); bottom: calc(8.5% + 26 * var(--u)); display: grid; align-items: end } .tho-bai { grid-area: 1 / 1; opacity: 0; transition: opacity .5s } .tho-bai.hien { opacity: 1 }
+.tho-bai p { font-weight: 700; font-size: calc(28 * var(--u)); line-height: 1.5; white-space: nowrap; color: #fff1cf; text-shadow: 0 2px 0 #1a0906, 2px 0 0 #1a0906, 0 -2px 0 #1a0906, -2px 0 0 #1a0906, 0 3px 14px rgba(18, 7, 5, .8); opacity: calc(var(--v, 0) * 60); clip-path: inset(-20% calc(100% - var(--v, 0) * 100%) -30% -4%) }
+.gn .tho-bo { position: absolute; right: calc(34 * var(--u) + var(--sr)); bottom: calc(8.5% + 22 * var(--u)); width: auto; padding-inline: calc(26 * var(--u)); color: var(--giay-chu) }
+.doc .tho-hai { left: 18px; bottom: calc(8.5% + 74px) } .doc .tho-bai p { font-size: min(19px, 4.7vw) } .doc .tho-bo { right: 16px; bottom: calc(8.5% + 14px); font-size: 16px }
+.thap .tho-hai { left: calc(22px + var(--sl)); bottom: calc(8.5% + 10px) } .thap .tho-bai p { font-size: 16px; line-height: 1.42 } .thap .tho-bo { right: calc(18px + var(--sr)); bottom: calc(8.5% + 10px); min-height: 40px; font-size: 16px }

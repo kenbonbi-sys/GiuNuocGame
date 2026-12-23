@@ -4,6 +4,7 @@ import { bundleModel, buildingModel, nodeModel, nodeStump, ruinModel, villagerMo
 import type { BuildingModel, SwarmModel } from '../models/types.ts'
 import type { Board, NodeKind } from '../sim/board.ts'
 import type { Building, BuildKind, GameState, Res } from '../core/types.ts'
+import { BUILD_ORDER } from '../core/data.ts'
 import { clamp, damp, smooth, wrapAngle } from '../core/math.ts'
 import type { Lamp } from '../render/stage.ts'
 import { Batches } from './batch.ts'
@@ -52,6 +53,14 @@ export class Village {
     this.stump = new Batches(scene, nodeStump)
     this.folk = new Batches(scene, k => { const m = villagerModel(+k as 0 | 1 | 2 | 3); this.folkModel.set(k, m); return m.geo })
     this.load = new Batches(scene, bundleModel)
+  }
+
+  *build() {
+    for (const k of BUILD_ORDER) for (const l of [1, 2, 3] as const) { const id = `${k}${l}` as Id; this.base.get(id); if (this.model.get(id)!.head) this.head.get(id); yield id }
+    yield* this.ruin.build(BUILD_ORDER)
+    for (const k of ['tre', 'da', 'dong'] as const) { this.stump.get(k); yield* this.node.build([`${k}0`, `${k}1`, `${k}2`]) }
+    yield* this.folk.build(['0', '1', '2', '3'])
+    yield* this.load.build(['tre', 'da', 'dong', 'lua'] as Res[])
   }
 
   modelOf(b: Building) { const k = `${b.kind}${b.level}` as Id; this.base.get(k); return this.model.get(k)! }

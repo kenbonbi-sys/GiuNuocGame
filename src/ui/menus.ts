@@ -130,6 +130,7 @@ export class Menus {
     }
     pick<Settings['quality']>('Hình ảnh', [['auto', 'Tự chỉnh'], ['thap', 'Nhẹ'], ['cao', 'Đẹp']], () => q.quality, v => { q.quality = v })
     pick<boolean>('Rung màn hình', [[true, 'Có'], [false, 'Không']], () => q.shake, v => { q.shake = v })
+    pick<boolean>('Hiện FPS', [[true, 'Có'], [false, 'Không']], () => q.fps, v => { q.fps = v })
   }
   private fresh: (() => void)[] = []
 

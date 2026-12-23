@@ -8,6 +8,8 @@ export interface Settings {
   sfx: number
   quality: 'auto' | 'thap' | 'cao'
   shake: boolean
+  /** show how many pictures a second are drawn */
+  fps: boolean
 }
 
 export type Screen = 'mo' /* title */ | 'tho' /* the poem before the first morning */ | 'choi' /* playing */ | 'dung' /* paused */ | 'thang' | 'thua'
@@ -73,8 +75,8 @@ export interface UiHost {
 
   /** 0 = the scene is a day print, 1 = night lacquer; the interface changes its dress with it */
   night(): number
-  /** picture of a building or a creature in the game's own print style, as a CSS image url, or null while not ready */
-  portrait(k: BuildKind | EnemyKind): string | null
+  /** pictures a second just now */
+  readonly fps: number
   /** world point to CSS pixels; `on` is false when it is off screen */
   project(x: number, y: number, z: number): { x: number; y: number; on: boolean }
 }

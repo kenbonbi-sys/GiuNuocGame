@@ -48,6 +48,15 @@ Mẹo hay nhất trong game là dùng phép Nâng Núi ngay trên bãi cọc đa
 
 Mỗi mũi tên, luồng lửa hay viên đạn của chính thủ lĩnh đều hiện số máu, làm quái giật lùi, bẹp xuống rồi bật lại, và có tiếng trúng riêng. Hạ được quái thì cả thế giới khựng lại vài phần trăm giây. Chòi bắn thì nhẹ hơn, để người chơi luôn biết đâu là đòn của mình. Con nào đã trúng đòn thì có thanh máu trên đầu.
 
+## Độ mượt
+
+Màn hình bao nhiêu hertz thì game vẽ bấy nhiêu hình một giây. Bốn luật giữ cho được điều đó:
+
+1. Không dựng gì trong lúc chơi. Mô hình, shader, hình trên thẻ và cả cách trình duyệt vẽ giao diện đều xong sau màn chờ; game tự diễn thử vài khung ngày, hoàng hôn, đêm ở đó.
+2. Không tính thứ không ai thấy. Shader có bản ngày, bản đêm và bản cho lúc giao nhau; vật ngoài khung hình bị bỏ, trừ khi bóng của nó còn lọt vào; mỗi điểm ảnh chỉ hỏi những ngọn đèn chiếu tới nó.
+3. Âm thanh được tạo ở luồng riêng.
+4. Máy không theo kịp thì thế giới vẽ thưa hơn một chút rồi làm nét lại, chữ và giao diện luôn giữ nguyên độ nét. Dư sức thì tự nét trở lại (`src/game/pace.ts`).
+
 ## Hình ảnh
 
 Ban ngày là tranh Đông Hồ: giấy điệp, mảng màu phẳng, nét khắc gỗ. Ban đêm là sơn mài: nền then, son đỏ, vàng lá, vỏ trứng. Lúc đánh trống, một vành lửa cháy từ mặt trống ra tới chân trời và đổi cả thế giới từ tranh này sang tranh kia.

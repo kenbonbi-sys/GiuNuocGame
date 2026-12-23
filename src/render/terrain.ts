@@ -7,13 +7,18 @@ import * as THREE from 'three'
 import { Board, borderAngle, innerEdge, ringEdge, LEVEL_H, RINGS, type Tile } from '../sim/board.ts'
 import { TAU, clamp, hash1 } from '../core/math.ts'
 import { pal, type PalName } from './palette.ts'
-import { uber } from './uber.ts'
+import { Sight } from './sight.ts'
+import { uber, type UberMaterial } from './uber.ts'
 
 const LIP = 0.16
 const DEPTH = 9
+/** the outer rings are cut into this many slices, so that those behind the camera's back need not be drawn */
+const SLICES = 8
 
 export class Terrain {
-  mesh: THREE.Mesh
+  readonly mesh = new THREE.Group()
+  readonly mat: UberMaterial
+  private parts: { m: THREE.Mesh; x0: number; z0: number; x1: number; z1: number }[] = []
   /** row 0: world y, flood mark, silt, highlight. row 1: palette index of the top, ring, kind, random */
   data: Float32Array
   tex: THREE.DataTexture
@@ -33,15 +38,43 @@ export class Terrain {
       this.data[o + 3] = hash1(t.id + 3)
     }
     this.tex.needsUpdate = true
-    this.mesh = new THREE.Mesh(this.geometry(), uber({ terrain: true, tiles: this.tex, id: 0, side: THREE.FrontSide }))
-    this.mesh.frustumCulled = false
+    this.mat = uber({ terrain: true, tiles: this.tex, id: 0, side: THREE.FrontSide, fade: false })
+    this.cut(this.geometry())
   }
 
-  setY(id: number, y: number) { this.data[id * 4] = y; this.tex.needsUpdate = true }
+  /** One set of corners, several lists of triangles. */
+  private cut(whole: THREE.BufferGeometry) {
+    const I = whole.index!, P = whole.attributes.position, T = whole.attributes.aT, lists: number[][] = Array.from({ length: SLICES + 1 }, () => [])
+    for (let i = 0; i < I.count; i += 3) {
+      const t = this.board.tiles[Math.round(T.getX(I.getX(i)))], a = (t.a0 + t.a1) / 2
+      lists[t.ring < 3 ? SLICES : Math.floor((((a / TAU) % 1) + 1) % 1 * SLICES) % SLICES].push(I.getX(i), I.getX(i + 1), I.getX(i + 2))
+    }
+    for (const l of lists) {
+      if (!l.length) continue
+      const g = new THREE.BufferGeometry(), b = { x0: 1e9, z0: 1e9, x1: -1e9, z1: -1e9 }
+      for (const k in whole.attributes) g.setAttribute(k, whole.attributes[k])
+      g.setIndex(P.count > 65535 ? new THREE.Uint32BufferAttribute(l, 1) : new THREE.Uint16BufferAttribute(l, 1))
+      for (const i of l) { b.x0 = Math.min(b.x0, P.getX(i)); b.x1 = Math.max(b.x1, P.getX(i)); b.z0 = Math.min(b.z0, P.getZ(i)); b.z1 = Math.max(b.z1, P.getZ(i)) }
+      const m = new THREE.Mesh(g, this.mat)
+      m.frustumCulled = false; m.matrixAutoUpdate = false
+      // after everything that stands on it: what they hide need not be painted
+      m.renderOrder = 1
+      this.mesh.add(m); this.parts.push({ m, ...b })
+    }
+  }
+  /** Leaves out the slices nobody sees. Their cliffs throw shadows a little way outward. */
+  see() {
+    let top = 0
+    for (let i = 0; i < this.n; i++) top = Math.max(top, this.data[i * 4])
+    for (const p of this.parts) p.m.visible = Sight.box(p.x0 - 8, -DEPTH, p.z0 - 8, p.x1 + 8, top + 1, p.z1 + 8)
+  }
+
+  private put(i: number, v: number) { if (this.data[i] !== Math.fround(v)) { this.data[i] = v; this.tex.needsUpdate = true } }
+  setY(id: number, y: number) { this.put(id * 4, y) }
   y(id: number) { return this.data[id * 4] }
-  setFlood(id: number, v: number) { this.data[id * 4 + 1] = v; this.tex.needsUpdate = true }
-  setSilt(id: number, v: number) { this.data[id * 4 + 2] = v; this.tex.needsUpdate = true }
-  setHighlight(id: number, v: number) { this.data[id * 4 + 3] = v; this.tex.needsUpdate = true }
+  setFlood(id: number, v: number) { this.put(id * 4 + 1, v) }
+  setSilt(id: number, v: number) { this.put(id * 4 + 2, v) }
+  setHighlight(id: number, v: number) { this.put(id * 4 + 3, v) }
   setTop(id: number, c: PalName) { this.data[(this.n + id) * 4] = pal[c]; this.tex.needsUpdate = true }
 
   private geometry() {

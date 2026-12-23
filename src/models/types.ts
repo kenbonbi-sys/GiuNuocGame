@@ -41,6 +41,8 @@ export interface HeroPuppet {
   update(dt: number, h: Hero, night: number): void
   /** world position of the weapon's mouth in the current pose */
   muzzle(out: THREE.Vector3): THREE.Vector3
+  /** forges every weapon now, not when it is first carried */
+  build(): void
 }
 
 export interface BossPuppet {

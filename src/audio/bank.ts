@@ -1,6 +1,7 @@
 /**
- * The larder of recordings. Nothing is loaded: every sound is cooked from its recipe, a few milliseconds per
- * frame, starting with what is heard first. A sound asked for before its turn is skipped and moved to the front.
+ * The larder of recordings. Nothing is loaded: every sound is cooked from its recipe, starting with what is heard
+ * first. `hire` gives the work to a thread beside the game; where a page may not have one it is done here, a few
+ * milliseconds per frame. A sound asked for before its turn is skipped and moved to the front.
  */
 import { INSTRUMENTS, type Recipe, type Take } from './instruments.ts'
 import { EFFECTS } from './effects.ts'
@@ -16,20 +17,47 @@ export class Bank {
   private bufs = new Map<string, AudioBuffer>()
   private todo = NAMES.slice()
   private pot: { name: string; run: Generator<void, Take> } | null = null
+  private cook: Worker | null = null
+  /** told of every recording that is finished, instead of keeping it */
+  ready: ((name: string, t: Take) => void) | null = null
+
+  /** Puts `w` to work. If nothing comes from it for a while it is let go and the cooking is done here after all. */
+  hire(make: () => Worker) {
+    if (this.cook || this.done) return
+    if (this.pot) { this.todo.unshift(this.pot.name); this.pot = null }
+    try {
+      const w = (this.cook = make()), sack = () => { if (this.cook === w && !this.done) { this.cook = null; w.terminate() } }
+      let bell = setTimeout(sack, 6000)
+      w.onerror = e => { e.preventDefault(); clearTimeout(bell); sack() }
+      w.onmessage = (e: MessageEvent<{ name: string } & Take>) => {
+        clearTimeout(bell)
+        const { name, ch, sr } = e.data
+        if (this.todo.includes(name)) { this.todo = this.todo.filter(n => n !== name); this.takes.set(name, { ch, sr }) }
+        if (this.done) { w.terminate(); this.cook = null } else bell = setTimeout(sack, 6000)
+      }
+    } catch { this.cook = null }
+  }
+  /** Cook this one as soon as the pot is free. */
+  next(name: string) {
+    const i = this.todo.indexOf(name)
+    if (i > 0) { this.todo.splice(i, 1); this.todo.unshift(name) }
+  }
+  private keep(name: string, t: Take) { if (this.ready) this.ready(name, t); else this.takes.set(name, t) }
 
   get done() { return !this.todo.length && !this.pot }
 
   /** Spend about `ms` milliseconds cooking. */
   work(ms: number) {
+    if (this.cook) return
     const end = performance.now() + ms
     while (!this.done) {
       if (!this.pot) {
         const name = this.todo.shift()!, r = ALL[name]()
         if ('next' in r) this.pot = { name, run: r }
-        else this.takes.set(name, r)
+        else this.keep(name, r)
       } else {
         const q = this.pot.run.next()
-        if (q.done) { this.takes.set(this.pot.name, q.value); this.pot = null }
+        if (q.done) { this.keep(this.pot.name, q.value); this.pot = null }
       }
       if (performance.now() >= end) return
     }
@@ -55,8 +83,7 @@ export class Bank {
     if (b) return b
     const t = this.takes.get(name)
     if (!t) {
-      const i = this.todo.indexOf(name)
-      if (i > 0) { this.todo.splice(i, 1); this.todo.unshift(name) }
+      if (this.todo.indexOf(name) > 0) { this.next(name); this.cook?.postMessage(name) }
       return null
     }
     const buf = ctx.createBuffer(t.ch.length, t.ch[0].length, t.sr)

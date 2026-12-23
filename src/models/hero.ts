@@ -315,6 +315,7 @@ export function makeHero(): HeroPuppet {
       mat.uniforms.uA.value.set(hurt * 0.9, (t * 11) % TAU, 1e-6, gone)
       fresh = false
     },
+    build() { for (const w of Object.keys(ARMS) as Weapon[]) { const u = gunFor(w); if (u !== gun) u.root.visible = false } },
     muzzle(out) {
       gun.root.updateWorldMatrix(true, false)
       return out.set(...gun.mouth).applyMatrix4(gun.root.matrixWorld)

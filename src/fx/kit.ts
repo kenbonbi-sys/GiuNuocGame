@@ -22,6 +22,7 @@ precision highp float;
 layout(location=0) out vec4 oCol;
 uniform sampler2D tDepth, tBand, tFace;
 uniform vec2 uPx; uniform vec3 uCam;
+#define LIGHT 0
 ${GLSL_SHARED}
 ${GLSL_WATER}
 const float NEAR = 4., FAR = 900.;

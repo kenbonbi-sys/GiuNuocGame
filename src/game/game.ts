@@ -6,8 +6,8 @@ import { Sim } from '../sim/sim.ts'
 import { Bot } from '../sim/bot.ts'
 import { NIGHTS } from '../sim/nights.ts'
 import { GIFTS, chipIn, villageAt } from '../sim/village.ts'
-import { View, type Quality } from '../view/view.ts'
-import { Portraits } from '../view/portrait.ts'
+import { View } from '../view/view.ts'
+import { Pace } from './pace.ts'
 import { Ui } from '../ui/index.ts'
 import { POEM_END } from '../ui/poem.ts'
 import { Sound } from '../audio/index.ts'
@@ -19,27 +19,24 @@ import { store } from './store.ts'
 
 interface Saved { night: number; endless: boolean; text: string }
 
-const QUALITY: Quality[] = [
-  { scale: 1, shadowEvery: 1, fx: 1 },
-  { scale: 0.82, shadowEvery: 2, fx: 0.7 },
-  { scale: 0.66, shadowEvery: 3, fx: 0.45 },
-  { scale: 0.5, shadowEvery: 6, fx: 0.25 },
-]
 export class Game implements UiHost {
-  settings: Settings = { music: 0.7, sfx: 0.85, quality: 'auto', shake: !matchMedia('(prefers-reduced-motion: reduce)').matches, ...store.get<Partial<Settings>>('cai-dat') }
+  settings: Settings = { music: 0.7, sfx: 0.85, quality: 'auto', fps: false, shake: !matchMedia('(prefers-reduced-motion: reduce)').matches, ...store.get<Partial<Settings>>('cai-dat') }
   sim: Sim
   readonly view: View
   readonly ui: Ui
   readonly sound = new Sound()
   private input: Input
   private guide: Guide
-  private pictures: Portraits
+  /** keeps the picture as fine as this machine can draw it in time */
+  readonly pacer: Pace
   private now: Screen = 'mo'
   /** the game as it stood this morning, for another try at the same night */
   private morning: Saved | null = null
   /** times the village has chipped in for this night */
   private gifts = 0
   private last = 0
+  /** real time since the last picture, ms */
+  private gap = 16
   /** what is being placed, and the building whose board is open with the spot it was opened from */
   private plans: Plan | null = null
   private house = { tile: -1, x: 0, z: 0, t: 0 }
@@ -49,16 +46,14 @@ export class Game implements UiHost {
   private stop = 0
   private pace = 1
   private endT = -1
-  private level = 0
-  private ema = 16
-  private calm = 0
   private skip = 0
 
   constructor(canvas: HTMLCanvasElement, root: HTMLElement) {
     this.sim = villageAt(4, 7)
     this.view = new View(canvas, this.sim)
     this.view.plan.ok = tile => this.allowed(tile)
-    this.pictures = new Portraits(this.view.horde)
+    // a telephone starts a little coarser and works its way up
+    this.pacer = new Pace(q => this.view.setQuality(q), matchMedia('(pointer: coarse)').matches ? 2 : 0)
     this.ui = new Ui(root, this)
     this.input = new Input(canvas, this.view, {
       tap: tile => this.tap(tile),
@@ -182,8 +177,7 @@ export class Game implements UiHost {
     store.set('cai-dat', q)
     this.sound.volume(q.music, q.sfx)
     this.view.shakes = q.shake
-    this.level = q.quality === 'thap' ? 2 : q.quality === 'cao' ? 0 : this.level
-    this.view.setQuality(QUALITY[this.level])
+    this.pacer.hold(q.quality === 'thap' ? 3 : q.quality === 'cao' ? 0 : this.pacer.level)
   }
   tile() { return this.sim.s.phase !== 'ngay' ? -1 : this.plans ? this.input.over() : this.house.tile }
 
@@ -255,7 +249,7 @@ export class Game implements UiHost {
   dash() { if (this.input.live) this.input.dash() }
   spell(k: SpellKind, ph: 'down' | 'move' | 'up' | 'cancel', dx: number, dy: number) { this.input.spell(k, ph, dx, dy) }
   night() { return this.view.night }
-  portrait(k: BuildKind | EnemyKind) { return this.pictures.get(k) }
+  get fps() { return this.pacer.fps }
   project(x: number, y: number, z: number) { return this.view.project(x, y, z) }
 
   // ---- time
@@ -309,20 +303,44 @@ export class Game implements UiHost {
     if (this.film?.melts) this.ui.hold(view.stage.renderer.domElement)
     this.ui.update(s, dt)
     this.sound.update(dt, s, view.rig)
-    if (this.now === 'mo' || this.now === 'tho') this.pictures.step()
-    else if (!paused) this.pictures.step(14, k => s.enemies.some(e => e.kind === k))
-    this.watch(dt, paused)
+    this.pacer.tick(this.gap, this.settings.quality === 'auto' && !paused && !document.hidden)
   }
 
-  /** Slow machines get a lighter picture, one step at a time; it never climbs back up on its own mid-game. */
-  private watch(dt: number, paused: boolean) {
-    if (this.settings.quality !== 'auto' || paused || document.hidden) return
-    this.ema += (Math.min(dt * 1000, 80) - this.ema) * 0.03
-    this.calm += dt
-    if (this.calm > 2.5 && this.ema > 23 && this.level < QUALITY.length - 1) {
-      this.level++; this.calm = 0; this.ema = 16
-      this.view.setQuality(QUALITY[this.level])
+  /** Everything that takes time is done here, behind the waiting drum, so that nothing has to be made while somebody is playing. */
+  async ready(breathe: () => Promise<unknown>, period: number) {
+    this.pacer.period = period
+    this.sound.prepare()
+    for (const _ of this.view.build()) await breathe()
+    this.ui.warm()
+    await breathe()
+    await this.view.stage.warm()
+    await this.rehearse()
+  }
+
+  /**
+   * A few moments of film, day, dusk and night, played behind the waiting drum. The browser gets its own drawing of the
+   * interface ready the first time it sees a thing, and stands still while it does; better here than in the first fight.
+   */
+  private async rehearse() {
+    const until = performance.now() + 3500
+    const run = async (n: number, dt: number) => {
+      for (let i = 0; i < n && performance.now() < until; i++) {
+        this.frame(dt)
+        await new Promise<void>(r => { requestAnimationFrame(() => r()); setTimeout(r, 120) })
+      }
     }
+    store.deaf = true
+    try {
+      await run(1, 0.02)
+      this.start(); this.verse = { wait: 9, own: true, t: 5 }; await run(2, 0.02)
+      // long enough for the light of the tour to come on
+      this.begin(); await run(2, 0.05); await run(28, 0.1)
+      this.plan('choiNo'); await run(2, 0.05); this.plan(null)
+      this.sim.strike(); await run(24, 0.1)
+      while (this.sim.s.phase === 'hoangHon') this.sim.step(0.1)
+      await run(4, 0.1)
+      this.pause(true); await run(1, 0.02)
+    } finally { this.toTitle(); store.deaf = false }
   }
 
   run() {
@@ -330,6 +348,7 @@ export class Game implements UiHost {
     const loop = (now: number) => {
       requestAnimationFrame(loop)
       const dt = this.last ? clamp((now - this.last) / 1000, 0, 0.1) : 0.016
+      this.gap = this.last ? now - this.last : 16
       this.last = now
       this.frame(dt)
     }

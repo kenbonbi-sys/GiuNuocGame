@@ -7,6 +7,7 @@ import type { Screen } from '../ui/host.ts'
 import type { SoundApi } from './types.ts'
 import { Bank } from './bank.ts'
 import { Engine } from './engine.ts'
+import Cook from './cook.ts?worker&inline'
 import { fetchAhead } from './tracks.ts'
 
 /** milliseconds of cooking per frame while there is still something to cook */
@@ -26,12 +27,15 @@ export class Sound implements SoundApi {
   private clock = 0
   private still = 0
 
+  /** Fetches and cooks what will be heard, long before anything may be. */
+  prepare() { fetchAhead(); this.bank.hire(() => new Cook()) }
+
   /**
    * The page has just opened. Browsers keep a page silent until it is first touched, except where the visitor or the
    * browser allows it; a breath of silence played through an ordinary player tells which, and says nothing if refused.
    */
   greet() {
-    fetchAhead()
+    this.prepare()
     try {
       const url = URL.createObjectURL(silence()), a = new Audio(url)
       setTimeout(() => URL.revokeObjectURL(url), 20000)

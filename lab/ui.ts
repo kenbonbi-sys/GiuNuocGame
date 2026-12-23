@@ -19,7 +19,6 @@ import { LEVEL_H, RIVERS } from '../src/sim/board.ts'
 import { BUILD_ORDER } from '../src/core/data.ts'
 import type { BuildKind, EnemyKind, SimEvent, Weapon } from '../src/core/types.ts'
 import { Rng, clamp, smooth } from '../src/core/math.ts'
-import { Portraits } from '../src/view/portrait.ts'
 import type { Horde } from '../src/view/horde.ts'
 import { buildingModel } from '../src/models/world.ts'
 import { swarmModel, type SwarmKind } from '../src/models/swarm.ts'
@@ -35,7 +34,7 @@ const SPENT = [
 ]
 
 let sim = new Sim(7), night = 0, chosen = 0, now: Screen = 'mo', live = false, save: { night: number; endless: boolean } | null = null
-const settings: Settings = { music: 0.7, sfx: 0.85, quality: 'auto', shake: true }
+const settings: Settings = { music: 0.7, sfx: 0.85, quality: 'auto', shake: true, fps: false }
 
 /** Models some of which are still being made: whatever fails is simply left out. */
 const attempt = <T>(f: () => T): T | null => { try { return f() } catch { return null } }
@@ -47,8 +46,6 @@ const puppet = (k: EnemyKind) => {
   if (!p) throw new Error('not made yet')
   return p
 }
-const pictures = new Portraits({ puppet } as unknown as Horde)
-let pictured = 0
 
 const v3 = new THREE.Vector3()
 const host: UiHost = {
@@ -69,7 +66,7 @@ const host: UiHost = {
   dash() { sim.dash(0, 1) },
   spell(k, ph, dx, dy) { L.lastSpell = [k, ph, Math.round(dx), Math.round(dy)]; if (ph === 'up') sim.cast(k, sim.s.hero.x, sim.s.hero.z + 6) },
   night: () => night,
-  portrait: k => pictures.get(k),
+  fps: 60,
   project(x, y, z) {
     const v = v3.set(x, y, z).project(L.stage.camera), front = v.z < 1, sx = (v.x * 0.5 + 0.5) * innerWidth, sy = (0.5 - v.y * 0.5) * innerHeight
     return { x: front ? sx : innerWidth - sx, y: front ? sy : innerHeight - sy, on: front && Math.abs(v.x) < 1 && Math.abs(v.y) < 1 }
@@ -237,12 +234,10 @@ Object.assign(L, {
   /** run dusk or dawn in real time */
   dusk(to = 1, secs = 2.2) { return new Promise<void>(done => { let t = 0; const from = 1 - to, f = (dt: number) => { t += dt; wear(from + (to - from) * smooth(0, secs, t)); if (t >= secs) { L.onFrame.splice(L.onFrame.indexOf(f), 1); done() } }; L.onFrame.push(f) }) },
   set live(v: boolean) { live = v }, get live() { return live },
-  pictured: () => pictured,
   kinds: BUILD_ORDER as BuildKind[],
 })
 
 L.onFrame.push(dt => {
-  if (pictured < 18) { pictured++; attempt(() => { for (let i = 0; i < 5; i++) pictures.step() }) }
   if (live) {
     sim.step(dt)
     for (const e of sim.drain()) ui.on(e)

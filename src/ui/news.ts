@@ -64,7 +64,7 @@ export class News {
   /** A new day or a new night. Whatever was being said is old news. */
   chapter(small: string, big: string, secs = 2.3) {
     this.clear()
-    this.push({ id: 'chuong' + small, plate: 'chuong', secs, wait: 3, fill: () => { this.words.small(small); this.words.big.set(big) } })
+    this.push({ id: 'chuong' + small, plate: 'chuong', secs, wait: 3, fill: () => { this.words.small(small); this.words.big.set(big); this.words.big.el.style.setProperty('--n', String(big.length)) } })
   }
   boss(k: EnemyKind) {
     this.push({ id: 'trum' + k, plate: 'trum', secs: 2.8, wait: 8, fill: () => { const w = this.words; this.kit.pics.put(w.bossPic, k); w.bossName.set(ENEMY[k].name); w.bossTitle(BOSS_TITLE[k] ?? '') } }, true)

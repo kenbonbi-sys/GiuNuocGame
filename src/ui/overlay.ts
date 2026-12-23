@@ -29,12 +29,17 @@ export class Overlay {
   constructor(kit: Kit) { this.kit = kit; this.cv.className = 've' }
 
   resize() {
-    this.k = Math.min(2, devicePixelRatio || 1)
+    this.k = Math.min(1.5, devicePixelRatio || 1)
     this.cv.width = Math.round(this.kit.w * this.k); this.cv.height = Math.round(this.kit.h * this.k)
   }
   clear() { if (this.dirty) { this.g.setTransform(1, 0, 0, 1, 0, 0); this.g.clearRect(0, 0, this.cv.width, this.cv.height); this.dirty = false } }
 
   update(s: GameState, dt: number) {
+    this.mark(s, dt)
+    // an empty sheet over the whole picture still has to be laid over it, so it is taken away
+    if (this.dirty === this.cv.hidden) this.cv.hidden = !this.dirty
+  }
+  private mark(s: GameState, dt: number) {
     this.clear()
     this.time += dt
     if (s.phase !== 'dem' || s.finale) return

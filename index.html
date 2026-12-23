@@ -10,7 +10,7 @@
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #f1e2bf; overscroll-behavior: none; }
   #c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
-  #boot { position: fixed; inset: 0; z-index: 50; display: grid; place-content: center; justify-items: center; gap: 22px; background: #f1e2bf; color: #3a2a20; font: 600 17px/1.5 'Be Vietnam Pro', system-ui, sans-serif; text-align: center; transition: opacity .7s ease; }
+  #boot { position: fixed; inset: 0; z-index: 50; display: grid; place-content: center; justify-items: center; gap: 22px; background: #f1e2bf; color: #3a2a20; font: 600 17px/1.5 'Be Vietnam Pro', system-ui, sans-serif; text-align: center; opacity: .996; /* not quite solid: what plays behind it must really be drawn */ transition: opacity .7s ease; }
   #boot.done { opacity: 0; pointer-events: none; }
   #boot svg { width: 132px; height: 132px; animation: turn 9s linear infinite; }
   #boot p { margin: 0; max-width: 30ch; }

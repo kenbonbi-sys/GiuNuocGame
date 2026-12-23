@@ -4,6 +4,10 @@
  *   1: rg = view normal xy, b = region id (lines run where it changes), a = whose line and how heavy:
  *      0..0.32 the land and what stands on it, 0.34..0.66 the enemy, 0.68..1 the hero
  * Every object in the world uses this shader, or the terrain variant of it.
+ *
+ * It exists in three editions, chosen by LIGHT: 1 day only, 2 night only, 0 both, for the seconds in which one runs
+ * over the other. `Light` switches all of them together. FADE is left out where nothing ever dissolves: a shader that
+ * may throw pixels away keeps a graphics card from skipping what is hidden.
  */
 import * as THREE from 'three'
 import { makePaletteTexture, pal } from './palette.ts'
@@ -70,22 +74,51 @@ export const U = {
   tShadow: { value: null as unknown as THREE.DepthTexture },
   uLightPos: { value: Array.from({ length: MAX_LIGHTS }, () => new THREE.Vector4(0, -99, 0, 1)) },
   uLightCol: { value: Array.from({ length: MAX_LIGHTS }, () => new THREE.Vector3()) },
+  /** which of them reach a square of the ground: one bit each, on a grid of LAMP_CELLS squares over LAMP_SPAN units */
+  tLamps: { value: null as unknown as THREE.DataTexture },
+}
+export const LAMP_CELLS = 32, LAMP_SPAN = 96
+
+/** Writes down which lamps reach which squares. A pixel then asks only the two or three that matter to it, not all. */
+export function spreadLamps(n: number) {
+  const t = U.tLamps.value, a = t.image.data as Uint16Array, k = LAMP_CELLS / LAMP_SPAN, at = (v: number) => Math.max(0, Math.min(LAMP_CELLS - 1, Math.floor((v + LAMP_SPAN / 2) * k)))
+  a.fill(0)
+  for (let i = 0; i < n; i++) {
+    const p = U.uLightPos.value[i], x1 = at(p.x + p.w), z0 = at(p.z - p.w), z1 = at(p.z + p.w), x0 = at(p.x - p.w)
+    for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) {
+      // the nearest point of the square
+      const dx = Math.max((x / k - LAMP_SPAN / 2) - p.x, 0, p.x - ((x + 1) / k - LAMP_SPAN / 2)), dz = Math.max((z / k - LAMP_SPAN / 2) - p.z, 0, p.z - ((z + 1) / k - LAMP_SPAN / 2))
+      if (dx * dx + dz * dz < p.w * p.w || x === 0 || z === 0 || x === LAMP_CELLS - 1 || z === LAMP_CELLS - 1) a[z * LAMP_CELLS + x] |= 1 << i
+    }
+  }
+  t.needsUpdate = true
 }
 
 export function initShared() {
   if (U.tPal.value) return
   U.tPal.value = makePaletteTexture()
   U.tNoise.value = makeNoise()
+  const g = (U.tLamps.value = new THREE.DataTexture(new Uint16Array(LAMP_CELLS * LAMP_CELLS), LAMP_CELLS, LAMP_CELLS, THREE.RedIntegerFormat, THREE.UnsignedShortType))
+  g.internalFormat = 'R16UI'; g.unpackAlignment = 2; g.needsUpdate = true
   U.tBand.value = canvasTex(bandAtlas(), true)
   U.tFace.value = canvasTex(drumFace(1024))
 }
 
 export const GLSL_SHARED = /* glsl */ `
+/** the day's value, the night's, or what is between them where both editions are in one shader */
+#if LIGHT == 1
+  #define BY(d,n) (d)
+#elif LIGHT == 2
+  #define BY(d,n) (n)
+#else
+  #define BY(d,n) mix(d,n,nm)
+#endif
 uniform float uTime;
 uniform vec4 uFront;
 uniform sampler2D tNoise;
 /** 0 = day print, 1 = night lacquer, at a point of the ground plane */
 float nightAt(vec2 p){
+  if(uFront.y==uFront.z) return uFront.y;
   float n = texture(tNoise, p*.021).r*.6 + texture(tNoise, p*.09).g*.4;
   float d = length(p) + (n-.5)*7.;
   return mix(uFront.z, uFront.y, smoothstep(-uFront.w, uFront.w, uFront.x - d));
@@ -105,7 +138,9 @@ in float aLine;
 #endif
 uniform float uTime, uWind;
 uniform mat4 uShadowMat;
+uniform float uId;
 flat out float vPal;
+flat out float vId;
 flat out float vLine;
 flat out vec4 vI;
 out vec3 vW; out vec3 vN; out vec3 vL; out vec3 vShadow;
@@ -118,9 +153,11 @@ void main(){
   vPal = aPal; vLine = aLine;
   #ifdef USE_INSTANCING
     vI = iA;
-    mat4 M = modelMatrix * instanceMatrix;
+    // the corner of the matrix that is always nought carries the region number of a batch
+    mat4 im = instanceMatrix; vId = uId + im[0].w; im[0].w = 0.;
+    mat4 M = modelMatrix * im;
   #else
-    vI = uA;
+    vI = uA; vId = uId;
     mat4 M = modelMatrix;
   #endif
   vec3 p = position;
@@ -149,13 +186,14 @@ precision highp sampler2DShadow;
 #else
 layout(location=0) out vec4 oCol;
 layout(location=1) out vec4 oInfo;
-flat in float vPal; flat in float vLine; flat in vec4 vI;
+flat in float vPal; flat in float vLine; flat in vec4 vI; flat in float vId;
 in vec3 vW; in vec3 vN; in vec3 vL; in vec3 vShadow;
 uniform sampler2D tPal, tBand, tFace;
 uniform sampler2DShadow tShadow;
 uniform vec3 uSun, uShade;
 uniform float uWaterY;
-uniform float uId, uWho;
+uniform float uWho;
+uniform highp usampler2D tLamps;
 uniform vec4 uLightPos[${MAX_LIGHTS}];
 uniform vec3 uLightCol[${MAX_LIGHTS}];
 ${GLSL_SHARED}
@@ -172,10 +210,10 @@ float shadow(float ndl){
   float b = mix(.0016, .0004, clamp(ndl,0.,1.));
   float s = 0.;
   const float t = 1./2048.;
-  s += texture(tShadow, vec3(vShadow.xy+vec2(-t,-t)*.7, vShadow.z-b));
-  s += texture(tShadow, vec3(vShadow.xy+vec2( t,-t)*.7, vShadow.z-b));
-  s += texture(tShadow, vec3(vShadow.xy+vec2(-t, t)*.7, vShadow.z-b));
-  s += texture(tShadow, vec3(vShadow.xy+vec2( t, t)*.7, vShadow.z-b));
+  s += textureLod(tShadow, vec3(vShadow.xy+vec2(-t,-t)*.7, vShadow.z-b), 0.);
+  s += textureLod(tShadow, vec3(vShadow.xy+vec2( t,-t)*.7, vShadow.z-b), 0.);
+  s += textureLod(tShadow, vec3(vShadow.xy+vec2(-t, t)*.7, vShadow.z-b), 0.);
+  s += textureLod(tShadow, vec3(vShadow.xy+vec2( t, t)*.7, vShadow.z-b), 0.);
   return smoothstep(.35,.65,s*.25);
 }
 
@@ -200,7 +238,13 @@ float eggshell(vec3 p, vec3 n){
 void main(){
   vec3 N = normalize(vN);
   if(!gl_FrontFacing) N = -N;
-  float nm = nightAt(vW.xz);
+  #if LIGHT == 1
+    const float nm = 0.;
+  #elif LIGHT == 2
+    const float nm = 1.;
+  #else
+    float nm = nightAt(vW.xz);
+  #endif
   float pi = vPal, line = vLine, id = vPal;
   float mask = 0.;          // engraved motif under this pixel
   float soak = 0.;
@@ -263,7 +307,9 @@ void main(){
 
   // ---- day: two flat tones, shadow cut with parallel strokes like a woodblock
   float ndl = dot(N, uSun);
-  float sh = shadow(ndl);
+  // what is turned away from the sun is dark whatever the shadow map says
+  float sh = ndl > -.09 ? shadow(ndl) : 0.;
+  #if LIGHT != 2
   float grain = texture(tNoise, vW.xz*.7 + vW.y*.31).g;
   float lit = smoothstep(.0,.05, ndl + (grain-.5)*.16) * sh;
   float hatchC = dot(vW, normalize(vec3(.7,-.75,.35)))*3.1 + (texture(tNoise, vW.xz*.12).r-.5)*1.6;
@@ -274,27 +320,35 @@ void main(){
     vec3 inkOnPaper = dC*vec3(.70,.55,.50);
     day = mix(day, inkOnPaper*mix(uShade,vec3(1.),lit), mask*(ring<.5?.6:.2));
   #endif
+  #else
+  const float lit = 1.;   // the building marks are for the day
+  #endif
 
   // ---- night: dark lacquer, a cold moon, warm lamps, gold that answers the light
+  #if LIGHT != 1
   vec3 V = normalize(cameraPosition - vW);
   float moon = smoothstep(.0,.05, ndl) * sh;
   vec3 night = nC * mix(.42, 1., moon);
   float rim = pow(1.-max(dot(N,V),0.), 3.);
   vec3 lamp = vec3(0.);
-  for(int i=0;i<${MAX_LIGHTS};i++){
+  uint near = texelFetch(tLamps, clamp(ivec2(floor((vW.xz+${(LAMP_SPAN / 2).toFixed(1)})*${(LAMP_CELLS / LAMP_SPAN).toFixed(6)})), 0, ${LAMP_CELLS - 1}), 0).r;
+  for(int i=0; near!=0u; i++, near>>=1){
+    if((near&1u)==0u) continue;
     vec4 lp = uLightPos[i];
     vec3 dl = lp.xyz - vW;
-    float d = length(dl)/lp.w;
-    if(d<1.){ float a = (1.-d*d); lamp += uLightCol[i] * a*a * (.55+.45*max(dot(N, normalize(dl)),0.)); }
+    float q = dot(dl,dl)/(lp.w*lp.w);
+    if(q<1.){ float a = 1.-q; lamp += uLightCol[i] * a*a * (.55+.45*max(dot(N, normalize(dl)),0.)); }
   }
   night += nC*lamp*2.2 + lamp*.045;
   vec3 H = normalize(uSun + V);
   float spec = pow(max(dot(N,H),0.), 42.);
+  #ifndef TERRAIN
   float leaf = texture(tNoise, vL.xz*.55 + vL.y*.4).g;
   // gold leaf: uneven coverage, bright where it faces the moon or a lamp
   vec3 leafC = mix(vec3(.50,.27,.08), vec3(1.,.80,.42), clamp(.25+.75*moon*max(ndl,0.)+rim*.6+length(lamp)*.5, 0., 1.));
   night = mix(night, leafC*(.78+.5*leaf), fl.b * smoothstep(.16,.30,leaf+.12));
   if(fl.a>.0) night *= mix(1., mix(.30, 1.08, eggshell(vL, N)), fl.a);
+  #endif
   night += spec*vec3(1.,.86,.62)*.30*sh + rim*vec3(.16,.09,.05)*.55;
   #ifdef TERRAIN
     float wear = smoothstep(.30,.52, texture(tNoise, vW.xz*.13).r*.6 + texture(tNoise, vW.xz*.9).g*.5);
@@ -305,10 +359,17 @@ void main(){
     float dust = step(.985, dh) * step(length(fract(vW.xz*7.)-.5), .22+.2*fract(dh*91.));
     night += dust*vec3(.85,.56,.2)*(.35+.65*pow(.5+.5*sin(uTime*1.3+dh*400.),4.))*step(part,.5);
   #endif
+  #endif
 
-  vec3 col = mix(day, night, nm);
-  float glow = mix(fl.r, fl.g, nm);
-  col = mix(col, mix(dC,nC,nm), glow);
+  #if LIGHT == 1
+    float glow = fl.r; vec3 col = mix(day, dC, glow);
+  #elif LIGHT == 2
+    float glow = fl.g; vec3 col = mix(night, nC, glow);
+  #else
+    vec3 col = mix(day, night, nm);
+    float glow = mix(fl.r, fl.g, nm);
+    col = mix(col, mix(dC,nC,nm), glow);
+  #endif
 
   #ifdef TERRAIN
     if(part<.5){
@@ -339,27 +400,45 @@ void main(){
   col = mix(col, mix(vec3(1.,.97,.88), vec3(1.,.92,.72), nm), clamp(vI.x,0.,1.)*.85);
   glow = max(glow, vI.x*.6*nm);
 
+  #ifdef FADE
   if(vI.w>0.){
     float k = texture(tNoise, vL.xz*.6 + vL.y*.5).r;
     if(k < vI.w*1.05) discard;
     float e = smoothstep(.12,.0, k - vI.w*1.05);
     col = mix(col, vec3(1.,.72,.30), e); glow = max(glow, e);
   }
+  #endif
   vec3 vn = normalize(mat3(viewMatrix)*N);
   oCol = vec4(col, glow);
-  oInfo = vec4(vn.xy*.5+.5, mod(floor(id+.5) + uId*13., 255.)/255., uWho*.34 + clamp(line,0.,1.)*.32);
+  oInfo = vec4(vn.xy*.5+.5, mod(floor(id+.5) + vId*13., 255.)/255., uWho*.34 + clamp(line,0.,1.)*.32);
 }
 #endif
 `
 
 /** whose outline: 0 the land and everything on it, 1 the enemy, 2 the hero */
 export type Who = 0 | 1 | 2
-export interface UberOpts { terrain?: boolean; tiles?: THREE.Texture; side?: THREE.Side; id?: number; who?: Who }
+export interface UberOpts { terrain?: boolean; tiles?: THREE.Texture; side?: THREE.Side; id?: number; who?: Who; /** may dissolve: see FADE */ fade?: boolean }
+
+/** Which edition of the shaders is in use: 0 both lights, 1 day, 2 night. */
+export const Light = {
+  now: 0 as 0 | 1 | 2,
+  all: new Set<THREE.ShaderMaterial>(),
+  set(v: 0 | 1 | 2) {
+    if (v === this.now) return
+    this.now = v
+    for (const m of this.all) { m.defines.LIGHT = v; m.needsUpdate = true }
+  },
+  /** what the front leaves of the two: nothing to choose while it runs */
+  fits() { const f = U.uFront.value; return f.y !== f.z ? 0 : f.y === 0 ? 1 : f.y === 1 ? 2 : 0 },
+}
 
 let nextId = 1
+export const newId = () => nextId++ % 17
 function build(o: UberOpts, depth: boolean) {
   initShared()
   const defines: Record<string, unknown> = {}
+  if (!depth) defines.LIGHT = Light.now
+  if (o.fade !== false) defines.FADE = 1
   if (o.terrain) defines.TERRAIN = 1
   if (depth) defines.DEPTH_ONLY = 1
   const f = (i: number) => i.toFixed(1)
@@ -390,6 +469,8 @@ export function uber(o: UberOpts = {}): UberMaterial {
   const d = build(o, true)
   d.uniforms.uA = m.uniforms.uA
   m.userData.depth = d
+  Light.all.add(m)
+  m.addEventListener('dispose', () => Light.all.delete(m))
   return m
 }
 

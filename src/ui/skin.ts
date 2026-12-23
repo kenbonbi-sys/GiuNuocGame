@@ -22,6 +22,9 @@ interface Skin {
   w: number; h: number; dpr: number
   dist: number; ext: number
   k: number
+  /** has a place on the page just now */
+  on: boolean
+  rim: string
 }
 
 export class Skins {
@@ -29,6 +32,7 @@ export class Skins {
   private by = new Map<Element, Skin>()
   private ro = new ResizeObserver(es => this.resized(es))
   private v = -1
+  private top = ''
   private moving = false
   private max = 1000
   private front: { disc: HTMLCanvasElement; ring: HTMLCanvasElement } | null = null
@@ -39,7 +43,7 @@ export class Skins {
   /** Dress an element. Without a painter only its colours turn. */
   add(el: HTMLElement, paint: Painter | null, seed = this.seeds++) {
     el.classList.add('sk')
-    const s: Skin = { el, bg: null, d: null, n: null, paint, seed, w: 0, h: 0, dpr: 0, dist: 0, ext: 1, k: -1 }
+    const s: Skin = { el, bg: null, d: null, n: null, paint, seed, w: 0, h: 0, dpr: 0, dist: 0, ext: 1, k: -1, on: false, rim: '' }
     if (paint) {
       s.bg = document.createElement('span')
       s.bg.className = 'sk-bg'
@@ -83,7 +87,8 @@ export class Skins {
     this.max = Math.hypot(R.width, R.height) / 2 * 1.12
     for (const s of this.list) {
       const b = s.el.getBoundingClientRect()
-      if (!b.width) continue
+      s.on = b.width > 0
+      if (!s.on) continue
       const x = b.left + b.width / 2 - mx, y = b.top + b.height / 2 - my, d = Math.hypot(x, y)
       s.dist = d
       s.ext = d > 1 ? Math.min(b.width / 2 * Math.abs(x / d) + b.height / 2 * Math.abs(y / d), Math.hypot(b.width, b.height) / 2) : b.width / 2
@@ -106,7 +111,7 @@ export class Skins {
     const v = Math.max(0, this.v)
     let k = v
     if (this.moving && !calm()) k = smooth(Math.max(1, s.dist - s.ext * 0.55), s.dist + s.ext * 0.55, v * this.max)
-    k = Math.round(clamp(k) * 100) / 100
+    k = Math.round(clamp(k) * 25) / 25
     if (k !== s.k) { s.k = k; s.el.style.setProperty('--k', String(k)); s.el.classList.toggle('toi', k >= 0.5) }
   }
 
@@ -125,9 +130,17 @@ export class Skins {
       }
       c.toggle('chuyen', this.moving)
     }
-    if (this.moving) this.root.style.setProperty('--w', `${(v * this.max / FRONT.r).toFixed(1)}px`)
+    // told to each panel and not to the page: a value set at the top would have every single element worked out anew
+    if (this.moving) for (const s of this.list) {
+      if (!s.on || !s.bg) continue
+      // only while the rim runs over it: before that nothing of it has turned, afterwards all of it
+      const r = v * this.max, near = Math.hypot(s.w, s.h) / 2 + 70, at = r < s.dist - near ? 0 : r > s.dist + near ? s.dist + near * 2 : r
+      const w = `${(at / FRONT.r).toFixed(1)}px`
+      if (w !== s.rim) { s.rim = w; s.bg.style.setProperty('--w', w) }
+    }
     c.toggle('dem', v >= 0.5)
-    this.root.style.setProperty('--k', v.toFixed(2))
+    const k = (Math.round(v * 12) / 12).toFixed(2)
+    if (k !== this.top) { this.top = k; this.root.style.setProperty('--k', k) }
     for (const s of this.list) this.turn(s)
   }
 

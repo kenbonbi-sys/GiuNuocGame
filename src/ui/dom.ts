@@ -58,4 +58,5 @@ export function press(cls: string, parent: Element | null, label: string, f: (e:
   return b
 }
 
-export const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+const still = matchMedia('(prefers-reduced-motion: reduce)')
+export const calm = () => still.matches

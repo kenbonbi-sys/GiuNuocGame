@@ -6,10 +6,10 @@ import type { Board, Tile } from '../sim/board.ts'
 import { RIVERS, borderAngle, innerEdge, ringEdge } from '../sim/board.ts'
 import { Rng, TAU, clamp, damp, wrapAngle } from '../core/math.ts'
 import type { GameState } from '../core/types.ts'
-import { Batches } from './batch.ts'
+import { Batch, Batches } from './batch.ts'
 import type { Lamp } from '../render/stage.ts'
 
-interface Thing { d: Decor; tile: number; x: number; z: number; yaw: number; s: number; /** hidden when the tile is built on */ soft: boolean; float: boolean }
+interface Thing { d: Decor; tile: number; x: number; z: number; yaw: number; s: number; /** hidden when the tile is built on */ soft: boolean; float: boolean; /** where it stands, ready to be drawn */ m?: Float32Array; off?: boolean }
 
 /** Point on a tile: s 0..1 along the arc, v 0..1 outward. */
 function on(t: Tile, s: number, v: number) {
@@ -23,7 +23,8 @@ export class Scenery {
   private things: Thing[] = []
   private batch: Batches<Decor>
   private info = new Map<Decor, { height: number; lamps: [number, number, number][] }>()
-  private stamp = ''
+  /** heights of the land and what is built on it when the places were last worked out */
+  private was = new Float32Array(256).fill(-99)
 
   constructor(scene: THREE.Scene, board: Board) {
     this.batch = new Batches(scene, k => { const m = decorModel(k); this.info.set(k, m); return m.geo })
@@ -74,30 +75,33 @@ export class Scenery {
     })
   }
 
-  /** `h` gives ground height by tile. Only rebuilt when something moved, except what floats. */
+  /** The places are only worked out again when the land has moved; what floats is moved every frame. */
   sync(s: GameState, waterY: number, time: number) {
-    let stamp = ''
-    for (const t of s.tiles) stamp += (t.y * 50 | 0) + (t.building >= 0 ? 'b,' : ',')
-    const still = stamp === this.stamp && Math.abs(waterY - this.lastWater) < 0.002 && (time * 20 | 0) % 2 === 1
-    if (still) return
-    this.stamp = stamp; this.lastWater = waterY
-    this.lamps.length = 0
+    let moved = false
+    for (const t of s.tiles) {
+      const v = Math.fround(t.y + (t.building >= 0 ? 100 : 0))
+      if (this.was[t.id] !== v) { this.was[t.id] = v; moved = true }
+    }
+    if (moved) this.lamps.length = 0
     this.batch.begin()
     for (const q of this.things) {
-      if (q.soft && s.tiles[q.tile].building >= 0) continue
+      if (!q.float && !moved) { if (!q.off) this.batch.get(q.d).put(q.m!, q.x * 0.7 + q.z * 0.4); continue }
+      q.off = q.soft && s.tiles[q.tile].building >= 0
+      if (q.off) continue
       const ground = q.tile < 0 ? -4 : s.tiles[q.tile].y
       let y = ground, roll = 0
       if (q.float) {
         if (waterY < ground + 0.12) y = ground + 0.04
         else { y = waterY + Math.sin(time * 1.1 + q.x) * 0.05; roll = Math.sin(time * 0.9 + q.z) * 0.03 }
       }
-      this.batch.get(q.d).push(q.x, y, q.z, q.yaw, q.s, q.s, q.s, 0, q.x * 0.7 + q.z * 0.4, 0, 0, 0, roll)
+      Batch.lay((q.m ??= new Float32Array(16)), q.x, y, q.z, q.yaw, q.s, roll)
+      this.batch.get(q.d).put(q.m, q.x * 0.7 + q.z * 0.4)
+      if (!moved) continue
       const i = this.info.get(q.d)
       if (i) for (const l of i.lamps) this.lamps.push({ x: q.x + l[0] * q.s, y: y + l[1] * q.s, z: q.z + l[2] * q.s, r: 7, color: [1, 0.6, 0.25], power: 0.5 })
     }
     this.batch.end()
   }
-  private lastWater = 99
 }
 
 interface Beast { k: Critter; x: number; y: number; z: number; face: number; tx: number; tz: number; wait: number; home: number; s: number; seen: number }
@@ -116,6 +120,8 @@ export class Animals {
     this.batch = new Batches(scene, k => { const m = critterModel(k); this.model.set(k, m); return m.geo })
     for (const [k, n, s] of HERD) for (let i = 0; i < n; i++) this.herd.push({ k, x: 0, y: 0, z: 0, face: 0, tx: 0, tz: 0, wait: 0, home: -1, s: 1, seen: 0 })
   }
+
+  *build() { yield* this.batch.build([...HERD.map(h => h[0]), 'co']) }
 
   private settle(s: GameState, b: Beast) {
     const open = this.board.tiles.filter(t => t.kind === 'dat' && t.ring <= 3 && !t.node && s.tiles[t.id].building < 0)

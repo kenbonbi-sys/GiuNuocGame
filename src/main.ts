@@ -1,5 +1,6 @@
 import './fonts.css'
 import { Game } from './game/game.ts'
+import { screenPeriod } from './game/pace.ts'
 
 const boot = document.getElementById('boot')!, say = document.getElementById('boot-text')!
 const paint = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)))
@@ -8,8 +9,11 @@ async function open() {
   await paint()
   // the damage numbers and the logo are drawn with these
   const fonts = ['700 32px "Phudu Variable"', '400 16px "Be Vietnam Pro"', '700 16px "Be Vietnam Pro"'].map(f => document.fonts.load(f, 'Giữ Nước'))
-  await Promise.race([Promise.allSettled(fonts), new Promise(r => setTimeout(r, 2500))])
+  const [period] = await Promise.all([screenPeriod(), Promise.race([Promise.allSettled(fonts), new Promise(r => setTimeout(r, 2500))])])
   const game = new Game(document.getElementById('c') as HTMLCanvasElement, document.getElementById('ui')!)
+  let last = performance.now()
+  // now and then a breath, so that the drum on the waiting page keeps turning
+  await game.ready(async () => { if (performance.now() - last > 60) { await paint(); last = performance.now() } }, period)
   game.frame(0.016)
   await paint()
   game.run()

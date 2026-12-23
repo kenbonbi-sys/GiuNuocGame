@@ -62,11 +62,12 @@ export class Ui implements UiApi {
   private opened: BuildKind[] = []
   private rice = 0
   private form = ''
+  private paintWords: () => void
 
   constructor(root: HTMLElement, host: UiHost) {
     const gn = el('div', 'gn', root), skins = new Skins(gn)
-    const kit: Kit = (this.kit = { root: gn, host, skins, pics: new Pics(host), w: 0, h: 0, u: 1, form: 'rong', touch: false })
-    const paintWords = wordShop(gn)
+    const kit: Kit = (this.kit = { root: gn, host, skins, pics: new Pics(), w: 0, h: 0, u: 1, form: 'rong', touch: false })
+    this.paintWords = wordShop(gn)
 
     const play = (this.play = el('div', 'choi', gn))
     play.hidden = true
@@ -99,11 +100,14 @@ export class Ui implements UiApi {
     addEventListener('keydown', e => this.key(e))
     addEventListener('resize', () => this.fit())
     this.fit()
-    // paint what is needed later while nothing is happening
-    setTimeout(paintWords, 200)
-    setTimeout(() => layBands(gn), 350)
-    setTimeout(() => skins.warm(), 900)
+    this.meter = el('span', 'nhip', gn)
+    this.meter.hidden = true
   }
+  private meter: HTMLElement
+  private meterT = 0
+
+  /** Paints what is needed later, while nobody is playing yet. */
+  warm() { this.kit.skins.warm(); this.paintWords(); layBands(this.kit.root) }
 
   /** Layout class and design pixel; the only place that looks at the window. */
   private fit() {
@@ -163,7 +167,8 @@ export class Ui implements UiApi {
     this.s = s
     const { kit } = this
     kit.skins.night(kit.host.night())
-    kit.pics.update()
+    if (this.meter.hidden === kit.host.settings.fps) this.meter.hidden = !kit.host.settings.fps
+    if (!this.meter.hidden && (this.meterT -= dt) <= 0) { this.meterT = 0.4; this.meter.textContent = `${Math.round(kit.host.fps)} FPS` }
     if (this.now !== 'choi') { this.menus.update(dt); return }
 
     if (this.fresh) {

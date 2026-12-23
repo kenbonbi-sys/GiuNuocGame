@@ -1,7 +1,6 @@
 /**
  * Small printed pictures of every building and creature, for the cards. They come out of the same shaders as the
- * world, on a second little stage, one at a time: quickly while the title screen is up, and for whoever left it early
- * the ones asked for come first, a few frames apart. Then that stage is thrown away.
+ * world, on a second little stage. Not part of the game: tools/pictures.mjs takes them and keeps them in src/ui/pics.
  */
 import * as THREE from 'three'
 import { Stage } from '../render/stage.ts'
@@ -24,31 +23,15 @@ const POSE: Partial<Record<Kind, { yaw?: number; pitch?: number; zoom?: number }
   thuongLuong: { yaw: 0.62, zoom: 1.18 }, hoTinh: { yaw: 0.7, zoom: 1.3 }, mocTinh: { zoom: 1.12 }, nguTinh: { yaw: 0.8, zoom: 1.35 },
 }
 
+export const SITTERS: Kind[] = [...BUILD_ORDER, ...(Object.keys(ENEMY) as EnemyKind[])]
+
 export class Portraits {
-  private done = new Map<Kind, string>()
-  private todo: Kind[] = [...BUILD_ORDER, ...(Object.keys(ENEMY) as EnemyKind[])]
   private stage: Stage | null = null
   private horde: Horde
-  private rest = 0
-
   constructor(horde: Horde) { this.horde = horde }
-  get(k: Kind) {
-    const u = this.done.get(k), i = u ? 0 : this.todo.indexOf(k)
-    if (i > 0) this.todo.unshift(...this.todo.splice(i, 1))
-    return u ?? null
-  }
-  /** Makes the next one every few frames. A creature that is `out` on the island cannot sit for its picture now. */
-  step(every = 4, out: (k: Kind) => boolean = () => false) {
-    if (!this.todo.length || this.rest-- > 0) return
-    this.rest = every
-    const at = this.todo.findIndex(k => !out(k))
-    if (at < 0) return
-    const k = this.todo.splice(at, 1)[0]
-    this.shoot(k)
-    if (!this.todo.length && this.stage) { this.stage.renderer.dispose(); this.stage.renderer.forceContextLoss(); this.stage = null }
-  }
 
-  private shoot(k: Kind) {
+  /** `url(...)` of the picture, on its square of paper */
+  take(k: Kind) {
     const front = U.uFront.value.clone(), water = U.uWaterY.value, time = U.uTime.value, lights = U.uLightCol.value.map(c => c.clone())
     const st = (this.stage ??= this.open())
     U.uFront.value.set(500, 0, 0, 0.35); U.uWaterY.value = -60
@@ -61,15 +44,16 @@ export class Portraits {
     st.camera.position.set(c.x + Math.sin(yaw) * Math.cos(pitch) * d, c.y + Math.sin(pitch) * d, c.z + Math.cos(yaw) * Math.cos(pitch) * d)
     st.camera.lookAt(c)
     st.render(0)
-    this.done.set(k, `url(${st.renderer.domElement.toDataURL('image/webp', 0.9)})`)
+    const picture = `url(${st.renderer.domElement.toDataURL('image/webp', 1)})`
     st.scene.remove(body)
     if (home.keep) { body.visible = false; from?.add(body) }
     U.uFront.value.copy(front); U.uWaterY.value = water; U.uTime.value = time
     U.uLightCol.value.forEach((v, i) => v.copy(lights[i]))
+    return picture
   }
 
   private open() {
-    const c = document.createElement('canvas'), st = new Stage(c)
+    const c = document.createElement('canvas'), st = new Stage(c, 1024, true)
     st.resize(SIZE, SIZE, 1)
     st.camera.fov = 24; st.camera.updateProjectionMatrix()
     st.plain.set(PAPER[0], PAPER[1], PAPER[2], 1)

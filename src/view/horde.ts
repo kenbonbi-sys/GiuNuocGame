@@ -28,6 +28,10 @@ export class Horde {
     this.batch = new Batches(scene, k => { const m = swarmModel(k); this.model.set(k, m); return m.geo }, 1)
   }
 
+  *build() {
+    yield* this.batch.build(['tom', 'cua', 'echNo', 'maDa', 'aoAnh', 'thuongLuong'])
+    for (const k of ['hoTinh', 'mocTinh', 'nguTinh'] as const) { this.prepare(k); yield k }
+  }
   /** Build bosses before they are needed, so an entrance does not stutter. */
   prepare(k: EnemyKind | null, n = 1) {
     if (!k || !isBoss(k)) return

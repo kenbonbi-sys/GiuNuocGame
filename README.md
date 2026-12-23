@@ -42,6 +42,12 @@ node tools/hands.mjs http://localhost:3000/ .shots/t touch 390x844   # bấm th�
 node tools/perf.mjs http://localhost:3000/ 390x844 4 5 --mobile      # đo độ mượt khi máy chậm đi 4 lần
 node tools/voice.mjs   # bấm Bắt đầu ba lần liền, đo xem lần nào cũng có giọng đọc và khớp chữ
 node tools/opens.mjs   # nhạc có tự phát khi mở trang không, và nếu bị chặn thì có lên ở cú bấm đầu tiên không
+node tools/hitch.mjs http://localhost:3000/ 390x844 3 4   # liệt kê từng khung bị khựng và lý do, với CPU chậm đi 4 lần
+node tools/gpu.mjs http://localhost:3000/ 1920x1080 1      # mỗi bước vẽ tốn bao lâu; thêm --soft để giả lập máy rất yếu
+node tools/cpu.mjs http://localhost:3000/ 390x844 3 trum    # script tốn thời gian vào đâu
+node tools/pace.ts     # bộ tự chỉnh độ nét có đứng yên đúng mức trên nhiều loại máy không
+node tools/look.mjs http://localhost:3000/ .shots/look/moi  # chụp các cảnh cố định; python tools/look.py <cũ> <mới> để so từng điểm ảnh
+node tools/pictures.mjs   # chụp lại hình nhỏ trên thẻ khi đổi mô hình
 ```
 
 Con số cân bằng nằm ở `src/core/data.ts` và `src/sim/nights.ts`. Làng dựng sẵn và phần cả làng góp thêm sau một đêm thua nằm ở `src/sim/village.ts`. Đoạn phim mở đầu nằm ở `src/game/film.ts`. Ý tưởng và lý do nằm ở `docs/THIET-KE.md`.

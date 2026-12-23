@@ -15,6 +15,10 @@ float swell(vec2 p){
 }
 `
 
+/**
+ * LIGHT as in uber.ts. SKY 0 where the camera looks down and nothing above the horizon can be in the picture.
+ * CARD is for portraits of single models: no sea, no sky, the ink a hair off the colour.
+ */
 export const COMPOSITE = /* glsl */ `
 precision highp float;
 in vec2 vUv;
@@ -67,6 +71,7 @@ float karst(float x, float seed){
   return h;
 }
 
+#if SKY
 uniform vec3 uDisc;   // azimuth, elevation, radius of the sun or moon
 vec3 sky(vec3 rd, float nm){
   float az = atan(rd.x, -rd.z), el = rd.y;
@@ -106,8 +111,9 @@ vec3 sky(vec3 rd, float nm){
     dayC = mix(dayC, mix(vec3(.945,.88,.74), cD, mist), m); dayC = mix(dayC, dayC*.82, ln*.6*mist);
     nightC = mix(nightC, mix(vec3(.13,.045,.031), cN, mist), m); nightC = mix(nightC, vec3(.98,.70,.31), ln*(.14+.12*k)*mist);
   }
-  return mix(dayC, nightC, nm);
+  return BY(dayC, nightC);
 }
+#endif
 
 void main(){
   vec2 uv = vUv;
@@ -124,14 +130,24 @@ void main(){
     lvl = uWaterY + swell(ws.xz)*smoothstep(220.,60.,tW);
     tW = (lvl-uCam.y)/rd.y; ws = uCam+rd*tW;
   }
-  bool wet = tW<tS && tW<1e6 && uPlain.w<.5;
+  #ifdef CARD
+  const bool wet = false;
+  #else
+  bool wet = tW<tS && tW<1e6;
+  #endif
   vec3 gp = wet ? ws : wp;                       // the point this pixel shows
   float far = min(tS,tW);
   // near the camera the front runs outward over land and sea; past 400 m it is an angle that climbs over the
   // horizon and up the sky, so the two halves of the picture never change out of order
+  #if LIGHT == 1
+  const float nm = 0.;
+  #elif LIGHT == 2
+  const float nm = 1.;
+  #else
   bool afar = far>1e5 || (wet && tW>380.);
   float climb = -uCam.y/400. + (uFront.x-400.)/900. - rd.y + (texture(tNoise, vec2(atan(rd.x,-rd.z)*.9, rd.y*2.)).g-.5)*.07*smoothstep(0.,.08,rd.y);
   float nm = afar ? mix(uFront.z,uFront.y, smoothstep(-.004,.004,climb)) : nightAt(gp.xz);
+  #endif
 
   // ---- ink: depth, normal and region breaks, with a line that swells like a carved one
   float hand = texture(tNoise, gp.xz*.11 + gp.y*.17).g;
@@ -141,38 +157,64 @@ void main(){
   float dc = texture(tDepth, eU).r; vec4 ic = texture(tInfo, eU);
   float outline=0., inner=0., wEdge=0., lineW=ic.a;
   float yc = worldAt(eU,dc).y;
-  for(int i=0;i<4;i++){
-    vec2 dir = i==0?vec2(1.,0.): i==1?vec2(0.,1.): i==2?vec2(.707,.707): vec2(.707,-.707);
-    vec2 o = dir*uPx*t;
-    float da = texture(tDepth,eU+o).r, db = texture(tDepth,eU-o).r;
-    vec4 ia = texture(tInfo,eU+o), ib = texture(tInfo,eU-o);
-    float lap = abs(da+db-2.*dc)/(1.-min(dc,min(da,db))+1e-6);
-    outline = max(outline, smoothstep(.006,.014,lap));
-    vec2 nd = abs(ia.rg-ic.rg)+abs(ib.rg-ic.rg);
-    inner = max(inner, smoothstep(.30,.58,nd.x+nd.y));
-    inner = max(inner, step(.0025,abs(ia.b-ic.b)+abs(ib.b-ic.b)));
-    lineW = max(lineW, max(ia.a, ib.a));
-    if(i<2){
-      // a white line where land dips into water, not round a treetop that happens to stand before the sea
-      float ya = da>=1. ? -99. : worldAt(eU+o,da).y, yb = db>=1. ? -99. : worldAt(eU-o,db).y, y0 = dc>=1. ? -99. : yc;
-      bool wa = ya<lvl, wb = yb<lvl, w0 = y0<lvl;
+  // depth alone tells where one thing ends before another. All the rest is only asked for along such an edge, on the
+  // hero, and where the land meets the sea: a small part of the picture
+  vec2 o0 = vec2(uPx.x,0.)*t, o1 = vec2(0.,uPx.y)*t, o2 = uPx*t*.707, o3 = vec2(o2.x,-o2.y);
+  vec4 dA = vec4(textureLod(tDepth,eU+o0,0.).r, textureLod(tDepth,eU+o1,0.).r, textureLod(tDepth,eU+o2,0.).r, textureLod(tDepth,eU+o3,0.).r);
+  vec4 dB = vec4(textureLod(tDepth,eU-o0,0.).r, textureLod(tDepth,eU-o1,0.).r, textureLod(tDepth,eU-o2,0.).r, textureLod(tDepth,eU-o3,0.).r);
+  vec4 laps = smoothstep(vec4(.006),vec4(.014), abs(dA+dB-2.*dc)/(1.-min(vec4(dc),min(dA,dB))+1e-6));
+  outline = max(max(laps.x,laps.y),max(laps.z,laps.w));
+  #ifdef CARD
+  const bool asked = true;
+  #else
+  bool asked = outline>0. || ic.a>.66;
+  #endif
+  if(asked){
+    for(int i=0;i<4;i++){
+      vec2 o = i==0?o0: i==1?o1: i==2?o2: o3;
+      vec4 ia = textureLod(tInfo,eU+o,0.), ib = textureLod(tInfo,eU-o,0.);
+      vec2 nd = abs(ia.rg-ic.rg)+abs(ib.rg-ic.rg);
+      inner = max(inner, smoothstep(.30,.58,nd.x+nd.y));
+      inner = max(inner, step(.0025,abs(ia.b-ic.b)+abs(ib.b-ic.b)));
+      lineW = max(lineW, max(ia.a, ib.a));
+    }
+  }
+  if(asked || abs(yc-lvl)<2.){
+    // a white line where land dips into water, not round a treetop that happens to stand before the sea
+    float y0 = dc>=1. ? -99. : yc; bool w0 = y0<lvl;
+    for(int i=0;i<2;i++){
+      vec2 o = i==0?o0:o1; float da = i==0?dA.x:dA.y, db = i==0?dB.x:dB.y;
+      float ya = da>=1. ? -99. : worldAt(eU+o,da).y, yb = db>=1. ? -99. : worldAt(eU-o,db).y;
+      bool wa = ya<lvl, wb = yb<lvl;
       if((wa!=w0 || wb!=w0) && max(y0,max(ya,yb))<lvl+.7) wEdge = 1.;
     }
   }
   // only the hero is drawn with a pen; pictures on the cards are too. Everything else is cut paper: an edge of its own colour
-  float who = uPlain.w>.5 ? 2. : floor(lineW/.34+.02);
+  #ifdef CARD
+  const float who = 2.;
+  #else
+  float who = floor(lineW/.34+.02);
+  #endif
   float hero = step(1.5,who), foe = step(.5,who)*(1.-hero);
   lineW = clamp((lineW-floor(lineW/.34+.02)*.34)/.32, 0., 1.);
   float edge = outline*lineW;
   float ink = max(outline, inner*.82)*lineW*hero;
 
   // ---- colour plate, on the cards printed a hair off the key block
-  vec2 mis = uPx*vec2(1.5,-1.1)*uInk*(1.-nm)*step(.5,uPlain.w);
+  #ifdef CARD
+  vec2 mis = uPx*vec2(1.5,-1.1)*uInk*(1.-nm);
   vec4 c0 = texture(tCol, uv+mis);
   if(texture(tDepth,uv+mis).r>=1. && d0<1.) c0 = texture(tCol,uv);
+  #else
+  vec4 c0 = texture(tCol, uv);
+  #endif
   vec3 col = c0.rgb; float glow = c0.a;
 
-  if(d0>=1. && !wet){ col = uPlain.w>.5 ? uPlain.rgb : sky(rd,nm); ink=0.; glow=0.; }
+  #ifdef CARD
+  if(d0>=1.){ col = uPlain.rgb; ink=0.; glow=0.; }
+  #elif SKY
+  if(d0>=1. && !wet){ col = sky(rd,nm); ink=0.; glow=0.; }
+  #endif
 
   // ---- water
   float foam = 0.;
@@ -206,12 +248,12 @@ void main(){
     vec3 lineD = vec3(.93,.92,.80);
     float rubW = smoothstep(.25,.6,n2);
     vec3 lineN = mix(vec3(.50,.32,.12), vec3(1.10,.82,.40), rubW);
-    vec3 wcol = mix(mix(wD,lineD,lines*.72), mix(wN,lineN,lines*(.55+.45*rubW)), nm);
+    vec3 wcol = BY(mix(wD,lineD,lines*.72), mix(wN,lineN,lines*(.55+.45*rubW)));
     // eggshell foam hugging the land, and a waterline round everything standing in the sea
     float lap2 = .34+.22*sin(uTime*1.1+n1*14.)+.3*uStorm*n2;
     foam = smoothstep(lap2,lap2-.10,sd+(n2-.5)*.5);
     foam = max(foam, smoothstep(.16,.02,vd)*step(vd,.16));
-    vec3 foamC = mix(vec3(.97,.95,.86), vec3(.90,.86,.74)*(.72+.28*step(.40,texture(tNoise,q*1.3).b)), nm);
+    vec3 foamC = BY(vec3(.97,.95,.86), vec3(.90,.86,.74)*(.72+.28*step(.40,texture(tNoise,q*1.3).b)));
     col = mix(col, wcol, a);
     col = mix(col, foamC, foam*.92);
     glow *= 1.-a*.7;
@@ -219,11 +261,12 @@ void main(){
     ink = max(ink, 0.);
   }
   // haze to the paper edge
-  if(wet){ float hz = smoothstep(90.,520.,length(ws.xz)); hz *= hz*(3.-2.*hz); col = mix(col, mix(vec3(.945,.88,.74), vec3(.13,.045,.031), nm), hz); ink*=1.-hz; }
+  if(wet){ float hz = smoothstep(90.,520.,length(ws.xz)); hz *= hz*(3.-2.*hz); col = mix(col, BY(vec3(.945,.88,.74), vec3(.13,.045,.031)), hz); ink*=1.-hz; }
 
   // ---- medium
   vec2 pq = gp.xz + gp.y*.35;
   // giấy điệp: brushed shell powder, dry-ink flecks
+  #if LIGHT != 2
   float brush = texture(tNoise, pq*vec2(.05,.42)).a;
   float fleck = texture(tNoise, pq*.9).b;
   float dry = texture(tNoise, pq*.33).g;
@@ -236,7 +279,9 @@ void main(){
   dayOut = mix(dayOut, dayOut*vec3(.74,.66,.62), edge*(1.-hero)*(wet?.25:.62));
   dayOut = mix(dayOut, inkC, inkDay*.94);
   if(wEdge>0. && far<1e5) dayOut = mix(dayOut, wet?vec3(.97,.95,.86):dayOut*.86, .8);
+  #endif
   // lacquer: gold leaf lines rubbed back until they break
+  #if LIGHT != 1
   float rub = texture(tNoise, pq*.27).g*.65 + texture(tNoise, pq*.07).r*.45;
   vec3 gold = mix(vec3(.55,.31,.10), vec3(1.12,.83,.40), smoothstep(.36,.68,rub));
   float inkN = mix(outline*(.20+.50*foe), max(outline*.95, inner*.55), hero)*lineW*smoothstep(.27,.42,rub);
@@ -247,10 +292,18 @@ void main(){
   nightOut += (smoothstep(.55,.8,under)*vec3(.055,.012,.004) + smoothstep(.62,.9,rub)*vec3(.018,.007,.002))*(wet?.4:1.);
   nightOut = mix(nightOut, gold, inkN*.88);
   if(wEdge>0. && far<1e5) nightOut = mix(nightOut, vec3(.92,.86,.70), .45);
+  #endif
+  #if LIGHT == 1
+  vec3 outC = dayOut;
+  #elif LIGHT == 2
+  vec3 outC = nightOut;
+  #else
   vec3 outC = mix(dayOut, nightOut, nm);
+  #endif
   outC *= 1.+glow*mix(.25,1.5,nm);
 
   // ---- the wavefront itself burns: paper turning to lacquer
+  #if LIGHT == 0
   if(uFront.x>0. && uFront.x<420. && uFront.y!=uFront.z && !afar){
     float n = texture(tNoise, gp.xz*.021).r*.6 + texture(tNoise, gp.xz*.09).g*.4;
     float fd = uFront.x-(length(gp.xz)+(n-.5)*7.);
@@ -261,7 +314,10 @@ void main(){
     float sp = step(.985, hash21(floor(gp.xz*4.)+floor(uTime*14.)))*exp(-abs(fd)*.8);
     outC += sp*vec3(2.4,1.5,.6);
   }
-  if(afar && uPlain.w<.5 && uFront.y!=uFront.z) outC = mix(outC, vec3(2.4,1.35,.45), exp(-climb*climb*26000.)*.9) + vec3(.8,.32,.08)*exp(-abs(climb)*34.)*.4;
+  #ifndef CARD
+  if(afar && uFront.y!=uFront.z) outC = mix(outC, vec3(2.4,1.35,.45), exp(-climb*climb*26000.)*.9) + vec3(.8,.32,.08)*exp(-abs(climb)*34.)*.4;
+  #endif
+  #endif
   // dusk and dawn wash
   outC = mix(outC, outC*vec3(1.08,.80,.62)+vec3(.045,.008,.0), uDusk*(1.-nm));
   if(uGrade.x+uGrade.y+uGrade.z<2.999){
@@ -302,8 +358,9 @@ void main(){
   o = vec4(c, dot(c, vec3(.299,.587,.114)));
 }
 `
+/** Smooths the stairs, and where the picture is being enlarged (uSharp) puts the bite back into its edges, never beyond what lies around them. */
 export const FXAA = /* glsl */ `
-precision highp float; in vec2 vUv; out vec4 o; uniform sampler2D tIn; uniform vec2 uPx;
+precision highp float; in vec2 vUv; out vec4 o; uniform sampler2D tIn; uniform vec2 uPx; uniform float uSharp;
 void main(){
   vec4 m = texture(tIn,vUv);
   float nw=texture(tIn,vUv+uPx*vec2(-1.,-1.)).a, ne=texture(tIn,vUv+uPx*vec2(1.,-1.)).a, sw=texture(tIn,vUv+uPx*vec2(-1.,1.)).a, se=texture(tIn,vUv+uPx).a;
@@ -317,5 +374,10 @@ void main(){
   vec3 b=a*.5+.25*(texture(tIn,vUv-dir*.5).rgb+texture(tIn,vUv+dir*.5).rgb);
   float lb=dot(b,vec3(.299,.587,.114));
   o=vec4((lb<mn||lb>mx)?a:b,1.);
+  if(uSharp>0.){
+    vec3 n=texture(tIn,vUv+uPx*vec2(0.,-1.)).rgb, s=texture(tIn,vUv+uPx*vec2(0.,1.)).rgb, w=texture(tIn,vUv+uPx*vec2(-1.,0.)).rgb, e=texture(tIn,vUv+uPx*vec2(1.,0.)).rgb;
+    vec3 lo=min(m.rgb,min(min(n,s),min(w,e))), hi=max(m.rgb,max(max(n,s),max(w,e)));
+    o.rgb=clamp(o.rgb+(o.rgb-(n+s+w+e)*.25)*uSharp, lo, hi);
+  }
 }
 `

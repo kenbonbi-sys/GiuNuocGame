@@ -3,6 +3,7 @@ import * as THREE from 'three'
 import { Rig, Stage } from '../render/stage.ts'
 import { Terrain } from '../render/terrain.ts'
 import { U, uber } from '../render/uber.ts'
+import { Sight } from '../render/sight.ts'
 import { Fx } from '../fx/index.ts'
 import { makeHero } from '../models/hero.ts'
 import { makeDragon, makeThuyTinh } from '../models/bosses.ts'
@@ -23,6 +24,7 @@ import { Horde } from './horde.ts'
 export type Shot = 'tua' | 'phim' | 'choi' | 'dinhNui' | 'thang' | 'thua'
 /** A camera of the opening film. `sun`: a point the sun stands right behind, and how large; `light`: on the land, the hero, the sky. */
 export interface Pose { x: number; y: number; z: number; dist: number; pitch: number; yaw: number; fov: number; sun?: { x: number; y: number; z: number; r: number }; light?: [number, number, number] }
+/** `scale`: how finely the world is drawn; `shadowEvery`: shadows are redrawn every so many frames; `fx`: how many sparks */
 export interface Quality { scale: number; shadowEvery: number; fx: number }
 
 /** Radius of the wavefront t seconds after it leaves the drum: two seconds across the island, then off to the horizon and up the sky. */
@@ -75,18 +77,19 @@ export class View {
   private light: Float32Array
   /** 0 plain, 2 green, 4 red: see the terrain shader */
   private tint: Float32Array
-  private coast = ''
+  /** which tiles stood above the water when the coast was last drawn; 2 = never */
+  private coast: Uint8Array
   private coastT = 0
   private look = new THREE.Vector3()
 
   constructor(canvas: HTMLCanvasElement, sim: Sim) {
     this.sim = sim
-    const stage = (this.stage = new Stage(canvas)), board = sim.board, n = board.tiles.length
+    const stage = (this.stage = new Stage(canvas, matchMedia('(pointer: coarse)').matches ? 1536 : 2048)), board = sim.board, n = board.tiles.length
     this.rig = new Rig(stage.camera)
     this.terrain = new Terrain(board)
     stage.scene.add(this.terrain.mesh)
     stage.shore.bind((x, z) => board.tileAt(x, z)?.id ?? -1)
-    this.flood = new Float32Array(n); this.silt = new Float32Array(n); this.light = new Float32Array(n); this.tint = new Float32Array(n)
+    this.flood = new Float32Array(n); this.silt = new Float32Array(n); this.light = new Float32Array(n); this.tint = new Float32Array(n); this.coast = new Uint8Array(n).fill(2)
     this.village = new Village(stage.scene, board)
     this.scenery = new Scenery(stage.scene, board)
     this.animals = new Animals(stage.scene, board)
@@ -94,12 +97,12 @@ export class View {
     this.hero = makeHero()
     stage.scene.add(this.hero.group)
 
-    const drum = trongDong(), house = dinhLang(), wood = uber()
+    const drum = trongDong(), house = dinhLang(), wood = uber({ fade: false })
     const stand = new THREE.Mesh(drum.stand, wood)
-    this.drum = new THREE.Mesh(drum.drum.geo, uber())
+    this.drum = new THREE.Mesh(drum.drum.geo, uber({ fade: false }))
     this.drumY = drum.drum.pivot[1]
     this.drum.position.set(...drum.drum.pivot)
-    this.dinh = new THREE.Mesh(house.geo, uber())
+    this.dinh = new THREE.Mesh(house.geo, uber({ fade: false }))
     this.dinh.position.set(0, 0, DINH_Z)
     this.plaza.add(stand, this.drum, this.dinh)
     stage.scene.add(this.plaza)
@@ -112,7 +115,7 @@ export class View {
   reset(sim: Sim) {
     this.sim = sim
     this.fx.clear(); this.horde.clear()
-    this.coast = ''
+    this.coast.fill(2)
     this.jolt = this.heave = this.glance.t = 0
     for (let i = 0; i < this.silt.length; i++) this.silt[i] = sim.s.tiles[i].silt ? 1 : 0
   }
@@ -138,7 +141,17 @@ export class View {
     else if (e.t === 'bossDen') Object.assign(this.glance, { x: e.x, y: Math.max(e.y, 0), z: e.z, t: GLANCE })
   }
 
-  /** The bosses and giants are heavy to build: make tonight's ones while nothing is happening. */
+  /** Makes everything the game will ever show, a piece at a time. */
+  *build() {
+    yield* this.village.build()
+    yield* this.animals.build()
+    yield* this.horde.build()
+    this.hero.build(); yield 'hero'
+    if (!this.dragon) { this.makeDragon(); yield 'rong' }
+    if (!this.thuy) { this.makeThuy(); yield 'thuy' }
+  }
+
+  /** What may still be missing for tonight: the endless nights bring bosses in pairs. */
   prepare() {
     const s = this.sim.s
     const boss = s.forecast.boss
@@ -158,6 +171,11 @@ export class View {
 
     this.sky(dt)
     this.ground(dt, waterY)
+    // first the camera, then only what it can see
+    this.aim(real)
+    this.rig.apply(dt)
+    Sight.look(stage.camera)
+    this.terrain.see()
     const p = this.plan
     this.village.ghost = this.shot === 'choi' && p.kind && p.kind !== 'dat' && p.over >= 0 && p.ok(p.over) ? { kind: p.kind, tile: p.over } : null
     this.village.sync(s, dt, this.time, this.night)
@@ -168,14 +186,12 @@ export class View {
     if (this.hero.group.visible) this.hero.update(dt, s.hero, this.night)
     this.heart(dt)
     this.giants(dt, waterY)
-    this.aim(real)
     this.lamps()
     this.reach()
 
     this.fx.update(dt, s)
     if (this.shakes && this.fx.shake > 0) this.rig.shake(this.fx.shake)
     this.fx.shake = 0
-    this.rig.apply(dt)
     stage.render(dt)
   }
 
@@ -216,13 +232,13 @@ export class View {
   // ---- land and sea
 
   private ground(dt: number, waterY: number) {
-    const s = this.sim.s, T = this.terrain, day = s.phase === 'ngay' && this.shot === 'choi', plan = day ? this.plan.kind : null
-    const k = T.mesh.material as THREE.ShaderMaterial
+    const s = this.sim.s, T = this.terrain, coast = this.coast, day = s.phase === 'ngay' && this.shot === 'choi', plan = day ? this.plan.kind : null
+    const k = T.mat
+    let moved = false
     k.uniforms.uPlan.value = damp(k.uniforms.uPlan.value, plan || this.plan.tide ? 1 : 0, 9, dt)
-    let coast = ''
     for (const t of s.tiles) {
       const i = t.id
-      if (T.y(i) !== t.y) T.setY(i, t.y)
+      T.setY(i, t.y)
       const flood = damp(this.flood[i], day && s.forecast.peak > t.level + 0.05 ? 1 : 0, 3, dt)
       if (Math.abs(flood - this.flood[i]) > 0.001) T.setFlood(i, (this.flood[i] = flood))
       const silt = damp(this.silt[i], t.silt ? 1 : 0, 1.5, dt)
@@ -233,11 +249,13 @@ export class View {
       this.light[i] = damp(this.light[i], want, 14, dt)
       if (this.light[i] < 0.002) this.light[i] = 0
       T.setHighlight(i, this.tint[i] + this.light[i])
-      coast += t.y > waterY + 0.03 ? '1' : '0'
+      if (coast[i] !== (t.y > waterY + 0.03 ? 1 : 0)) moved = true
     }
-    if ((this.coastT -= dt) <= 0 && coast !== this.coast) {
-      this.stage.shore.rebuild(id => coast[id] === '1', this.coast === '')
-      this.coast = coast; this.coastT = 0.12
+    if ((this.coastT -= dt) <= 0 && moved) {
+      const first = coast[0] === 2
+      for (const t of s.tiles) coast[t.id] = t.y > waterY + 0.03 ? 1 : 0
+      this.stage.shore.rebuild(id => coast[id] === 1, first)
+      this.coastT = 0.12
     }
   }
 
@@ -300,6 +318,7 @@ export class View {
     for (const l of this.plazaLamps) rest.push({ x: l[0], y: y + l[1], z: l[2], r: 7, color: [1, 0.55, 0.22], power: 0.5 })
     rest.sort((a, b) => (a.x - at.x) ** 2 + (a.z - at.z) ** 2 - (b.x - at.x) ** 2 - (b.z - at.z) ** 2)
     L.push(...rest)
+    this.stage.lampsSeen = Sight.lit
   }
 
   // ---- camera

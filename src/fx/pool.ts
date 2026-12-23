@@ -18,6 +18,7 @@ import { inkTexture } from './inks.ts'
 
 /** time and sea for vertex shaders, plus the ink table */
 export const VERT_HEAD = /* glsl */ `
+#define LIGHT 0
 ${GLSL_SHARED}
 ${GLSL_WATER}
 uniform sampler2D tInk;

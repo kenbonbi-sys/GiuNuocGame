@@ -1,7 +1,6 @@
 /** What the parts of the interface share: the page they live on, pictures, prices and key caps. */
 import { RES, type Cost } from '../core/data.ts'
 import type { BuildKind, EnemyKind, Res, Stock } from '../core/types.ts'
-import { cutOut } from './cutout.ts'
 import { el, flag, text } from './dom.ts'
 import type { UiHost } from './host.ts'
 import { icon } from './icons.ts'
@@ -25,37 +24,14 @@ export interface Kit {
 
 type Kind = BuildKind | EnemyKind
 
-/** Pictures of buildings and creatures. The host makes them one by one while the title is up; here each is cut out once and handed to whoever asked. */
+/** Pictures of buildings and creatures, photographed from the game's own models by tools/pictures.mjs. */
+const FILES = import.meta.glob<string>('./pics/*.webp', { eager: true, query: '?url', import: 'default' })
 export class Pics {
-  private done = new Map<Kind, string>()
-  private wait = new Map<HTMLElement, Kind>()
-  private busy = false
-  private host: UiHost
-  constructor(host: UiHost) { this.host = host }
-
   put(n: HTMLElement, k: Kind) {
     n.classList.add('anh')
     if (n.dataset.k === k) return
     n.dataset.k = k
-    const u = this.done.get(k)
-    n.style.backgroundImage = u ?? ''
-    if (u) this.wait.delete(n)
-    else this.wait.set(n, k)
-  }
-  /** One pair of scissors: at most one picture at a time. */
-  update() {
-    if (this.busy || !this.wait.size) return
-    for (const k of new Set(this.wait.values())) {
-      const src = this.host.portrait(k)
-      if (!src) continue
-      this.busy = true
-      void cutOut(src).then(u => {
-        this.busy = false
-        this.done.set(k, u)
-        for (const [n, w] of this.wait) if (w === k) { n.style.backgroundImage = u; this.wait.delete(n) }
-      })
-      return
-    }
+    n.style.backgroundImage = `url("${FILES[`./pics/${k}.webp`]}")`
   }
 }
 

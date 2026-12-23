@@ -1,7 +1,5 @@
-/** Everything that is not the game itself: title, choosing a night, how to play, settings, pause, defeat and victory. */
-import { BOSS_TITLE, ENEMY } from '../core/data.ts'
-import type { EnemyKind, GameState } from '../core/types.ts'
-import { NIGHTS, forecastFor } from '../sim/nights.ts'
+/** Everything that is not the game itself: title, how to play, settings, pause, defeat and victory. */
+import type { GameState } from '../core/types.ts'
 import { el, replay, text } from './dom.ts'
 import type { Screen, Settings } from './host.ts'
 import { howTo } from './howto.ts'
@@ -11,7 +9,7 @@ import { seal, sheet } from './paint.ts'
 import { Logo } from './title.ts'
 import { Word } from './words.ts'
 
-type Room = 'mo' | 'dung' | 'thua' | 'thang' | 'chon' | 'cach' | 'caidat'
+type Room = 'mo' | 'dung' | 'thua' | 'thang' | 'cach' | 'caidat'
 
 export class Menus {
   readonly el: HTMLElement
@@ -44,24 +42,8 @@ export class Menus {
     this.mainNote = el('small', '', this.main)
     const more = el('div', 'mo-phu', nav)
     this.again = this.button(more, '', 'Bắt đầu', () => host.start())
-    this.button(more, '', 'Chọn đêm', () => this.enter('chon')).dataset.mo = 'chon'
     this.button(more, '', 'Cách chơi', () => this.enter('cach')).dataset.mo = 'cach'
     this.button(more, '', 'Cài đặt', () => this.enter('caidat')).dataset.mo = 'caidat'
-
-    // ---- choosing a night
-    const chon = this.sheet(room('chon', 'tam'), 'Chọn đêm', '', 'chon')
-    const nights = el('div', 'dem-hang', chon)
-    for (let n = 1; n <= NIGHTS; n++) {
-      const f = forecastFor(n), who = f.boss ?? (n === 1 ? 'tom' : 'cua')
-      const b = el('button', 'dem-the', nights)
-      b.type = 'button'
-      skins.add(b, sheet({ line: 2.4 }))
-      kit.pics.put(el('span', 'dem-anh', b), who as EnemyKind)
-      el('span', 'dem-so fd', b, `Đêm ${n}`)
-      el('span', 'dem-ten fd', b, f.title)
-      el('span', 'dem-phu', b, f.boss ? `${ENEMY[f.boss].name}<br>${BOSS_TITLE[f.boss]}` : f.foes.map(q => ENEMY[q.kind].name).join(', '))
-      b.addEventListener('click', () => host.startAt(n))
-    }
 
     // ---- how to play
     howTo(kit, this.sheet(room('cach', 'tam'), 'Cách chơi', '', 'cach'))

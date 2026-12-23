@@ -2,7 +2,7 @@
  * The interface over the real stage, fed by a mock host. The rules are real (commands work, refusals are honest) but
  * time stands still unless L.live is set, so every situation can be looked at for as long as needed.
  *
- *   L.go('mo' | 'chon' | 'cach' | 'caidat' | 'dung' | 'thua' | 'thang')
+ *   L.go('mo' | 'cach' | 'caidat' | 'dung' | 'thua' | 'thang')
  *   L.go('ngay', { n, tile, rich, left })      a day, standing on a tile: dat song bai tre da dong san nha nha3 do
  *   L.go('dem', { n, t, foes, boss, down })    a night, t seconds in
  *   L.go('danh', { t, lift })                  the last contest
@@ -56,7 +56,6 @@ const host: UiHost = {
   settings,
   applySettings() { L.settings = { ...settings } },
   start() { go('ngay', { n: 1 }) },
-  startAt(n) { go('ngay', { n }) },
   saved: () => save,
   resumeSaved() { go('ngay', { n: save?.night ?? 2 }) },
   retry() { go('ngay', { n: sim.s.night }) },
@@ -178,7 +177,7 @@ function place(e: Foe, x: number, z: number) {
 
 function go(name: string, o: Opts = {}) {
   live = false
-  if (name === 'mo' || name === 'chon' || name === 'cach' || name === 'caidat') {
+  if (name === 'mo' || name === 'cach' || name === 'caidat') {
     village(4); now = 'mo'; stand(0); refresh(); show('mo')
     if (name !== 'mo') document.querySelector<HTMLElement>(`[data-mo="${name}"]`)?.click()
     return

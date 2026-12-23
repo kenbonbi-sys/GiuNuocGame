@@ -1,6 +1,6 @@
 /**
  * A decent but not brilliant player. Used to tune the balance without a screen, to raise ready-made
- * villages for "Chọn đêm", and to keep the title scene alive.
+ * villages for the title scene and for testing, and to keep the title scene alive.
  */
 import { BUILD, ENEMY, RAISE_COST, SPELL, WEAPON, afford, type Cost } from '../core/data.ts'
 import type { BuildKind, Res } from '../core/types.ts'

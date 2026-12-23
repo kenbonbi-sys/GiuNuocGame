@@ -18,6 +18,8 @@ export class Desk {
   readonly air: GainNode; readonly airWet: GainNode
   /** the interface stays clear while the world is muffled */
   readonly ui: GainNode
+  /** somebody speaking: clear of the world, and heard as long as either the music or the effects are on */
+  readonly voice: GainNode
   /** effects from far away lose their edge here */
   readonly far: BiquadFilterNode
   private lid: BiquadFilterNode
@@ -45,6 +47,7 @@ export class Desk {
     const limit = squeeze(-5, 0, 20, 0.002, 0.09, gain(0.5 * db(-1.4), clip))
     const glue = squeeze(-20, 14, 2.2, 0.018, 0.24, gain(db(1), limit))
     this.ui = gain(1, limit)
+    this.voice = gain(1, limit)
 
     this.world = gain(1, glue)
     this.lid = ctx.createBiquadFilter()
@@ -93,7 +96,7 @@ export class Desk {
     const t = this.ctx.currentTime, m = curve(music, MUSIC_AT), full = curve(sfx, SFX_AT), s = full * this.soft
     const to = (g: GainNode, v: number) => g.gain.setTargetAtTime(v, t, 0.03)
     to(this.music, m); to(this.musicWet, m)
-    to(this.sfx, s); to(this.sfxWet, s); to(this.air, s); to(this.airWet, s); to(this.ui, full)
+    to(this.sfx, s); to(this.sfxWet, s); to(this.air, s); to(this.airWet, s); to(this.ui, full); to(this.voice, Math.min(1.25, Math.max(m, full)))
   }
 
   /** The music steps back for a moment so that something important can be heard. */

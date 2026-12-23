@@ -103,23 +103,29 @@ export class Game implements UiHost {
   /** A new game opens with the poem; anywhere else it starts at once. */
   start() {
     if (this.now !== 'mo') { this.begin(); return }
-    this.verse = { wait: 0, own: false }
+    this.verse = { wait: 0, own: false, t: 0 }
+    this.sound.cue(0)
     this.view.prepare()
     this.film = new Film(this.sim, this.view)
     this.show('tho')
   }
   private film: Film | null = null
-  private verse = { wait: 0, own: false }
+  private verse = { wait: 0, own: false, t: 0 }
   /** The lines follow the voice. Where no sound can be had they follow the clock instead. */
   private recite(dt: number) {
     const v = this.verse, heard = this.sound.poem()
     v.wait += dt
-    if (heard < 0 && v.wait > 2.8) v.own = true
-    const t = v.own ? v.wait - 2.8 : heard
+    if (heard >= 0) v.own = false
+    else if (v.own) v.t += dt
+    // worth waiting for if it is on its way; without any hope of sound the film starts at once
+    else if (v.wait > (this.sound.coming ? 7 : 1.2)) v.own = true
+    if (v.own) this.sound.cue(v.t)
+    const t = heard >= 0 ? heard : v.own ? v.t : -1
     this.film?.update(t, dt); this.ui.poem(t, this.film?.mix, this.film?.flash)
     if (t > POEM_END) this.begin()
   }
   begin() { this.film = null; this.view.film = null; this.view.fx.numbers = true; this.play(villageAt(1, (Date.now() % 9973) + 1), true) }
+  /** for the tools: straight into a later day */
   startAt(night: number) { this.play(villageAt(clamp(night, 1, NIGHTS), (Date.now() % 9973) + 1), night <= 1) }
 
   private read(): Saved | null { return store.get<Saved>('ban-luu') }
@@ -320,6 +326,7 @@ export class Game implements UiHost {
   }
 
   run() {
+    this.sound.greet()
     const loop = (now: number) => {
       requestAnimationFrame(loop)
       const dt = this.last ? clamp((now - this.last) / 1000, 0, 0.1) : 0.016

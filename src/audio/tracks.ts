@@ -22,6 +22,10 @@ export class Tracks {
   private ctx: BaseAudioContext
   private have = new Map<string, AudioBuffer>()
   private asked = new Set<string>()
+  /** how often a recording would not come */
+  private failed = new Map<string, number>()
+  /** the film may have had to start without its sound: the second it has reached, so that the sound joins it there */
+  cue = 0
   private on: On | null = null
   /** audio time at which the reading began, or -1 */
   private since = -1
@@ -29,25 +33,36 @@ export class Tracks {
   /** nothing could be decoded here: the written score plays instead */
   broken = false
 
-  constructor(desk: Desk) { this.desk = desk; this.ctx = desk.ctx; for (const n of ['mo', 'tho', 'voice']) this.ask(n) }
+  constructor(desk: Desk) { this.desk = desk; this.ctx = desk.ctx; for (const n of AHEAD) this.ask(n) }
 
   covers(scene: SceneName) { return !this.broken && !!PIECE[scene] }
 
   private ask(name: string) {
     if (this.have.has(name) || this.asked.has(name) || !URL_OF[name]) return
+    if ((this.failed.get(name) ?? 0) > 2) return
     this.asked.add(name)
-    void bytes(URL_OF[name]).then(b => this.ctx.decodeAudioData(b)).then(b => { this.have.set(name, b); this.asked.delete(name) }).catch(() => { this.broken = this.have.size === 0 })
+    // decoding empties the buffer it is given, so what is kept for later goes in as a copy
+    void fetched(name).then(b => this.ctx.decodeAudioData(b.slice(0))).then(b => { this.have.set(name, b); this.asked.delete(name) }).catch(() => {
+      raw.delete(name); this.failed.set(name, (this.failed.get(name) ?? 0) + 1)
+      this.broken = this.have.size === 0 && (this.failed.get(name) ?? 0) > 2
+      setTimeout(() => this.asked.delete(name), 1500)
+    })
   }
+  /** The music of the poem does not begin before the voice is there too. */
+  private ready(name: Piece) { return this.have.has(name) && (name !== 'tho' || this.have.has('voice') || (this.failed.get('voice') ?? 0) > 2) }
+  /** the poem is on its way and worth waiting for */
+  get coming() { return !this.broken && this.since < 0 && (this.failed.get('tho') ?? 0) <= 2 }
 
   update(want: SceneName | 'tho' | '', heat: number, left: number) {
     const name = (want && PIECE[want]) || null, t = this.ctx.currentTime
     if (name !== (this.on?.name ?? null)) {
       if (this.on) this.stop(t, name ? 1.8 : 0.9)
-      if (name && this.have.has(name)) this.start(name, t)
+      if (name && this.ready(name)) this.start(name, t)
     }
-    if (name) { this.ask(name); for (const n of NEXT[name] ?? []) this.ask(n) }
+    const poem = want === 'mo' || want === 'tho'
+    if (name) { this.ask(name); for (const n of NEXT[name] ?? []) this.ask(n); if (poem) this.ask('voice') }
     // let go of what will not be heard again soon
-    const keep = new Set<string>([name ?? '', this.on?.name ?? '', ...(name ? NEXT[name] ?? [] : []), ...(want === 'mo' || want === 'tho' ? ['voice'] : [])])
+    const keep = new Set<string>([name ?? '', this.on?.name ?? '', ...(name ? NEXT[name] ?? [] : []), ...(poem ? ['voice', 'tho'] : [])])
     if (this.have.size > 3 && name) for (const n of this.have.keys()) if (!keep.has(n)) this.have.delete(n)
 
     const q = this.on
@@ -69,14 +84,17 @@ export class Tracks {
     g.gain.value = 0
     src.connect(f); f.connect(g); g.connect(this.desk.music)
     const q: On = (this.on = { name, src, f, g, open: 1 })
+    let skip = 0
     if (name === 'tho') {
       // the reading and its music are one thing
-      t += 0.12; this.since = t
+      t += 0.12
+      skip = this.cue > 0 ? this.cue + 0.12 : 0
+      this.since = t - skip
       const v = this.have.get('voice')
-      if (v) { this.voice = ctx.createBufferSource(); this.voice.buffer = v; this.voice.connect(this.desk.ui); this.voice.start(t) }
+      if (v) { this.voice = ctx.createBufferSource(); this.voice.buffer = v; this.voice.connect(this.desk.voice); this.voice.start(t, Math.min(skip, v.duration)) }
     }
     g.gain.setTargetAtTime(level, t, rise / 3)
-    src.start(t)
+    src.start(t, Math.min(skip, src.buffer.duration))
     src.onended = () => { if (this.on !== q) { src.disconnect(); f.disconnect(); g.disconnect() } }
   }
   private stop(t: number, sec: number) {
@@ -89,9 +107,21 @@ export class Tracks {
   poem() { return this.since < 0 ? -1 : Math.max(0, this.ctx.currentTime - this.since) }
 }
 
+/** what is wanted first. It is fetched while the title is still silent, before any sound is allowed, and kept: the poem is read again for every new game */
+const AHEAD = ['voice', 'tho', 'mo']
+const raw = new Map<string, Promise<ArrayBuffer>>()
+function fetched(name: string) {
+  const had = raw.get(name)
+  if (had) return had
+  const p = bytes(URL_OF[name])
+  if (AHEAD.includes(name)) raw.set(name, p)
+  return p
+}
+export function fetchAhead() { for (const n of AHEAD) fetched(n).catch(() => raw.delete(n)) }
+
 /** In the one-file game the recordings are written into the page itself, and a page on disk may not fetch. */
 async function bytes(url: string) {
-  if (!url.startsWith('data:')) return (await fetch(url)).arrayBuffer()
+  if (!url.startsWith('data:')) { const r = await fetch(url); if (!r.ok) throw new Error(`${r.status} ${url}`); return r.arrayBuffer() }
   const s = atob(url.slice(url.indexOf(',') + 1)), b = new Uint8Array(s.length)
   for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i)
   return b.buffer

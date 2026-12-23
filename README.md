@@ -40,6 +40,8 @@ node tools/people.ts 8 1  # như trên, nhưng với người chơi yếu hơn; 
 node tools/fuzz.ts 14     # cho máy phá 14 ván để tìm lỗi luật chơi
 node tools/hands.mjs http://localhost:3000/ .shots/t touch 390x844   # bấm thật ngày 1 và đêm 1 (key hoặc touch)
 node tools/perf.mjs http://localhost:3000/ 390x844 4 5 --mobile      # đo độ mượt khi máy chậm đi 4 lần
+node tools/voice.mjs   # bấm Bắt đầu ba lần liền, đo xem lần nào cũng có giọng đọc và khớp chữ
+node tools/opens.mjs   # nhạc có tự phát khi mở trang không, và nếu bị chặn thì có lên ở cú bấm đầu tiên không
 ```
 
 Con số cân bằng nằm ở `src/core/data.ts` và `src/sim/nights.ts`. Làng dựng sẵn và phần cả làng góp thêm sau một đêm thua nằm ở `src/sim/village.ts`. Đoạn phim mở đầu nằm ở `src/game/film.ts`. Ý tưởng và lý do nằm ở `docs/THIET-KE.md`.

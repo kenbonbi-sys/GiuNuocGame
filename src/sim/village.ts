@@ -1,4 +1,4 @@
-/** Ready-made villages: a game that begins on the morning of a later day, for "Chọn đêm" and the title scene. */
+/** Ready-made villages: a game that begins on the morning of a later day, for the title scene, the opening film and the tools. */
 import type { Res } from '../core/types.ts'
 import { Bot } from './bot.ts'
 import { NIGHTS } from './nights.ts'

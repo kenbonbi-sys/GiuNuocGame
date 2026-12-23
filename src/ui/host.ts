@@ -28,7 +28,6 @@ export interface UiHost {
   /** first run, from the first morning */
   start(): void
   /** jump straight to a day with a village already built, 1..5 */
-  startAt(night: number): void
   /** a game saved at an earlier dawn, if any */
   saved(): { night: number; endless: boolean } | null
   resumeSaved(): void

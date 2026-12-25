@@ -244,6 +244,11 @@ void main(){
   vec4 d0 = tone(v2.x,0), n0 = tone(v2.x,4);
   vec3 cL = mix(d0.rgb,n0.rgb,nm), cA = mix(tone(v2.x,1).rgb,tone(v2.x,5).rgb,nm), cB = mix(tone(v2.x,2).rgb,tone(v2.x,6).rgb,nm), cC = mix(tone(v2.x,3).rgb,tone(v2.x,7).rgb,nm);
   vec3 c = mix(mix(cA,cB,m2),cC,m3);
+  // what glows warm on the ground is molten metal: it flows, brightens and cools
+  if(kind<9.5 && cA.r>cA.b){
+    float melt = smoothstep(.30,.68, texture(tNoise, wp.xz*.34+vec2(uTime*.13,-uTime*.09)).g*.6+texture(tNoise, wp.xz*.12-uTime*.05).r*.4);
+    c = mix(c, mix(c*vec3(.92,.42,.14), c*vec3(1.55,1.32,1.05), melt), nm);
+  }
   float keep = mix(mix(0.,everywhere,nm), 1., up)*water;
   float a = clamp(m,0.,1.)*mix(d0.a,n0.a,nm)*keep;
   float b = clamp(back,0.,1.)*(1.-a)*keep;

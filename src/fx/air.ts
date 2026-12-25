@@ -34,11 +34,11 @@ void main(){
 const RAIN_FRAG = /* glsl */ `
 in vec2 vQ; in float vZ; flat in vec2 vK;
 void main(){
-  // one stroke of the graver: enters thin, swells, leaves thin
+  // a drop drawn long by its own speed: barely there, and bright only where it catches light
   float w = 1.-pow(abs(vQ.y*.9+.1),1.6), a = clamp((w-abs(vQ.x))/max(fwidth(vQ.x),.001)+.5,0.,1.)*seen(vZ,.3);
-  a *= mix(.42,.30+.22*vK.y,vK.x);
+  a *= mix(.26,.10+.16*vK.y,vK.x)*(1.-.6*abs(vQ.x));
   if(a<.01) discard;
-  oCol = vec4(mix(vec3(.24,.36,.44), mix(vec3(.30,.58,.56),vec3(.86,.93,.86),step(.62,vK.y)), vK.x)*a, a);
+  oCol = vec4(mix(vec3(.62,.72,.78), vec3(.55,.68,.82), vK.x)*a, a);
 }
 `
 

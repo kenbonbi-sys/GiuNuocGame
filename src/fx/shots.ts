@@ -127,7 +127,7 @@ void main(){
     float b = .46*pow(1.-s,.7)*smoothstep(-.02,.10,s+.03);
     a = cut(b-ay); c = mix(cL, cA, cut(b*.82-ay)); c = mix(c,cB,cut(b*.55-ay-.05*s)); c = mix(c,cC,cut(b*.3-ay-.1*s));
   } else if(kind==3.){
-    // gunpowder: a string of cut-paper puffs left standing in the air, burnt orange near the ball
+    // gunpowder: a string of puffs left standing in the air, burnt orange near the ball
     float cell = .62, x = vR.z/cell, best = -9., id = 0.; vec2 bp = vec2(0.);
     for(int j=-1;j<=1;j++){
       float i = floor(x)+float(j), h = hash21(vec2(i,vP.z*77.)), grow = .30+.52*min(1.,s*1.4+vP.w*.5);
@@ -136,9 +136,7 @@ void main(){
     }
     float rot = smoothstep(.35,1.,s+vP.w*.4), nz = texture(tNoise, vec2(x*.05+id, y*.09+id*3.)).g;
     float d = best-rot*.95*nz-rot*.12;
-    a = cut(d); c = mix(cL, cA, cut(d-.05));
-    c = mix(c, cB, cut(best-.05-.16-dot(bp,vec2(.35,-.35))-.16)*step(.05,d));
-    float sw = fract(atan(bp.y,bp.x)/6.2831+length(bp)*2.6+id); c = mix(c, cL, step(abs(sw-.5),.055)*step(.10,d)*step(length(bp),.34));
+    a = smoothstep(-.10,.30,d+(nz-.5)*.35)*.8; c = mix(cB*.62, cA, clamp(.55+dot(bp,vec2(-.5,.9))+(nz-.5)*.9,0.,1.));
     float fire = 1.-smoothstep(.0,.16,s); c = mix(c, vec3(1.7,.62,.16)*mix(.62,1.,nm), fire*cut(d-.12)); a *= .95;
   } else if(kind==4.){
     // needle of light from the sky

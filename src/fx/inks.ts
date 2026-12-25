@@ -1,8 +1,8 @@
 /**
- * Inks for the print blocks. Each ink is four tones (key line, body, second tone, hottest tone) given
- * twice: pigments on paper by day, lacquer, gold and light by night. Tones are palette names, so an
- * effect always matches the thing it comes from. A number after a night tone pushes it above 1.0,
- * which is what makes it glow; day pigments never glow.
+ * Colours of the effects. Each is four tones (edge, body, second tone, hottest tone) given twice, by day and by
+ * night. Tones are palette names, so an effect always matches the thing it comes from. A number after a night tone
+ * pushes it above 1.0, which is what makes it glow; fire and light glow by day too, in their night tones (sprites.ts).
+ * Nothing has a black line round it: an edge named 'muc' becomes a darker shade of the body.
  */
 import * as THREE from 'three'
 import { dayRgb, nightRgb, type PalName } from '../render/palette.ts'
@@ -97,7 +97,7 @@ export function inkTexture() {
       const c = of(name)
       data.set([c[0] * p, c[1] * p, c[2] * p, a], (j * 8 + i) * 4)
     }
-    k.d.forEach((t, i) => put(i, t, dayRgb, i ? 1 : k.a?.[0]))
+    k.d.forEach((t, i) => put(i, i || t !== 'muc' ? t : [k.d[1] as PalName, 0.5], dayRgb, i ? 1 : k.a?.[0]))
     k.n.forEach((t, i) => put(4 + i, t, nightRgb, i === 0 ? k.a?.[1] : i === 1 ? k.live ?? 0 : 1))
   })
   tex = new THREE.DataTexture(data, 8, list.length, THREE.RGBAFormat, THREE.FloatType)

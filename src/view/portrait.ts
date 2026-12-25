@@ -1,5 +1,5 @@
 /**
- * Small printed pictures of every building and creature, for the cards. They come out of the same shaders as the
+ * Small pictures of every building and creature, for the cards. They come out of the same shaders as the
  * world, on a second little stage. Not part of the game: tools/pictures.mjs takes them and keeps them in src/ui/pics.
  */
 import * as THREE from 'three'
@@ -13,8 +13,8 @@ import type { Horde } from './horde.ts'
 
 type Kind = BuildKind | EnemyKind
 const SIZE = 256
-/** the paper of the cards */
-const PAPER = [0.945, 0.885, 0.75] as const
+/** what stands behind them: a pale blue that nothing in the world is made of, so that they can be cut out */
+const PAPER = [0.7, 0.8, 1] as const
 /** extra turn, tilt and closeness for the ones that need it */
 const POSE: Partial<Record<Kind, { yaw?: number; pitch?: number; zoom?: number }>> = {
   choiNo: { zoom: 1.02 }, baiCoc: { pitch: 0.5, zoom: 1.2 }, ruong: { pitch: 0.62, zoom: 1.2 }, luyTre: { yaw: 0.55, zoom: 1.12 },
@@ -30,7 +30,7 @@ export class Portraits {
   private horde: Horde
   constructor(horde: Horde) { this.horde = horde }
 
-  /** `url(...)` of the picture, on its square of paper */
+  /** `url(...)` of the picture, on its pale blue square */
   take(k: Kind) {
     const front = U.uFront.value.clone(), water = U.uWaterY.value, time = U.uTime.value, lights = U.uLightCol.value.map(c => c.clone())
     const st = (this.stage ??= this.open())

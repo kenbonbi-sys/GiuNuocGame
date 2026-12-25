@@ -50,6 +50,8 @@ node tools/look.mjs http://localhost:3000/ .shots/look/moi  # chụp các cảnh
 node tools/pictures.mjs   # chụp lại hình nhỏ trên thẻ khi đổi mô hình
 ```
 
+Shader sai thì game chỉ đen màn hình chứ không báo gì, để trang mở nhanh hơn. Thêm `?shader` vào địa chỉ thì lỗi và cảnh báo hiện ở console.
+
 Con số cân bằng nằm ở `src/core/data.ts` và `src/sim/nights.ts`. Làng dựng sẵn và phần cả làng góp thêm sau một đêm thua nằm ở `src/sim/village.ts`. Đoạn phim mở đầu nằm ở `src/game/film.ts`. Ý tưởng và lý do nằm ở `docs/THIET-KE.md`.
 
 Các công cụ thử nghiệm `.mjs` cần Chrome cài ở chỗ mặc định trên Windows; `loop.py` và `poem.py` cần Python, numpy và ffmpeg.

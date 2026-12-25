@@ -52,16 +52,33 @@ Mỗi mũi tên, luồng lửa hay viên đạn của chính thủ lĩnh đều 
 
 Màn hình bao nhiêu hertz thì game vẽ bấy nhiêu hình một giây. Bốn luật giữ cho được điều đó:
 
-1. Không dựng gì trong lúc chơi. Mô hình, shader, hình trên thẻ và cả cách trình duyệt vẽ giao diện đều xong sau màn chờ; game tự diễn thử vài khung ngày, hoàng hôn, đêm ở đó.
+1. Không dựng gì trong lúc chơi. Mô hình, shader, hình trên thẻ và cả cách trình duyệt vẽ giao diện đều xong sau màn chờ, và màn chờ chỉ mở khi card đồ họa báo đã vẽ xong thật; game tự diễn thử vài khung ngày, hoàng hôn, đêm ở đó.
 2. Không tính thứ không ai thấy. Shader có bản ngày, bản đêm và bản cho lúc giao nhau; vật ngoài khung hình bị bỏ, trừ khi bóng của nó còn lọt vào; mỗi điểm ảnh chỉ hỏi những ngọn đèn chiếu tới nó.
 3. Âm thanh được tạo ở luồng riêng.
 4. Máy không theo kịp thì thế giới vẽ thưa hơn một chút rồi làm nét lại, chữ và giao diện luôn giữ nguyên độ nét. Dư sức thì tự nét trở lại (`src/game/pace.ts`).
 
 ## Hình ảnh
 
-Ban ngày là tranh Đông Hồ: giấy điệp, mảng màu phẳng, nét khắc gỗ. Ban đêm là sơn mài: nền then, son đỏ, vàng lá, vỏ trứng. Lúc đánh trống, một vành lửa cháy từ mặt trống ra tới chân trời và đổi cả thế giới từ tranh này sang tranh kia.
+Thế giới là một mô hình thu nhỏ có thật: đất, cỏ, gỗ, rơm, gốm, đồng, vải, da, vảy, mỗi thứ bắt sáng theo cách riêng. Ngày và đêm là cùng một chất liệu dưới hai thứ ánh sáng: nắng xiên, và trăng cùng đèn lửa. Lúc đánh trống, một vành lửa cháy từ mặt trống ra tới chân trời và kéo đêm theo sau nó. (Bản đầu là tranh Đông Hồ và sơn mài; còn trong git tới 24/12/2026.)
 
-Bên mình màu ấm, bên địch màu lạnh, mắt đỏ. Chỉ thủ lĩnh có nét viền mực. Cây, đá, nhà cửa chỉ là mảng màu, để mắt không bị rối.
+| Kỹ thuật | Nằm ở đâu |
+|---|---|
+| Nhiễu tự sinh, để đất không phẳng lì | `skins.ts`, nhánh TERRAIN trong `uber.ts` |
+| Bản đồ pháp tuyến, từng vết nứt | `skins.ts`: mười ba tấm da vật liệu, máy tự vẽ lúc tải trang |
+| Độ nhám: chỗ bóng chỗ bụi, ướt ở mép nước và khi mưa | `palette.ts` cho từng chất, `uber.ts` cho bụi, nước, gỉ đồng |
+| Bóng ở góc khuất | `AIR` trong `composite.glsl.ts`, nửa độ nét |
+| Bóng đổ mềm, càng xa vật càng nhòe | `shadow` trong `uber.ts` |
+| Nắng xuyên qua cờ, lá, cánh hoa | `thin` trong `palette.ts` và `uber.ts` |
+| Mặt nước soi bóng | `reflect` trong `stage.ts` |
+| Lưới sáng dưới đáy nước | nhánh nước trong `COMPOSITE` |
+| Viền sáng ở mọi mép | `rim` trong `uber.ts`; quái viền lạnh, thủ lĩnh viền ấm |
+| Sương có khối, quầng đèn trong hơi ẩm | `AIR` |
+| Lửa tự sáng và tỏa quầng | `fire` trong `palette.ts`, `BLOOM_*`, `src/fx/sprites.ts` |
+| Đường cong màu của phim nhựa | `MERGE` |
+
+Mọi thứ tới trước `MERGE` là lượng ánh sáng, không có trần; chỉ ở đó nó mới thành màu. Điện thoại dùng bản nhẹ (`LITE`): ít mẫu hơn, cùng một ánh sáng.
+
+Bên mình màu ấm, bên địch màu lạnh, mắt đỏ. Chỉ thủ lĩnh có nét viền, mảnh và mềm, để không bao giờ lạc trong đám đông.
 
 Mọi hình khối, hoa văn và tiếng động đều do code vẽ và tổng hợp ra. Nhạc và giọng đọc làm bằng ElevenLabs, bản gốc nằm trong `audio-src/`. Gói Creator cho dùng trong game nhỏ; nếu sau này game bán được nhiều thì xem lại điều khoản nhạc của họ.
 

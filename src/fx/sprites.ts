@@ -1,5 +1,6 @@
 /**
- * The print: every small cut shape in the air or on the ground, in one draw call.
+ * Every small thing in the air or on the ground, in one draw call: flames, smoke, spray, sparks and splinters.
+ * All come from one sheet of shapes; what a shape is made of (`MATTER`) decides how it is shaded.
  *
  *   fx.stamp('sang', 'sao', 'vang').at(x, y, z).size(.2, .9).life(.25).put()
  *
@@ -23,7 +24,16 @@ const LAYER = Object.fromEntries(Object.keys(LAYERS).map((k, i) => [k, i])) as R
 const enum Move { Free = 0, Still = 10, Home = 20, Swirl = 30 }
 const enum Face { Eye = 0, Speed = 1, Axis = 2, Tumble = 3, Flat = 4, Bird = 5 }
 
+/** 1 fire, 2 smoke and dust, 3 water, 4 light; everything else is solid */
+const MATTER: Partial<Record<Shape, number>> = {
+  luaA: 1, luaB: 1, luaC: 1, cao: 1, tan: 1, khoiA: 2, khoiB: 2, khoiC: 2, bui: 2, may: 2,
+  giot: 3, toe: 3, bot: 3, ngon: 3, vongNuoc: 3, song: 3, bong: 3, cham: 4, manh: 4, sao: 4, mat: 4, tia: 4, chop: 4, chem: 4,
+}
+const KIND = Array.from({ length: COLS * ROWS }, (_, i) => MATTER[Object.keys(SHAPE)[i] as Shape] ?? 0)
+
 const VERT = /* glsl */ `
+const float BONG = ${SHAPE.bong.toFixed(1)}, IRON = ${INK.sat.toFixed(1)};
+const float KIND[${KIND.length}] = float[](${KIND.map(k => k.toFixed(1)).join(',')});
 in vec4 a0;   // birthplace, birth time
 in vec4 a1;   // velocity (or axis), life
 in vec4 a2;   // size at birth, full size, gravity, drag
@@ -32,7 +42,7 @@ in vec4 a4;   // move + face, floor height, sway, seed
 in vec4 a5;   // anchor, stretch, when it starts to go (negative: shrink instead of burning away), width
 uniform vec3 uHero, uDrum;
 out vec2 vUv, vQ; out float vZ, vY;
-flat out vec3 cL, cA, cB, cC; flat out vec3 vP;
+flat out vec3 cL, cA, cB, cC; flat out vec4 vP; flat out vec2 vSeed;
 
 vec3 spinAbout(vec3 v, vec3 k, float a){ return v*cos(a) + cross(k,v)*sin(a) + k*dot(k,v)*(1.-cos(a)); }
 
@@ -107,34 +117,64 @@ void main(){
   float cell = floor(a3.x+.5);
   vUv = (vec2(mod(cell,${COLS}.), floor(cell/${COLS}.))+vec2(position.x*.5+.5, .5-position.y*.5))/vec2(${COLS}.,${ROWS}.);
   vQ = position.xy*.07+vec2(sd,sd*1.7);
-  float nm = nightAt(p.xz), ik = a3.y;
+  float nm = nightAt(p.xz), ik = a3.y, kind = KIND[int(cell)];
+  if(cell==BONG && ik==IRON) kind = 0.;                           // the same round shape is a bubble or a cannonball
+  // fire and light are as bright at noon as at midnight
+  if(kind==1. || kind==4.) nm = 1.;
   vec4 d0 = tone(ik,0), n0 = tone(ik,4), n1 = tone(ik,5);
   float fl = shade*(1.-n1.a*nm*(.35+.35*sin(uTime*(21.+sd*13.)+sd*90.)));
   cL = mix(d0.rgb, n0.rgb, nm); cA = mix(tone(ik,1).rgb, n1.rgb, nm)*fl;
   cB = mix(tone(ik,2).rgb, tone(ik,6).rgb, nm)*fl; cC = mix(tone(ik,3).rgb, tone(ik,7).rgb, nm)*fl;
-  vP = vec3(gone, mix(d0.a, n0.a, nm), nm);
+  vP = vec4(gone, mix(d0.a, n0.a, nm), nm, kind); vSeed = vec2(sd, t);
 }
 `
 
 const FRAG = /* glsl */ `
 in vec2 vUv, vQ; in float vZ, vY;
-flat in vec3 cL, cA, cB, cC; flat in vec3 vP;
+flat in vec3 cL, cA, cB, cC; flat in vec4 vP; flat in vec2 vSeed;
 uniform sampler2D tPlate;
 void main(){
+  float kind = vP.w, eaten = vP.x*(.12+1.05*texture(tNoise,vQ).g), a; vec3 c;
+  vec2 cellPx = vec2(${COLS}.,${ROWS}.);
+  float front = seen(vZ,.35)*smoothstep(-.3,.05,vY-uWaterY)*vP.y;
+  if(kind==2.){
+    // smoke and dust: a soft body that boils as it rises, lit from above
+    vec2 roll = vec2(texture(tNoise, vQ*2.6+vec2(vSeed.x,-vSeed.y*.10)).g, texture(tNoise, vQ*2.6+vec2(.5,vSeed.y*.08)).g)-.5;
+    float b = texture(tPlate, vUv+roll*.16/cellPx).a, up = texture(tPlate, vUv+(roll*.16+vec2(-.05,-.10))/cellPx).a, n = texture(tNoise, vQ*5.5+roll*.3-vec2(0.,vSeed.y*.05)).g;
+    a = smoothstep(.20,.86, b-(.48-n)*.62-vP.x*.75); if(a<.004) discard;
+    float lit = clamp(.55+(b-up)*2.2+(n-.5)*.9, 0., 1.);
+    // even black powder smoke catches some sky
+    c = max(mix(cB*.62, mix(cA,cC,.35), lit), mix(vec3(.20,.19,.18), vec3(.10,.11,.14), vP.z)*(.6+.8*lit)); a *= .74*front;
+    oCol = vec4(c*a, a); return;
+  }
+  if(kind==1.){
+    // fire: the shape is only where it burns; its tongues tear and run upward
+    vec2 lick = vec2(texture(tNoise, vQ*3.+vec2(vSeed.x,vSeed.y*.75)).g, texture(tNoise, vQ*2.2+vec2(.3,vSeed.y*.9)).r)-.5;
+    vec4 b = texture(tPlate, vUv+lick*vec2(.20,.26)/cellPx); float d = b.a-.34-eaten*.8, heat = clamp(d*1.5+b.g*.22+b.b*.30+lick.x*.5, 0., 1.);
+    a = smoothstep(0.,.22,d); if(a<.004) discard;
+    c = mix(cA*vec3(.95,.55,.5), cB, smoothstep(.12,.48,heat)); c = mix(c, cC, smoothstep(.55,.95,heat)); a *= front;
+    // mostly light, a little soot
+    oCol = vec4(c*a*(.55+.75*heat), a*.42); return;
+  }
   vec4 b = texture(tPlate, vUv);
-  // the edge eats inward along the grain of the paper when a print goes
-  float d = b.a-.5-vP.x*(.12+1.05*texture(tNoise,vQ).g);
-  float w = clamp(fwidth(b.a), .002, .4);
-  float body = clamp(d/w+.5, 0., 1.);
+  float d = b.a-.5-eaten, w = clamp(fwidth(b.a), .002, .4), body = clamp(d/w+.5, 0., 1.);
+  if(kind==4.){
+    // light: a hot core and a breath of glow past its own edge
+    float glow = smoothstep(.10,.62,b.a-eaten); if(glow<.004) discard;
+    float core = smoothstep(.55,1.,b.a); c = mix(cA, cB, max(core, b.g*.45)); c = mix(c, cC, max(core*core, b.b)); glow *= front;
+    oCol = vec4(c*(body*front*.85+glow*glow*.35), body*front*.45); return;
+  }
   if(body<=0.) discard;
-  // key line of constant width on screen, thinner on tiny bits so that they keep their colour
-  float px = min(1.25/(900.*uPx.y), .075/w);
-  float line = 1.-clamp((d-px*w)/w+.5, 0., 1.);
-  vec3 c = mix(cA, cB, smoothstep(.35,.65,b.g));
-  c = mix(c, cC, smoothstep(.35,.65,b.b));
-  c = mix(c, cL, max(smoothstep(.35,.65,b.r), line));
-  float a = body*vP.y*seen(vZ,.35)*smoothstep(-.3,.05,vY-uWaterY);
-  oCol = vec4(c*a, a);
+  float rim = 1.-smoothstep(0.,.22,d), a0 = body*front;
+  if(kind==3.){
+    // water: clear in the middle, bright at the rim and where it catches the light
+    c = mix(cA, cC, .30+.45*rim); c = mix(c, vec3(1.)*mix(1.,.55,vP.z), smoothstep(.35,.65,b.b)*.8+smoothstep(.35,.65,b.g)*.12); a = a0*(.34+.42*rim+.4*b.b);
+    oCol = vec4(c*a, a); return;
+  }
+  // solid bits: two tones of their own matter, a worn face, a darker edge
+  c = mix(cA, cB, smoothstep(.3,.7,b.g)*.8); c = mix(c, cC, smoothstep(.3,.7,b.b)*.7);
+  c *= .80+.40*texture(tNoise, vQ*4.).g; c = mix(c, cL, max(smoothstep(.35,.65,b.r)*.5, rim*.38));
+  oCol = vec4(c*a0, a0);
 }
 `
 

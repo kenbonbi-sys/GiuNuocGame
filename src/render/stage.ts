@@ -1,17 +1,20 @@
 /**
  * Frame pipeline:
- *   shadow map -> opaque scene (colour + info + depth) -> composite (ink, water, paper/lacquer)
- *   -> effects scene on top (HDR) -> bloom -> merge -> FXAA -> screen
- * Colours are handled in display space on purpose: this is a print, not a photograph.
+ *   shadow map -> opaque scene (light + info + depth) -> the same scene mirrored in the sea, at half size
+ *   -> air (corners, mist, halos of lamps, at half size) -> composite (sea, sky, air laid over the scene)
+ *   -> effects scene on top -> bloom -> film curve -> FXAA -> screen
+ * Everything up to the film curve is an amount of light, linear and without a ceiling; only the curve turns it into colours.
  */
 import * as THREE from 'three'
-import { Light, U, initShared, spreadLamps, type UberMaterial, MAX_LIGHTS } from './uber.ts'
-import { COMPOSITE, FULL_VERT, BLOOM_PRE, BLOOM_DOWN, BLOOM_UP, MERGE, FXAA } from './composite.glsl.ts'
+import { LITE, Light, SUN_FAR, SUN_NEAR, SUN_SPAN, U, initShared, spreadLamps, type UberMaterial, MAX_LIGHTS } from './uber.ts'
+import { bakeSkins } from './skins.ts'
+import { AIR, AIR_SMOOTH, COMPOSITE, FULL_VERT, BLOOM_PRE, BLOOM_DOWN, BLOOM_UP, MERGE, FXAA } from './composite.glsl.ts'
 import { Shore } from './shore.ts'
 import { clamp, damp } from '../core/math.ts'
 
 THREE.ColorManagement.enabled = false
 
+type V3 = [number, number, number]
 export interface Lamp { x: number; y: number; z: number; r: number; color: [number, number, number]; power: number }
 
 const full = (frag: string, uniforms: Record<string, THREE.IUniform>) => new THREE.ShaderMaterial({
@@ -35,24 +38,34 @@ export class Stage {
   sparks: Lamp[] = []
   /** how finely the world is drawn against the screen, 0.5..1; the last pass always works in the pixels of the screen and sharpens what it enlarges */
   scale = 1
-  /** the horizon can be in the picture */
-  sky = true
-  bloom = 0.9
+  /** the horizon can be in the picture; found out every frame */
+  private sky = true
+  bloom = 0.55
+  /** the sea shows the world upside down */
+  mirror = true
   width = 1
   height = 1
 
   private rtG!: THREE.WebGLRenderTarget
   private rtC!: THREE.WebGLRenderTarget
   private rtL!: THREE.WebGLRenderTarget
+  /** corners, mist and halos; the same made smooth; the mirrored world */
+  private rtA!: THREE.WebGLRenderTarget
+  private rtB!: THREE.WebGLRenderTarget
+  private rtM!: THREE.WebGLRenderTarget
+  private skins: THREE.WebGLArrayRenderTarget
+  private below = new THREE.PerspectiveCamera()
   private mips: THREE.WebGLRenderTarget[] = []
   private rtS: THREE.WebGLRenderTarget
-  private sunCam = new THREE.OrthographicCamera(-46, 46, 46, -46, 1, 190)
+  private sunCam = new THREE.OrthographicCamera(-SUN_SPAN, SUN_SPAN, SUN_SPAN, -SUN_SPAN, SUN_NEAR, SUN_FAR)
   private quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2))
   private flat = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1)
   private mComp: THREE.ShaderMaterial
   /** the ink and water pass in all its editions, by light and sky */
   private comps = new Map<string, THREE.ShaderMaterial>()
   private card = false
+  private mAir: THREE.ShaderMaterial
+  private mSmooth: THREE.ShaderMaterial
   private mPre: THREE.ShaderMaterial
   private mDown: THREE.ShaderMaterial
   private mUp: THREE.ShaderMaterial
@@ -74,31 +87,38 @@ export class Stage {
     initShared()
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance', stencil: false, depth: false })
     this.renderer.outputColorSpace = THREE.LinearSRGBColorSpace
+    // asking every shader for its complaints holds up the first visit by seconds: only when they are wanted, with ?shader in the address
+    this.renderer.debug.checkShaderErrors = location.search.includes('shader')
     this.renderer.autoClear = false
     this.renderer.info.autoReset = false
     // matrices are worked out once a frame, below, and not for what is hidden
     for (const s of [this.scene, this.fx]) { s.matrixWorldAutoUpdate = false; s.matrixAutoUpdate = false }
 
-    this.rtS = new THREE.WebGLRenderTarget(shadow, shadow, { depthBuffer: true })
+    this.skins = bakeSkins(this.renderer, LITE ? 256 : 512)
+    this.rtS = new THREE.WebGLRenderTarget(shadow, shadow, { depthBuffer: true, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter })
     const sd = new THREE.DepthTexture(shadow, shadow, THREE.UnsignedIntType)
     sd.compareFunction = THREE.LessEqualCompare
     sd.minFilter = sd.magFilter = THREE.LinearFilter
     this.rtS.depthTexture = sd
     U.tShadow.value = sd
 
+    const light = { uTime: U.uTime, uFront: U.uFront, tNoise: U.tNoise, uWaterY: U.uWaterY, uSun: U.uSun, uKeyD: U.uKeyD, uKeyN: U.uKeyN, uSkyD: U.uSkyD, uSkyN: U.uSkyN, uLowD: U.uLowD, uLowN: U.uLowN, uStorm: U.uStorm }
+    const scene = { tInfo: { value: null }, tDepth: { value: null }, uInvVP: { value: new THREE.Matrix4() }, uCam: { value: new THREE.Vector3() }, uReach: { value: new THREE.Vector2() } }
     this.mComp = full(COMPOSITE, {
-      uTime: U.uTime, uFront: U.uFront, tNoise: U.tNoise, uWaterY: U.uWaterY, uSun: U.uSun,
-      uStorm: { value: 0 }, tCol: { value: null }, tInfo: { value: null }, tDepth: { value: null },
-      tShore: { value: this.shore.tex }, uInvVP: { value: new THREE.Matrix4() }, uCam: { value: new THREE.Vector3() },
-      uPx: { value: new THREE.Vector2() }, uInk: { value: 1.5 }, uFlash: { value: 0 },
+      ...light, ...scene, tSkin: U.tSkin, tCol: { value: null }, tAir: { value: null }, tHalo: { value: null }, tMirror: { value: null },
+      tShore: { value: this.shore.tex }, uMirVP: { value: new THREE.Matrix4() }, uMirror: { value: 0 },
+      uPx: { value: new THREE.Vector2() }, uAirPx: { value: new THREE.Vector2() }, uInk: { value: 1.5 }, uFlash: { value: 0 },
       uFlashCol: { value: new THREE.Vector3(1, 0.95, 0.8) }, uDusk: { value: 0 },
       uDisc: { value: new THREE.Vector3(0.2, 0.2, 0.075) },
       uPlain: { value: new THREE.Vector4(0, 0, 0, 0) },
       uGrade: { value: new THREE.Vector3(1, 1, 1) },
     })
     const u = this.mComp.uniforms
+    this.mAir = full(AIR, { ...light, ...scene, uEye: { value: new THREE.Matrix3() }, uShadowMat: U.uShadowMat, tShadow: U.tShadow, uLightPos: U.uLightPos, uLightCol: U.uLightCol, uLit: { value: 0 }, uDamp: { value: 0.0065 } })
+    this.mAir.defines = { LIGHT: 0 }
+    this.mSmooth = full(AIR_SMOOTH, { tIn: { value: null }, uPx: u.uAirPx })
     this.fxU = {
-      uTime: U.uTime, uFront: U.uFront, tNoise: U.tNoise, uWaterY: U.uWaterY, uStorm: u.uStorm, tDepth: u.tDepth,
+      uTime: U.uTime, uFront: U.uFront, tNoise: U.tNoise, uWaterY: U.uWaterY, uStorm: U.uStorm, tDepth: u.tDepth,
       uInvVP: u.uInvVP, uCam: u.uCam, uPx: u.uPx, tBand: U.tBand, tFace: U.tFace,
     }
     this.mPre = full(BLOOM_PRE, { tIn: { value: null }, uPx: { value: new THREE.Vector2() } })
@@ -106,12 +126,13 @@ export class Stage {
     this.mUp = full(BLOOM_UP, { tIn: { value: null }, uPx: { value: new THREE.Vector2() }, uK: { value: 1 } })
     this.mUp.blending = THREE.CustomBlending
     this.mUp.blendSrc = this.mUp.blendDst = THREE.OneFactor
-    this.mMerge = full(MERGE, { tIn: { value: null }, tBloom: { value: null }, uBloom: { value: 0.9 }, uVig: { value: 0.2 }, uRes: { value: new THREE.Vector2() } })
+    this.mMerge = full(MERGE, { tIn: { value: null }, tBloom: { value: null }, uBloom: { value: 0.9 }, uVig: { value: 0.2 }, uLit: { value: 1 }, uRes: { value: new THREE.Vector2() } })
+    if (card) this.mMerge.defines = { CARD: 1 }
     this.mFxaa = full(FXAA, { tIn: { value: null }, uPx: { value: new THREE.Vector2() }, uSharp: { value: 0 } })
     this.quad.frustumCulled = false; this.quad.matrixAutoUpdate = false
   }
 
-  get storm() { return this.mComp.uniforms.uStorm }
+  get storm() { return U.uStorm }
   get dusk() { return this.mComp.uniforms.uDusk }
   get vignette() { return this.mMerge.uniforms.uVig }
   /** sun or moon on the horizon view: azimuth, elevation, radius (radians) */
@@ -141,13 +162,21 @@ export class Stage {
     if (size.x !== W || size.y !== H) this.renderer.setSize(W, H, false)
     this.camera.aspect = cssW / cssH
     this.camera.updateProjectionMatrix()
-    for (const r of [this.rtG, this.rtC, this.rtL, ...this.mips]) r?.dispose()
+    for (const r of [this.rtG, this.rtC, this.rtL, this.rtA, this.rtB, this.rtM, ...this.mips]) r?.dispose()
     const near = { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }
-    this.rtG = new THREE.WebGLRenderTarget(w, h, { count: 2, depthBuffer: true, type: THREE.UnsignedByteType, ...near })
+    this.rtG = new THREE.WebGLRenderTarget(w, h, { count: 2, depthBuffer: true, type: THREE.HalfFloatType, ...near })
+    this.rtG.textures[1].type = THREE.UnsignedByteType
     this.rtG.depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedIntType)
     this.rtG.textures[0].minFilter = this.rtG.textures[0].magFilter = THREE.LinearFilter
     this.rtC = new THREE.WebGLRenderTarget(w, h, { depthBuffer: false, type: THREE.HalfFloatType })
     this.rtL = new THREE.WebGLRenderTarget(w, h, { depthBuffer: false })
+    const hw = Math.max(2, w >> 1), hh = Math.max(2, h >> 1), mk = LITE ? 3 : 2
+    this.rtA = new THREE.WebGLRenderTarget(hw, hh, { count: 2, depthBuffer: false, type: THREE.HalfFloatType, ...near })
+    this.rtA.textures[1].minFilter = this.rtA.textures[1].magFilter = THREE.LinearFilter
+    this.rtB = new THREE.WebGLRenderTarget(hw, hh, { depthBuffer: false, type: THREE.HalfFloatType })
+    this.rtM = new THREE.WebGLRenderTarget(Math.max(2, Math.round(w / mk)), Math.max(2, Math.round(h / mk)), { count: 2, depthBuffer: true, type: THREE.HalfFloatType })
+    // its second half is never read. It is there because some drivers build every shader anew for a target of another make
+    this.rtM.textures[1].type = THREE.UnsignedByteType
     this.mips = []
     let mw = w, mh = h
     for (let i = 0; i < 5; i++) {
@@ -156,7 +185,9 @@ export class Stage {
     }
     const c = this.mComp.uniforms
     c.tCol.value = this.rtG.textures[0]; c.tInfo.value = this.rtG.textures[1]; c.tDepth.value = this.rtG.depthTexture
-    c.uPx.value.set(1 / w, 1 / h)
+    c.uPx.value.set(1 / w, 1 / h); c.uAirPx.value.set(1 / hw, 1 / hh)
+    c.tAir.value = this.rtB.texture; c.tHalo.value = this.rtA.textures[1]; c.tMirror.value = this.rtM.textures[0]
+    this.mSmooth.uniforms.tIn.value = this.rtA.textures[0]
     c.uInk.value = Math.max(0.9, (h / 1080) * 1.45)
     this.mFxaa.uniforms.uPx.value.set(1 / w, 1 / h)
     this.mFxaa.uniforms.uSharp.value = w < W ? 0.55 * Math.min(1, (1 - w / W) * 3) : 0
@@ -212,12 +243,12 @@ export class Stage {
    * for the moment it is first seen, and that moment then stands still for a tenth of a second or three.
    */
   async warm() {
-    const r = this.renderer, hidden: THREE.Object3D[] = [], was = Light.now, sky = this.sky, sun = U.uFront.value.clone()
+    const r = this.renderer, hidden: THREE.Object3D[] = [], was = Light.now, sun = U.uFront.value.clone()
     for (const s of [this.scene, this.fx]) s.traverse(o => { if (!o.visible) hidden.push(o) })
     const show = (v: boolean) => { for (const o of hidden) o.visible = v }
     const quads = new THREE.Scene(), put = (m: THREE.Material) => quads.add(new THREE.Mesh(this.quad.geometry, m))
     for (const l of [0, 1, 2] as const) for (const s of [true, false]) put(this.comp(l, s))
-    for (const m of [this.mPre, this.mDown, this.mUp, this.mMerge, this.mFxaa]) put(m)
+    for (const m of [this.mAir, this.mSmooth, this.mPre, this.mDown, this.mUp, this.mMerge, this.mFxaa]) put(m)
     // all of them at once: where the browser can, it compiles on several threads
     show(true)
     for (const l of [0, 1, 2] as const) { Light.set(l); r.compile(this.scene, this.camera) }
@@ -229,12 +260,22 @@ export class Stage {
     // some drivers finish the work only when a shader first draws into its real target
     for (const l of [0, 1, 2] as const) for (const s of [true, false]) {
       show(s)
-      U.uFront.value.set(500, l === 1 ? 0 : 1, l === 2 ? 1 : 0, 0.35); this.sky = s
-      this.render(0)
+      U.uFront.value.set(500, l === 1 ? 0 : 1, l === 2 ? 1 : 0, 0.35)
+      this.render(0, s)
     }
     show(false)
-    U.uFront.value.copy(sun); this.sky = sky; Light.set(was)
+    await this.drawn()
+    U.uFront.value.copy(sun); Light.set(was)
     r.setRenderTarget(null); r.setClearColor(0x000000, 0); r.clear(true, false, false)
+  }
+
+  /** Waits until the card has really finished all it was given: a shader it is still building would otherwise hold up the game later. */
+  private async drawn() {
+    const gl = this.renderer.getContext() as WebGL2RenderingContext, mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
+    if (!mark) return
+    gl.flush()
+    for (const end = performance.now() + 9000; gl.getSyncParameter(mark, gl.SYNC_STATUS) !== gl.SIGNALED && performance.now() < end; ) await new Promise(done => setTimeout(done, 8))
+    gl.deleteSync(mark)
   }
 
   /** Matrices of what can be seen. A creature waiting for its night costs nothing. */
@@ -249,12 +290,54 @@ export class Stage {
     for (let i = 0; i < c.length; i++) this.place(c[i], force)
   }
 
-  render(dt: number) {
+  /** What the hour and the weather make of the light, and of the air it goes through. */
+  private light() {
+    const dusk = this.dusk.value, storm = U.uStorm.value, mix = (v: THREE.Vector3, a: V3, b: V3, k: number) => v.set(a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k)
+    mix(U.uKeyD.value, [3.05, 2.5, 1.78], [3.3, 1.42, 0.5], dusk); mix(U.uSkyD.value, [0.5, 0.68, 0.96], [0.5, 0.44, 0.66], dusk); mix(U.uLowD.value, [0.36, 0.31, 0.22], [0.3, 0.19, 0.13], dusk)
+    const f = U.uFront.value, night = f.x > 60 ? f.y : f.z
+    this.mAir.uniforms.uDamp.value = 0.0026 + 0.0042 * Math.max(dusk, night) + 0.003 * night * storm
+    mix(U.uKeyN.value, [0.6, 0.86, 1.42], [0.42, 0.61, 0.96], storm); mix(U.uSkyN.value, [0.1, 0.165, 0.31], [0.08, 0.125, 0.215], storm); mix(U.uLowN.value, [0.055, 0.062, 0.082], [0.045, 0.05, 0.064], storm)
+  }
+
+  /** The world as the sea sees it: the camera mirrored in the surface, and nothing drawn that lies under it. */
+  private reflect() {
+    const cam = this.camera, m = this.below, y = U.uWaterY.value, e = cam.matrixWorld.elements, c = this.mComp.uniforms
+    this.eye.set(e[12], e[13], e[14])
+    c.uMirror.value = 0
+    if (!this.mirror || this.card || this.eye.y < y + 0.2) return
+    m.position.set(e[12], 2 * y - e[13], e[14])
+    m.up.set(e[4], -e[5], e[6])
+    m.lookAt(e[12] - e[8], 2 * y - e[13] + e[9], e[14] - e[10])
+    m.updateMatrixWorld()
+    m.projectionMatrix.copy(cam.projectionMatrix)
+    c.uMirVP.value.multiplyMatrices(m.projectionMatrix, m.matrixWorldInverse)
+    // the near side of what is drawn is laid along the water (E. Lengyel)
+    this.plane.set(this.up, -(y - 0.06)).applyMatrix4(m.matrixWorldInverse)
+    const p = this.plane, P = m.projectionMatrix.elements, q = this.corner.set((Math.sign(p.normal.x) + P[8]) / P[0], (Math.sign(p.normal.y) + P[9]) / P[5], -1, (1 + P[10]) / P[14])
+    const k = 2 / (p.normal.x * q.x + p.normal.y * q.y + p.normal.z * q.z + p.constant * q.w)
+    P[2] = p.normal.x * k; P[6] = p.normal.y * k; P[10] = p.normal.z * k + 1; P[14] = p.constant * k
+    m.projectionMatrixInverse.copy(m.projectionMatrix).invert()
+    const r = this.renderer
+    r.setRenderTarget(this.rtM)
+    // an amount of light is never below nought, so this says: nothing here
+    r.setClearColor(0x000000, -1); r.clear(true, true, false)
+    r.render(this.scene, m)
+    c.uMirror.value = 1
+  }
+  private eye = new THREE.Vector3()
+  private up = new THREE.Vector3(0, 1, 0)
+  private plane = new THREE.Plane()
+  private corner = new THREE.Vector4()
+
+  /** `sky`: only for warming up; otherwise the camera tells */
+  render(dt: number, sky?: boolean) {
     const r = this.renderer, cam = this.camera
     r.info.reset()
     Light.set(Light.fits())
     this.place(this.scene, false); this.place(this.fx, false)
-    U.tShadow.value = this.rtS.depthTexture! // more than one stage may share the materials
+    // more than one stage may share the materials
+    U.tShadow.value = this.rtS.depthTexture!; U.tShade.value = this.rtS.texture; U.tSkin.value = this.skins.texture
+    this.light()
     U.uTime.value += dt
     this.flash = Math.max(0, this.flash - dt * this.flashRate * Math.max(this.flash, 0.25))
     this.mComp.uniforms.uFlash.value = clamp(this.flash)
@@ -280,10 +363,19 @@ export class Stage {
     r.setClearColor(0x000000, 0)
     r.clear(true, true, false)
     r.render(this.scene, cam)
+    if (this.frame % (LITE ? 2 : 1) === 0 || sky !== undefined) this.reflect()
 
-    const c = this.mComp.uniforms
+    const c = this.mComp.uniforms, w = cam.matrixWorld.elements
+    // the top of the picture against the horizon
+    this.sky = sky ?? Math.asin(clamp(-w[9], -1, 1)) + (cam.fov * Math.PI) / 360 > -0.03
     c.uInvVP.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse).invert()
     c.uCam.value.copy(cam.position)
+    c.uReach.value.set(cam.projectionMatrix.elements[0] / 2, cam.projectionMatrix.elements[5] / 2)
+    if (!this.card) {
+      const a = this.mAir.uniforms
+      a.uEye.value.setFromMatrix4(cam.matrixWorld); a.uLit.value = lit
+      this.pass(this.mAir, this.rtA); this.pass(this.mSmooth, this.rtB)
+    }
     this.pass(this.comp(Light.now, this.sky), this.rtC)
     if (this.fx.children.length) { r.setRenderTarget(this.rtC); r.render(this.fx, cam) }
 

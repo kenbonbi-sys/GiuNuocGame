@@ -1,0 +1,226 @@
+/* The screens of Loa Thành that are not play. Everything hangs under .mh; sizes on --u, one design pixel of 1440 x 810.
+   Pigments and the two dresses come from src/ui/base.css and skin.ts; the medallions (--mh-*) are painted in tree.ts. */
+.mh { --giay-chu: color-mix(in oklab, #fbf0d6, #ffe7ae var(--m)); --t13: max(13px, calc(13.5 * var(--u))); --t15: max(14px, calc(15 * var(--u))); position: absolute; inset: 0; pointer-events: none; z-index: 8 }
+.mh > section { position: absolute; inset: 0; pointer-events: auto }
+.mh .sk { --giay-chu: color-mix(in oklab, #fbf0d6, #ffe7ae var(--m)) }
+.mh :is(button, input, [tabindex='0']):focus-visible { outline: 3px solid var(--son); outline-offset: 3px }
+.mh h2 { font-weight: 900; font-size: calc(38 * var(--u)); line-height: 1.25 }
+.mh .cap { display: inline-grid; place-items: center }
+.mh.tay .cap { display: none }
+@keyframes mh-len { from { opacity: 0; transform: translateY(14px) } }
+@keyframes mh-lac { 20% { transform: translateX(-7px) } 45% { transform: translateX(6px) } 70% { transform: translateX(-3px) } }
+@keyframes mh-tho { 50% { opacity: .42; transform: scale(.93) } }
+@keyframes mh-dap { 0% { transform: scale(1.5) } 45% { transform: scale(.92) } }
+@keyframes mh-loe { 0% { opacity: 1; transform: scale(.5) } 100% { opacity: 0; transform: scale(2.1) } }
+
+/* a big button and a small one */
+.mh-nut { position: relative; display: flex; align-items: center; justify-content: center; gap: calc(10 * var(--u)); width: 100%; min-height: max(44px, calc(48 * var(--u))); padding: calc(6 * var(--u)) calc(18 * var(--u)) calc(9 * var(--u)); font-weight: 800; font-size: max(16px, calc(21 * var(--u))); line-height: 1.35; text-align: center; white-space: nowrap; transition: transform .14s var(--e-out) }
+.mh-nut:hover { transform: translateX(calc(5 * var(--u))) } .mh-nut:active { transform: scale(.98) }
+.mh-nut.to { align-items: baseline; padding: calc(12 * var(--u)) calc(20 * var(--u)) calc(17 * var(--u)); font-weight: 900; font-size: calc(37 * var(--u)); line-height: 1.25; color: var(--giay-chu) }
+.mh-nut small { font-weight: 700; font-size: .52em } .mh-nut small:empty { display: none }
+
+/* sheets */
+.mh-giua { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; padding: calc(14px + var(--st)) calc(14px + var(--sr)) calc(14px + var(--sb)) calc(14px + var(--sl)) }
+.mh-ky, .mh-tuong { background: color-mix(in oklab, #1a0c08 38%, transparent) } .mh-giua { background: color-mix(in oklab, #1a0c08 34%, transparent) }
+.mh-to { position: relative; animation: mh-len .3s var(--e-out) }
+.mh-giua > .mh-to { display: flex; flex-direction: column; max-width: 100%; max-height: 100%; padding: calc(20 * var(--u)) calc(32 * var(--u)) calc(28 * var(--u)) }
+.mh-to-than { min-height: 0; overflow: auto; margin-top: calc(10 * var(--u)); padding: 3px }
+.mh-dong { position: absolute; z-index: 3; right: calc(10 * var(--u)); top: calc(10 * var(--u)); width: max(44px, calc(48 * var(--u))); height: max(44px, calc(48 * var(--u))); display: grid; place-items: center; font-size: max(22px, calc(25 * var(--u))) } .mh-dong:hover .ic { transform: scale(1.15) }
+
+/* ---------------------------------------------------------------- title */
+.mh > .mh-mo { display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; pointer-events: none; padding: calc(30 * var(--u) + var(--st)) calc(56 * var(--u) + var(--sr)) calc(46 * var(--u) + var(--sb)) calc(52 * var(--u) + var(--sl)) }
+.mh-logo { display: block; width: calc(880 * var(--u)); max-width: 100%; opacity: 0; transition: opacity .5s; filter: drop-shadow(0 4px 9px rgba(26, 12, 8, .3)) } .mh-logo.xong { opacity: 1 }
+.mh-mo-nut { width: calc(330 * var(--u)); pointer-events: auto }
+.mh-mo-phu { display: flex; flex-direction: column; gap: calc(8 * var(--u)); margin-top: calc(12 * var(--u)) } .mh-mo-phu .mh-nut { width: 74% }
+
+/* ---------------------------------------------------------------- pause and settings */
+.mh-dat { display: grid; grid-template-columns: minmax(0, calc(146 * var(--u))) minmax(0, calc(290 * var(--u))); align-items: center; min-height: max(50px, calc(56 * var(--u))); font-weight: 700; font-size: max(15px, calc(16 * var(--u))) }
+.mh-keo { width: 100%; height: 44px; margin: 0; appearance: none; background: none; cursor: pointer; pointer-events: auto }
+.mh-keo::-webkit-slider-runnable-track { height: 12px; background: linear-gradient(to right, var(--son-nen) calc(var(--v) * 100%), color-mix(in oklab, var(--ink) 20%, var(--paper)) 0); border: 2px solid var(--ink) } .mh-keo::-webkit-slider-thumb { appearance: none; width: 26px; height: 32px; margin-top: -12px; background: var(--paper); border: 3px solid var(--ink) }
+.mh-keo::-moz-range-track { height: 8px; background: linear-gradient(to right, var(--son-nen) calc(var(--v) * 100%), color-mix(in oklab, var(--ink) 20%, var(--paper)) 0); border: 2px solid var(--ink) } .mh-keo::-moz-range-thumb { width: 20px; height: 26px; border-radius: 0; background: var(--paper); border: 3px solid var(--ink) }
+.mh-chon { display: flex; gap: 8px } .mh-chon button { flex: 1; min-height: 44px; display: grid; place-items: center; border: 2px solid var(--ink); font-weight: 700 } .mh-chon button:hover { background: color-mix(in oklab, var(--ink) 9%, transparent) } .mh-chon [aria-pressed='true'], .mh-chon [aria-pressed='true']:hover { background: var(--son-nen); color: var(--giay-chu) }
+.mh-giua > .mh-dung { display: grid; grid-template-columns: minmax(0, calc(290 * var(--u))) minmax(0, auto); column-gap: calc(46 * var(--u)); align-items: center; padding: calc(24 * var(--u)) calc(40 * var(--u)) calc(30 * var(--u)) }
+.mh-loi-ra { display: flex; flex-direction: column; gap: calc(9 * var(--u)) } .mh-loi-ra h2 { margin-bottom: calc(4 * var(--u)) } .mh-loi-ra .mh-nut.to { font-size: calc(30 * var(--u)) }
+.mh-chinh { border-left: 2px solid color-mix(in oklab, var(--ink) 34%, transparent); padding-left: calc(40 * var(--u)) }
+
+/* ---------------------------------------------------------------- how to play */
+.mh-sau { display: grid; grid-template-columns: repeat(3, minmax(0, calc(312 * var(--u)))); gap: calc(18 * var(--u)) calc(26 * var(--u)) }
+.mh-tranh { position: relative; height: calc(168 * var(--u)); overflow: hidden; border: calc(2.6 * var(--u)) solid var(--ink) }
+.mh-canh { position: absolute; inset: 0; width: 100%; height: 100% } .toi .mh-canh { filter: brightness(.62) saturate(.9) }
+.mh-tranh > span { position: absolute; aspect-ratio: 1; transform: translate(-50%, -100%) }
+.mh-dau-tranh .ic { width: 100%; height: 100%; --paper: #f3e6c8; color: #231d18; filter: drop-shadow(1.4px 0 0 #f6ead0) drop-shadow(-1.4px 0 0 #f6ead0) drop-shadow(0 1.4px 0 #f6ead0) drop-shadow(0 -1.4px 0 #f6ead0) } .mh-dau-tranh :is(.a, .p) { stroke-width: 1.7 } .mh-dau-tranh .d { stroke-width: 1.3 } .mh-dau-tranh .c { stroke-width: 2.4 }
+.mh-tranh-ten { display: flex; align-items: center; justify-content: space-between; margin-top: calc(7 * var(--u)) } .mh-tranh-ten h3 { font-weight: 800; font-size: max(18px, calc(23 * var(--u))); line-height: 1.35 } .mh-phim-nho { display: flex; gap: 4px }
+.mh-sau p { font-size: max(14px, calc(15.5 * var(--u))); line-height: 1.45 }
+.mh-hinh { display: block; background: center bottom / contain no-repeat }
+
+/* ---------------------------------------------------------------- medallions */
+.mh-huy, .mh-nut-cay { display: grid; place-items: center }
+.mh-huy { position: relative; flex: none; width: var(--d); height: var(--d); font-size: calc(var(--d) * .43); background: center / 100% 100% no-repeat }
+.mh-nut-cay { position: absolute; left: 0; top: 0; width: var(--d); height: var(--d); font-size: calc(var(--d) * .43) }
+.mh-nut-cay > i { position: absolute; inset: 0; background: center / 100% 100% no-repeat; transition: scale .14s var(--e-out) } .mh-nut-cay .ic { position: relative; transition: scale .14s var(--e-out) }
+.mh-nut-cay.chieu > i { inset: calc(var(--d) * -.09) } .mh-nut-cay.dinh > i { inset: calc(var(--d) * -.13) } .mh-nut-cay.dinh { font-size: calc(var(--d) * .54) }
+.mh-huy.hoc, .hoc > i { background-image: var(--mh-hocr0) } .mh-huy.mo, .mo > i { background-image: var(--mh-mor0) } .mh-huy.khoa, .khoa > i { background-image: var(--mh-khoar0) }
+.mh-huy.hoc.chieu, .chieu.hoc > i { background-image: var(--mh-hoct0) } .mh-huy.mo.chieu, .chieu.mo > i { background-image: var(--mh-mot0) } .mh-huy.khoa.chieu, .chieu.khoa > i { background-image: var(--mh-khoat0) }
+.toi .mh-huy.hoc, .toi .hoc > i { background-image: var(--mh-hocr1) } .toi .mh-huy.mo, .toi .mo > i { background-image: var(--mh-mor1) } .toi .mh-huy.khoa, .toi .khoa > i { background-image: var(--mh-khoar1) }
+.toi .mh-huy.hoc.chieu, .toi .chieu.hoc > i { background-image: var(--mh-hoct1) } .toi .mh-huy.mo.chieu, .toi .chieu.mo > i { background-image: var(--mh-mot1) } .toi .mh-huy.khoa.chieu, .toi .chieu.khoa > i { background-image: var(--mh-khoat1) }
+.mh .hoc > .ic { color: #350a04; --a: #ffd675 !important; --paper: #fbeecb } .mh .toi .hoc > .ic { color: #ffe2a2; --a: #8c1d12 !important; --paper: #5a120a } .mh .khoa > .ic { opacity: .42; --a: color-mix(in oklab, #cbb78f, #3a2114 var(--m)) !important } .mh .khoa > .ic .p { fill: none }
+/* breath: what can be learnt */
+.mh-nut-cay::before { pointer-events: none } .mh-nut-cay.mo::before { content: ''; position: absolute; inset: calc(var(--d) * -.42); border-radius: 50%; background: radial-gradient(closest-side, #ffcf5c 42%, rgba(255, 190, 70, .55) 62%, rgba(255, 180, 60, 0) 100%); animation: mh-tho 2.1s infinite ease-in-out }
+.mh-nut-cay:hover > :is(i, .ic) { scale: 1.09 } .mh-nut-cay:active > :is(i, .ic) { scale: .96 }
+.mh-nut-cay.chon::after { content: ''; position: absolute; inset: calc(var(--d) * -.1); border: calc(var(--d) * .055) solid var(--son); border-radius: 50%; outline: 1.5px solid var(--paper); pointer-events: none } .mh-nut-cay:is(.chieu, .dinh).chon::after { inset: calc(var(--d) * -.19) }
+.mh-nut-cay.vua > i { animation: mh-dap .5s var(--e-out) } .mh-nut-cay.vua::before { content: ''; position: absolute; inset: calc(var(--d) * -.4); border-radius: 50%; background: radial-gradient(closest-side, #fff3c4, rgba(255, 196, 70, .8) 55%, rgba(255, 170, 40, 0)); animation: mh-loe .8s forwards }
+.keo-duoc.hoc { cursor: grab; touch-action: none }
+.mh-bong { position: absolute; left: 0; top: 0; z-index: 9; --d: calc(66 * var(--u)); margin: calc(var(--d) / -2) 0 0 calc(var(--d) / -2); pointer-events: none; filter: drop-shadow(0 6px 6px rgba(20, 8, 4, .4)) }
+
+/* ---------------------------------------------------------------- the tree of the chieftain */
+.mh-ky, .mh-tuong { padding: calc(20 * var(--u) + var(--st)) calc(26 * var(--u) + var(--sr)) calc(20 * var(--u) + var(--sb)) calc(26 * var(--u) + var(--sl)) }
+.mh-ky > .mh-to, .mh-tuong > .mh-to { width: 100%; height: 100% }
+.mh-ky > .mh-to { display: grid; grid-template-columns: minmax(0, 1fr) calc(372 * var(--u)); max-width: calc(1420 * var(--u)); margin: 0 auto }
+.mh-cay { position: relative; min-width: 0; min-height: 0; outline-offset: -4px !important } .mh-cay > canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none }
+.mh-ky .mh-cay { margin: calc(14 * var(--u)) 0 calc(14 * var(--u)) calc(16 * var(--u)) }
+.mh-ngon { position: absolute; transform: translate(-50%, -50%); font-weight: 900; font-size: calc(25 * var(--u)); line-height: 1; white-space: nowrap; color: var(--ink) }
+.mh-ben { display: flex; flex-direction: column; min-height: 0; margin: calc(20 * var(--u)) calc(28 * var(--u)) calc(24 * var(--u)) 0; padding-left: calc(24 * var(--u)); border-left: 2px solid color-mix(in oklab, var(--ink) 30%, transparent) }
+.mh-ben header { display: grid; grid-template-columns: 1fr auto; column-gap: calc(16 * var(--u)); align-items: end } .mh-ben h2 { grid-column: 1 / -1; padding-right: 50px }
+/* birds of the drums under a heading; nothing until they are drawn */
+.mh-chim { display: block; background: var(--ink); -webkit-mask: var(--b-chim, linear-gradient(transparent, transparent)) 0 0 / auto 100% repeat-x; mask: var(--b-chim, linear-gradient(transparent, transparent)) 0 0 / auto 100% repeat-x }
+.mh-ben .mh-chim { grid-column: 1 / -1; height: calc(20 * var(--u)); margin: calc(3 * var(--u)) 0 calc(8 * var(--u)) }
+.mh-cap b { font-weight: 800; font-size: max(16px, calc(19 * var(--u))); line-height: 1.4 }
+.mh-vach { position: relative; display: block; height: calc(10 * var(--u)); background: color-mix(in oklab, var(--ink) 20%, var(--paper)); outline: calc(1.7 * var(--u)) solid var(--ink) } .mh-vach i { position: absolute; inset: 0; background: var(--t-vang); transform-origin: 0 50%; transform: scaleX(var(--v, 0)); transition: transform .35s var(--e-out) } .mh-vach.mau i { background: var(--son-nen) }
+.mh-diem { display: flex; align-items: baseline; justify-content: center; gap: calc(6 * var(--u)); min-width: calc(96 * var(--u)); padding: calc(3 * var(--u)) calc(14 * var(--u)) calc(6 * var(--u)); color: var(--giay-chu); font-weight: 700; font-size: var(--t15) } .mh-diem b { font-weight: 900; font-size: calc(29 * var(--u)); line-height: 1.2 } .mh-diem:not(.con) { opacity: .5; filter: saturate(.35) }
+
+.mh-the { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: calc(9 * var(--u)); margin-top: calc(20 * var(--u)) } .mh-lac { animation: mh-lac .36s }
+.mh-the-dau { display: flex; align-items: center; gap: calc(14 * var(--u)) } .mh-the .mh-huy { --d: calc(98 * var(--u)) }
+.mh-the h3 { font-weight: 900; font-size: calc(29 * var(--u)); line-height: 1.18; text-wrap: balance }
+.mh-the-loi { font-size: max(15px, calc(18.5 * var(--u))); line-height: 1.5 }
+.mh-so-chieu { display: flex; flex-wrap: wrap; gap: calc(5 * var(--u)) } .mh-so-chieu li { padding: calc(1 * var(--u)) calc(9 * var(--u)) calc(2 * var(--u)); border: 1.6px solid color-mix(in oklab, var(--ink) 55%, transparent); font-weight: 700; font-size: var(--t13); white-space: nowrap }
+.mh-hoc { position: relative; align-self: flex-start; display: flex; align-items: baseline; justify-content: center; gap: calc(12 * var(--u)); min-width: calc(210 * var(--u)); min-height: 48px; margin-top: calc(6 * var(--u)); padding: calc(7 * var(--u)) calc(24 * var(--u)) calc(11 * var(--u)); color: var(--giay-chu); font-weight: 900; font-size: calc(30 * var(--u)); line-height: 1.25; transition: transform .14s var(--e-out) } .mh-hoc small { font: 700 max(14px, calc(16 * var(--u)))/1.2 var(--ft) } .mh-hoc:hover { transform: translateY(-2px) } .mh-hoc:active { transform: scale(.97) }
+.mh-vi-sao { display: flex; align-items: center; gap: calc(9 * var(--u)); min-height: calc(40 * var(--u)); color: var(--dim); font-weight: 700; font-size: var(--t15); line-height: 1.35 } .mh-vi-sao b { color: var(--text); font-weight: 700 } .mh-vi-sao .ic { font-size: calc(22 * var(--u)) } .mh-vi-sao.bam { cursor: pointer; pointer-events: auto } .mh-vi-sao.bam:hover b { color: var(--son) }
+.hoc ~ .mh-vi-sao { color: var(--la) }
+
+.mh-phim { display: flex; justify-content: space-between; gap: calc(12 * var(--u)); margin-top: calc(14 * var(--u)); padding: calc(16 * var(--u)) calc(12 * var(--u)) 0; border-top: 2px solid color-mix(in oklab, var(--ink) 30%, transparent) }
+.mh-o-phim { position: relative; --d: calc(80 * var(--u)); width: var(--d); height: calc(var(--d) + 13 * var(--u)); touch-action: none } .mh-o-phim .mh-huy { transition: transform .14s var(--e-out) }
+.mh-o-phim.trong .mh-huy { margin: calc(5 * var(--u)); width: calc(var(--d) - 10 * var(--u)); height: calc(var(--d) - 10 * var(--u)); border: calc(2.6 * var(--u)) dashed color-mix(in oklab, var(--ink) 45%, transparent); border-radius: 50% }
+.mh-o-phim kbd { position: absolute; left: 50%; bottom: 0; translate: -50% 0; min-width: calc(27 * var(--u)); padding: 0 calc(6 * var(--u)) calc(2 * var(--u)); background: var(--ink); color: var(--paper); font-weight: 900; font-size: calc(18 * var(--u)); line-height: 1.35; text-align: center }
+.mh-o-phim.nay .mh-huy, .mh-o-phim.tren .mh-huy { transform: scale(1.1) } .mh-o-phim.nay kbd, .mh-o-phim.tren kbd { background: var(--son-nen); color: var(--giay-chu) }
+.mh-phim:is(.cho, .moi) .mh-o-phim::before { content: ''; position: absolute; left: calc(var(--d) * -.2); top: calc(var(--d) * -.2); width: calc(var(--d) * 1.4); height: calc(var(--d) * 1.4); border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 200, 80, .95) 50%, rgba(255, 180, 60, 0)); animation: mh-tho 1.7s infinite ease-in-out }
+
+/* ---------------------------------------------------------------- the generals */
+.mh-tuong > .mh-to { display: grid; grid-template-columns: calc(464 * var(--u)) minmax(0, 1fr) calc(404 * var(--u)); max-width: calc(1420 * var(--u)); margin: 0 auto; padding: calc(18 * var(--u)) calc(22 * var(--u)) calc(20 * var(--u)) calc(26 * var(--u)); column-gap: calc(24 * var(--u)) }
+.mh-hoi { display: flex; flex-direction: column; min-height: 0 } .mh-hoi header { display: flex; align-items: baseline; gap: calc(14 * var(--u)) } .mh-dem { font-weight: 800; font-size: calc(24 * var(--u)); color: var(--son) }
+.mh-luoi { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: calc(9 * var(--u)); margin-top: calc(8 * var(--u)); overflow: auto; padding: 4px 5px 6px 4px }
+.mh-mat { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; transition: transform .14s var(--e-out) } .mh-mat:hover { transform: translateY(-3px) }
+.mh-mat .mh-hinh { flex: 0 0 80%; height: 80%; margin: 0 4px; clip-path: inset(-30% 0 1px 0) } .mh-mat b { flex: 1; display: grid; place-items: center; min-height: 0; font: 800 max(11px, calc(13.5 * var(--u)))/1 var(--fd); white-space: nowrap; letter-spacing: -.01em }
+.mh-mat.dai b { font-size: max(10px, calc(12 * var(--u))); letter-spacing: -.035em }
+.mh-mat.chon { transform: translateY(-3px); outline: calc(3.6 * var(--u)) solid var(--son); outline-offset: calc(1.4 * var(--u)); z-index: 1 }
+.mh-mat.la .mh-hinh, .mh-chan-dung.la .mh-hinh { filter: brightness(0) opacity(.72) } .toi .mh-mat.la .mh-hinh { filter: brightness(0) opacity(.9) } .mh-mat.la b { color: var(--dim); font-size: calc(17 * var(--u)) }
+.mh-mat.nga .mh-hinh { filter: grayscale(.85) brightness(.9); opacity: .7 }
+.mh-dau { position: absolute; right: calc(-3 * var(--u)); top: calc(-4 * var(--u)); font-size: calc(27 * var(--u)); filter: drop-shadow(0 0 1.5px var(--paper)) drop-shadow(0 0 1.5px var(--paper)) } .mh-dau i { display: grid; place-items: center; width: calc(26 * var(--u)); height: calc(26 * var(--u)); border-radius: 50%; background: var(--son-nen); color: var(--giay-chu); font-weight: 900; font-size: calc(20 * var(--u)); font-style: normal; border: 2px solid var(--ink) }
+.mh-mat.co-diem::after, .mh-the-nho .co-diem::after { content: ''; position: absolute; left: calc(5 * var(--u)); top: calc(5 * var(--u)); width: calc(14 * var(--u)); height: calc(14 * var(--u)); border-radius: 50%; background: #ffcf5c; border: 2px solid var(--ink) }
+/* nobody has taken his photograph yet: a shadow with his letters */
+.mh .khong-anh { display: grid; place-items: end center } .mh .khong-anh::before { content: ''; grid-area: 1 / 1; width: 100%; height: 92%; background: color-mix(in oklab, var(--ink) 72%, transparent); -webkit-mask: var(--mh-bong) center bottom / contain no-repeat; mask: var(--mh-bong) center bottom / contain no-repeat } .mh .khong-anh::after { content: attr(data-ten); grid-area: 1 / 1; margin-bottom: 9%; color: var(--giay-chu, #fbf0d6); font: 900 1.4em/1 var(--fd) }
+.mh { --mh-bong: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M50 8c-6 0-9 3-9 7-10 4-15 12-15 23 0 8 2 15 7 21l-3 4C16 66 8 76 6 100h88c-2-24-10-34-24-37l-3-4c5-6 7-13 7-21 0-11-5-19-15-23 0-4-3-7-9-7z'/%3E%3C/svg%3E") }
+
+.mh-nguoi { display: flex; flex-direction: column; min-width: 0; min-height: 0 }
+.mh-nguoi-dau { display: flex; align-items: center; gap: calc(18 * var(--u)); padding-top: calc(4 * var(--u)) } .mh-lui, .mh-the-nho { display: none }
+.mh-chan-dung { flex: none; width: calc(150 * var(--u)); height: calc(150 * var(--u)) } .mh-chan-dung .mh-hinh { position: absolute; inset: calc(4 * var(--u)) calc(4 * var(--u)) calc(4 * var(--u)); font-size: calc(26 * var(--u)) }
+.mh-ten h3 { font-weight: 900; font-size: calc(36 * var(--u)); line-height: 1.15; text-wrap: balance } .mh-tuoc { font-weight: 700; font-size: var(--t15); line-height: 1.4 } .mh-the-nao { margin-top: calc(5 * var(--u)); color: var(--son); font-weight: 700; font-size: var(--t15) }
+.mh-than { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: calc(12 * var(--u)); margin-top: calc(12 * var(--u)); padding: 2px 3px 3px 2px }
+.mh-chuyen { font-size: max(14px, calc(14.5 * var(--u))); line-height: 1.52 }
+.mh-hang { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-weight: 700; font-size: var(--t15) } .mh-hang .fd { font-weight: 800; font-size: max(16px, calc(18 * var(--u))) }
+.mh-suc { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto auto; grid-auto-flow: column; column-gap: calc(18 * var(--u)); row-gap: 4px }
+.mh-so { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between } .mh-so b { display: block; font-weight: 900; font-size: calc(23 * var(--u)); line-height: 1.2 } .mh-so span { color: var(--dim); font-size: var(--t13); white-space: nowrap }
+.mh-lenh { display: flex; gap: calc(7 * var(--u)) } .mh-lenh button { flex: 1 1 auto; min-height: 46px; display: flex; align-items: center; justify-content: center; gap: calc(7 * var(--u)); padding: 2px calc(8 * var(--u)) 3px; border: 2px solid var(--ink); font-weight: 700; font-size: var(--t15); white-space: nowrap } .mh-lenh .ic { font-size: calc(22 * var(--u)) } .mh-lenh button:hover { background: color-mix(in oklab, var(--ink) 9%, transparent) } .mh-lenh [aria-pressed='true'], .mh-lenh [aria-pressed='true']:hover { background: var(--son-nen); color: var(--giay-chu) } .mh-lenh [aria-pressed='true'] .ic { color: #350a04; --a: #ffd675 !important; --paper: #fbeecb }
+.mh-viec { margin-top: calc(-6 * var(--u)); font-size: max(13px, calc(14 * var(--u))); line-height: 1.4; color: var(--dim) }
+.mh-luyen { display: flex; align-items: center; gap: calc(7 * var(--u)) } .mh-luyen > b { font-weight: 800; font-size: max(16px, calc(18 * var(--u))); margin-right: calc(3 * var(--u)) } .mh-luyen button { display: flex; align-items: center; gap: 5px; min-height: 44px; padding: 0 calc(13 * var(--u)); border: 2px solid var(--ink); font: 800 max(16px, calc(18 * var(--u)))/1 var(--fd) } .mh-luyen .ic { font-size: calc(21 * var(--u)) } .mh-luyen button:hover { background: color-mix(in oklab, var(--ink) 9%, transparent) } .mh-luyen button:active { transform: translateY(1px) } .mo-nhat { opacity: .4 } .mh-con { margin-left: auto; font-weight: 700; font-size: var(--t13); white-space: nowrap }
+.mh-chieu { display: flex; align-items: flex-start; gap: calc(12 * var(--u)); padding-top: calc(11 * var(--u)); border-top: 2px solid color-mix(in oklab, var(--ink) 30%, transparent) } .mh-chieu .mh-huy { --d: calc(66 * var(--u)) } .mh-chieu b { font-weight: 800; font-size: calc(20 * var(--u)); line-height: 1.3 } .mh-chieu p { font-size: max(13px, calc(14 * var(--u))); line-height: 1.42; margin-bottom: calc(5 * var(--u)) }
+
+.mh-nghe { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; padding-left: calc(22 * var(--u)); border-left: 2px solid color-mix(in oklab, var(--ink) 30%, transparent) }
+.mh-nghe > .mh-diem { align-self: flex-start; min-width: calc(88 * var(--u)) } .mh-nghe .mh-diem b { font-size: calc(24 * var(--u)) }
+.mh-nghe > .mh-cay { flex: 1; margin-top: calc(-14 * var(--u)) }
+.mh-nghe .mh-the { flex: 0 0 calc(236 * var(--u)); margin-top: calc(8 * var(--u)); gap: calc(5 * var(--u)) } .mh-nghe .mh-the .mh-huy { --d: calc(60 * var(--u)) } .mh-nghe .mh-the h3 { font-size: calc(22 * var(--u)) } .mh-nghe .mh-the-loi { font-size: max(14px, calc(15 * var(--u))) } .mh-nghe .mh-hoc { font-size: calc(24 * var(--u)); min-height: 44px; min-width: calc(170 * var(--u)) }
+
+/* what belongs to which of them */
+[data-nguoi='theo'] :is(.mh-duong, .mh-nguyen), [data-nguoi='gap'] :is(.mh-suc, .mh-so, .mh-lenh, .mh-viec, .mh-luyen, .mh-chieu), [data-nguoi='xa'] :is(.mh-suc, .mh-so, .mh-lenh, .mh-viec, .mh-luyen, .mh-chieu, .mh-nguyen, .mh-chuyen, .mh-tuoc, .mh-the-nao), [data-nguoi]:not([data-nguoi='theo']) .mh-nghe { display: none }
+.mh-duong { display: flex; align-items: center; gap: calc(30 * var(--u)); font-weight: 700; font-size: max(16px, calc(20 * var(--u))); line-height: 1.5 } .mh-duong p { max-width: 20em; text-wrap: pretty }
+.mh-la-ban { --r: calc(105 * var(--u)); position: relative; flex: none; width: calc(var(--r) * 2); height: calc(var(--r) * 2) } .mh-la-ban > b { position: absolute; left: calc(50% - .75em); top: calc(50% - .75em); width: 1.5em; height: 1.5em; display: grid; place-items: center; line-height: 1; font-weight: 900; font-size: calc(var(--r) * .165) }
+.mh-kim { position: absolute; inset: 0; transition: transform .5s var(--e-back) } .mh-kim svg { width: 100%; height: 100%; overflow: visible } .mh-kim path { fill: var(--son-nen); stroke: var(--ink); stroke-width: 2.4; stroke-linejoin: round }
+.mh-nguyen { display: flex; flex-direction: column; gap: calc(9 * var(--u)) } .mh-loi { font-weight: 700; font-size: max(17px, calc(21 * var(--u))); line-height: 1.45; text-wrap: pretty } .mh-nguyen b { font-size: max(16px, calc(17 * var(--u))) } .mh-nguyen .mh-vach { height: calc(13 * var(--u)) } .mh-phan { font-size: calc(22 * var(--u)) !important }
+.rong [data-nguoi]:not([data-nguoi='theo']) .mh-nguoi { grid-column: 2 / -1; padding: 0 calc(60 * var(--u)) 0 calc(24 * var(--u)) } .rong [data-nguoi]:not([data-nguoi='theo']) .mh-chan-dung { width: calc(220 * var(--u)); height: calc(220 * var(--u)) } .rong [data-nguoi]:not([data-nguoi='theo']) h3 { font-size: calc(52 * var(--u)) }
+.rong [data-nguoi]:not([data-nguoi='theo']) .mh-than { gap: calc(24 * var(--u)); margin-top: calc(26 * var(--u)); max-width: calc(700 * var(--u)) } .rong [data-nguoi]:not([data-nguoi='theo']) :is(.mh-chuyen, .mh-tuoc, .mh-the-nao) { font-size: max(15px, calc(17 * var(--u))) } .rong [data-nguoi='gap'] .mh-la-ban { --r: calc(76 * var(--u)) } .rong [data-nguoi='gap'] .mh-duong { font-size: max(15px, calc(17 * var(--u))) }
+.rong [data-nguoi='xa'] .mh-la-ban { --r: calc(140 * var(--u)) } .rong [data-nguoi='xa'] .mh-duong { font-size: calc(25 * var(--u)); line-height: 1.45 } .rong [data-nguoi='xa'] .mh-nguoi .mh-chan-dung { width: calc(300 * var(--u)); height: calc(300 * var(--u)) } .rong [data-nguoi='xa'] .mh-nguoi { justify-content: center } .rong [data-nguoi='xa'] .mh-nguoi .mh-than { flex: 0 0 auto }
+[data-nguoi='gap'] .mh-chuyen { order: 2 } [data-nguoi='gap'] .mh-duong { order: 3 }
+
+/* ---------------------------------------------------------------- the two endings */
+.mh-het { display: grid; grid-template-columns: minmax(0, 1fr) } .thua { background: linear-gradient(rgba(18, 7, 5, .62), rgba(18, 7, 5, .1) 55%, rgba(18, 7, 5, .5)) } .thang { background: linear-gradient(rgba(18, 7, 5, .3), rgba(18, 7, 5, 0) 40%, rgba(18, 7, 5, .3)) }
+.mh-het-than { display: flex; flex-direction: column; align-items: center; gap: calc(14 * var(--u)); padding: calc(58 * var(--u) + var(--st)) 20px calc(52 * var(--u) + var(--sb)) }
+.mh .chu { display: block; overflow: visible; width: 100%; height: 1.4em; font: 900 1em/1 var(--fd); filter: url(#gn-dao) } .mh .mh-chu-lon { flex: none; font-size: calc(112 * var(--u)) } .mh .chu text { stroke-linejoin: round }
+.mh-het { --vien: #f6ead0; --khoi: #231d18 } .mh .c-giay { fill: var(--vien); stroke: var(--vien); stroke-width: .27em } .mh :is(.c-khoi, .c-muc) { fill: var(--khoi); stroke: var(--khoi); stroke-width: .115em } .mh .c-khoi { transform: translate(.03em, .055em) } .mh .c-son { fill: url(#gn-son); opacity: 1 } .mh .c-vang { fill: url(#gn-vang); opacity: 0 }
+.thua .c-son, .thang .c-son { transition: opacity .2s } .mh .thang .c-son { opacity: 0 } .mh .thang .c-vang { opacity: 1 }
+.mh-het-cau { max-width: 38em; text-align: center; text-wrap: balance; font-weight: 700; font-size: calc(21 * var(--u)); color: #fbf0d6; text-shadow: 0 2px 0 #231d18, 2px 0 0 #231d18, 0 -2px 0 #231d18, -2px 0 0 #231d18, 0 3px 12px rgba(18, 7, 5, .7) }
+.mh-hang-tuong { display: flex; flex-wrap: wrap; justify-content: center; width: 100%; max-width: calc(1120 * var(--u)); margin-top: auto } .mh-hang-tuong .mh-hinh { width: calc(100 * var(--u)); height: calc(100 * var(--u)); margin: 0 calc(-3 * var(--u)) calc(2 * var(--u)); font-size: calc(17 * var(--u)); filter: drop-shadow(0 3px 3px rgba(18, 7, 5, .35)) }
+.mh-bang-diem { display: flex; margin: 0; padding: calc(12 * var(--u)) calc(18 * var(--u)) calc(14 * var(--u)) } .thua .mh-bang-diem { margin-top: auto } .mh-bang-diem div { padding: 0 calc(22 * var(--u)); text-align: center } .mh-bang-diem dt { font-weight: 900; font-size: calc(36 * var(--u)); line-height: 1.2 } .mh-bang-diem dd { margin: 0; color: var(--dim); font-size: var(--t15); white-space: nowrap }
+.mh-het-nut { display: flex; gap: calc(16 * var(--u)); margin-top: calc(8 * var(--u)) } .mh-het-nut .mh-nut { width: auto; padding-inline: calc(34 * var(--u)) }
+.vao .mh-chu-lon { animation: mh-len .6s var(--e-out) both } .vao .mh-het-cau { animation: mh-len .6s .25s var(--e-out) both } .vao .mh-hang-tuong { animation: mh-len .6s .45s var(--e-out) both } .vao .mh-bang-diem { animation: mh-len .6s .6s var(--e-out) both } .vao .mh-het-nut { animation: mh-len .6s .8s var(--e-out) both }
+
+/* ---------------------------------------------------------------- a telephone upright */
+.doc .mh-nut.to { font-size: 31px } .doc h2 { font-size: 29px }
+.mh.doc > .mh-mo { align-items: center; padding: calc(16px + var(--st)) 18px calc(20px + var(--sb)) } .doc .mh-logo { width: min(350px, 88vw, 46vh) } .doc .mh-mo-nut { width: 100%; max-width: 420px } .doc .mh-mo-phu { flex-direction: row; gap: 8px; margin-top: 10px } .doc .mh-mo-phu .mh-nut { width: auto; flex: 1; padding-inline: 4px; font-size: 17px }
+.doc .mh-giua { padding: calc(8px + var(--st)) 8px calc(8px + var(--sb)) } .doc .mh-giua > .mh-to { padding: 12px 18px 18px } .doc .mh-to > header { padding-right: 46px }
+.doc .mh-nho, .doc .mh-giua > .mh-dung, .doc .mh-sach { width: 100% }
+.doc .mh-dat { grid-template-columns: 104px 1fr; min-height: 52px } .doc .mh-chon { gap: 5px } .doc .mh-chon button { font-size: 14px }
+.doc .mh-giua > .mh-dung { grid-template-columns: 1fr; row-gap: 14px } @media (max-height: 640px) { .doc .mh-giua > .mh-dung { overflow: auto; height: 100%; align-content: start } } .doc .mh-chinh { border: 0; border-top: 2px solid color-mix(in oklab, var(--ink) 34%, transparent); padding: 10px 0 0 }
+.doc .mh-sau { grid-template-columns: 1fr; gap: 11px } .doc .mh-sau article { display: grid; grid-template-columns: 136px 1fr; grid-template-rows: auto 1fr; column-gap: 13px } .doc .mh-tranh { grid-row: 1 / 3; height: 104px } .doc .mh-tranh-ten { margin: 0 } .doc .mh-tranh-ten h3 { font-size: 20px }
+.doc .mh-sau p { font-size: 14.5px; line-height: 1.42 }
+
+:is(.doc, .thap) :is(.mh-ky, .mh-tuong) { padding: calc(7px + var(--st)) calc(7px + var(--sr)) calc(7px + var(--sb)) calc(7px + var(--sl)) }
+.doc .mh-ky > .mh-to { grid-template: 'dau' auto 'cay' minmax(0, 1fr) 'the' 178px 'phim' auto / minmax(0, 1fr); padding: 8px 14px 12px } .doc .mh-ben { display: contents } .doc .mh-ky header { grid-area: dau; grid-template-columns: auto 1fr auto; column-gap: 14px; align-items: center; padding-right: 44px } .doc .mh-ky h2 { grid-column: 1; padding: 0 } .doc .mh-ben .mh-chim { display: none }
+.doc .mh-ky .mh-cay { grid-area: cay; margin: 0 -9px } .doc .mh-ngon { font-size: 17px } .doc .mh-cap b { font-size: 15px } .doc .mh-diem { min-width: 0; padding: 1px 10px 4px } .doc .mh-diem b { font-size: 21px }
+.doc .mh-the, .thap .mh-nghe .mh-the { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-auto-rows: max-content; align-items: center; gap: 6px 10px; overflow: auto } .doc .mh-the { margin: 0; padding: 9px 2px 0; border-top: 2px solid color-mix(in oklab, var(--ink) 30%, transparent) } .doc .mh-the > *, .thap .mh-nghe .mh-the > * { grid-column: 1 / -1 } .doc .mh-the .mh-the-dau { grid-area: 1 / 1; gap: 11px } .doc .mh-the .mh-hoc { grid-area: 1 / 2; min-width: 0; min-height: 46px; margin: 0; padding: 5px 15px 9px; gap: 7px; font-size: 24px } .doc .mh-hoc small { font-size: 13px }
+.doc .mh-the .mh-huy { --d: 54px } .doc .mh-the h3 { font-size: 21px } .doc .mh-the-loi { font-size: 15px; line-height: 1.42 } .doc .mh-the .mh-vi-sao { min-height: 28px } .doc .mh-vi-sao .ic { font-size: 18px }
+.doc .mh-phim { grid-area: phim; justify-content: center; gap: 34px; margin: 0; padding: 11px 0 0 } .doc .mh-o-phim { --d: 58px } .tay .mh-o-phim kbd { display: none } .tay .mh-o-phim { height: var(--d) }
+
+/* the generals: first the faces, then the one that was pressed */
+.doc .mh-tuong > .mh-to { grid-template: minmax(0, 1fr) / minmax(0, 1fr); padding: 8px 13px 13px } .doc .mh-dem { font-size: 21px } .doc .mh-luoi { gap: 8px; margin-top: 4px } .doc .mh-mat .mh-hinh { background-size: 124% auto } .doc .mh-mat b { font-size: 12px } .doc .mh-mat.dai b { font-size: 10.5px; letter-spacing: -.045em } .doc .mh-dau { font-size: 24px; right: -4px; top: -5px }
+.doc .mh-to:not(.xem) > :is(.mh-nguoi, .mh-nghe), .doc .mh-to.xem > .mh-hoi { display: none } .doc .mh-to.xem.xem-nghe[data-nguoi='theo'] { grid-template-rows: auto minmax(0, 1fr) }
+:is(.doc, .thap) .mh-to:not(.xem-nghe) > .mh-nghe, :is(.doc, .thap) .xem-nghe[data-nguoi='theo'] .mh-than { display: none }
+.doc .mh-lui { display: grid; place-items: center; flex: none; width: 40px; height: 44px; margin: 0 -8px 0 -6px; font-size: 25px } .mh-lui .ic { transform: scaleX(-1) } .doc .mh-nguoi-dau { gap: 13px; padding: 2px 44px 0 0; align-items: center } .doc .mh-chan-dung { width: 92px; height: 92px } .doc .mh-ten h3 { font-size: 26px } .doc :is(.mh-tuoc, .mh-the-nao) { font-size: 13.5px } .doc .mh-the-nao { margin-top: 2px }
+[data-nguoi='theo'] .mh-the-nho { gap: 8px; margin-top: 10px } :is(.doc, .thap) [data-nguoi='theo'] .mh-the-nho { display: flex } .mh-the-nho button { position: relative; flex: 1; min-height: 44px; display: grid; place-items: center; border: 2px solid var(--ink); font-weight: 800; font-size: 18px } .mh-the-nho [aria-pressed='true'] { background: var(--ink); color: var(--paper) }
+.doc .mh-chuyen { font-size: 15px } .doc .mh-lenh button { flex-direction: column; gap: 3px; padding: 6px 4px; font-size: 13.5px } .doc .mh-lenh .ic { font-size: 25px } .doc .mh-luyen button { flex: 1; justify-content: center; padding: 0 6px } .doc .mh-luyen { flex-wrap: wrap } .doc .mh-con { flex-basis: 100%; text-align: right; margin-top: -2px }
+.doc .mh-so b { font-size: 21px } .doc .mh-chieu .mh-huy { --d: 58px }
+.doc .mh-nghe { padding: 10px 0 0; border: 0 } .doc .mh-nghe > .mh-diem { position: absolute; left: 0; top: 14px; z-index: 1 } .doc .mh-nghe > .mh-cay { margin: 0 } .doc .mh-nghe .mh-the { flex: 0 0 168px; margin: 0 } .doc .mh-nghe .mh-hoc { font-size: 24px; min-width: 0 }
+.doc [data-nguoi='xa'] .mh-duong { flex-direction: column; text-align: center; gap: 22px; margin-top: 34px; font-size: 19px } .doc [data-nguoi='gap'] .mh-duong { gap: 16px; font-size: 15px } .doc [data-nguoi='gap'] .mh-la-ban { --r: 56px } .doc .mh-loi { font-size: 18px }
+
+.doc .mh-het-than { padding: calc(46px + var(--st)) 16px calc(24px + var(--sb)); gap: 12px } .mh.doc .mh-chu-lon { font-size: min(46px, 10.6vw) } .mh.doc .thang .mh-chu-lon { font-size: min(42px, 9.4vw) } .doc .mh-het-cau { font-size: 17px } .doc .mh-hang-tuong { max-width: 340px } .doc .mh-hang-tuong .mh-hinh { width: 66px; height: 66px }
+.doc .mh-bang-diem { flex-wrap: wrap; justify-content: center; width: 100%; max-width: 360px; padding: 6px 10px 10px } .doc .mh-bang-diem div { width: 48%; padding: 5px 4px } .doc .mh-bang-diem dt { font-size: 27px } .doc .mh-het-nut { flex-direction: column; gap: 10px; width: 100%; max-width: 360px } .doc .mh-het-nut .mh-nut { width: 100%; padding-inline: 12px } .doc .mh-het-nut .mh-nut.to { font-size: 27px }
+
+/* ---------------------------------------------------------------- a telephone on its side */
+.thap h2 { font-size: 25px } .thap .mh-nut { min-height: 44px; font-size: 16px; padding: 3px 12px 6px } .thap .mh-nut.to { padding: 5px 16px 9px; font-size: 27px }
+.mh.thap > .mh-mo { padding: calc(8px + var(--st)) calc(20px + var(--sr)) calc(12px + var(--sb)) calc(20px + var(--sl)) } .thap .mh-logo { width: min(500px, 60vw) } .thap .mh-mo-nut { width: 430px } .thap .mh-mo-nut > .mh-nut.to { width: 250px } .thap .mh-mo-phu { flex-direction: row; gap: 8px; margin-top: 8px } .thap .mh-mo-phu .mh-nut { width: auto; flex: 1; padding-inline: 6px }
+.thap .mh-giua { padding: calc(7px + var(--st)) calc(7px + var(--sr)) calc(7px + var(--sb)) calc(7px + var(--sl)) } .thap .mh-giua > .mh-to { padding: 7px 20px 13px } .thap .mh-dong { right: 5px; top: 3px } .thap .mh-to-than { margin-top: 3px }
+.thap .mh-dat { grid-template-columns: minmax(0, 116px) minmax(0, 262px); min-height: 48px; font-size: 14.5px } .thap .mh-giua > .mh-dung { grid-template-columns: minmax(0, 236px) minmax(0, auto); column-gap: 26px; padding: 12px 24px 16px } .thap .mh-loi-ra { gap: 7px } .thap .mh-loi-ra h2 { margin: 0; line-height: 1.2 } .thap .mh-chinh { padding-left: 24px } .thap .mh-loi-ra .mh-nut.to { font-size: 25px }
+.thap .mh-sau { grid-template-columns: repeat(3, minmax(0, 238px)); gap: 7px 17px } .thap .mh-tranh { height: 86px; --to: 1.2 } .thap .mh-tranh-ten { margin-top: 2px } .thap .mh-tranh-ten h3 { font-size: 17px; line-height: 1.3 } .thap .mh-sau p { font-size: 12.5px; line-height: 1.34 }
+
+.thap .mh-ky > .mh-to { grid-template-columns: minmax(0, 1fr) 332px } .thap .mh-ky .mh-cay { margin: 5px 0 5px 6px } .thap .mh-ngon { font-size: 14px }
+.thap .mh-ben { margin: 9px 16px 11px 0; padding-left: 15px } .thap .mh-ben header { grid-template-columns: auto 1fr auto; column-gap: 12px; align-items: center; padding-right: 38px } .thap .mh-ben h2 { grid-column: 1; padding: 0; font-size: 22px } .thap .mh-ben .mh-chim { display: none } .thap .mh-cap b { display: block; font-size: 13px; line-height: 1.3 } .thap .mh-vach { height: 8px } .thap .mh-diem { min-width: 0; padding: 0 9px 3px; font-size: 12.5px } .thap .mh-diem b { font-size: 19px }
+.thap .mh-the { margin-top: 9px; gap: 6px; overflow: auto } .thap .mh-the .mh-huy, .thap .mh-nghe .mh-the .mh-huy { --d: 50px } .thap .mh-the h3, .thap .mh-nghe .mh-the h3 { font-size: 19px } .thap .mh-the-loi { font-size: 14px; line-height: 1.4 } .thap .mh-so-chieu li { padding: 0 7px 1px; font-size: 12.5px } .thap .mh-hoc { min-height: 44px; margin-top: 2px; padding: 3px 20px 7px; font-size: 23px; min-width: 170px } .thap .mh-vi-sao { min-height: 30px }
+.thap .mh-phim { justify-content: center; gap: 26px; margin-top: 6px; padding-top: 8px } .thap .mh-o-phim { --d: 54px } .thap .mh-o-phim kbd { font-size: 14px; min-width: 21px }
+
+.thap .mh-tuong > .mh-to { grid-template-columns: 292px minmax(0, 1fr); column-gap: 16px; padding: 7px 14px 10px } .thap .mh-hoi header { gap: 10px } .thap .mh-dem { font-size: 18px } .thap .mh-luoi { grid-auto-rows: 88px; gap: 6px; margin-top: 0 } .thap .mh-mat b { font-size: 10.5px; letter-spacing: -.02em } .thap .mh-mat.dai b { font-size: 9px; letter-spacing: -.05em } .thap .mh-the-nho .co-diem::after { left: -6px; top: -6px } .thap .mh-dau { font-size: 19px } .thap .mh-dau i { width: 19px; height: 19px; font-size: 15px }
+.thap .mh-nguoi, .thap .mh-nghe { grid-column: 2 } .thap .xem-nghe[data-nguoi='theo'] { grid-template-rows: auto minmax(0, 1fr) } .thap .xem-nghe .mh-hoi { grid-row: 1 / 3 }
+.thap .mh-nguoi { display: grid; grid-template: 'dau the' auto 'than than' minmax(0, 1fr) / minmax(0, 1fr) auto; column-gap: 10px } .thap .xem-nghe[data-nguoi='theo'] .mh-nguoi { grid-template-rows: auto } .thap .mh-nguoi-dau { grid-area: dau; gap: 11px; padding: 0 } .thap [data-nguoi]:not([data-nguoi='theo']) .mh-nguoi-dau { grid-column: 1 / -1; padding-right: 44px } .thap .mh-the-nho { grid-area: the; margin: 0 42px 0 0; align-self: center } .thap .mh-the-nho button { padding: 0 12px; font-size: 15px; white-space: nowrap } .thap .mh-than { grid-area: than; margin-top: 6px; gap: 9px }
+.thap .mh-chan-dung { width: 66px; height: 66px } .thap .mh-ten h3 { font-size: 21px } .thap :is(.mh-tuoc, .mh-the-nao) { font-size: 12.5px; line-height: 1.3; margin-top: 1px } .thap .mh-lenh button { min-height: 44px }
+.thap .mh-la-ban { --r: 92px } .thap [data-nguoi='xa'] .mh-than { justify-content: center } .thap [data-nguoi='gap'] .mh-la-ban { --r: 50px } .thap .mh-duong { font-size: 16px; gap: 20px } .thap .mh-chieu .mh-huy { --d: 54px }
+.thap .mh-nghe { flex-direction: row; gap: 12px; padding: 4px 0 0; border: 0 } .thap .mh-nghe > .mh-cay { flex: 1 1 0; margin: 0 } .thap .mh-nghe > .mh-diem { position: absolute; left: 0; top: 6px; z-index: 1 } .thap .mh-nghe .mh-the { flex: 0 0 216px; align-content: start; margin: 4px 0 0 } .thap .mh-nghe .mh-hoc { margin: 0; justify-self: start; font-size: 22px; min-width: 140px }
+
+.thap .mh-het-than { padding: calc(14px + var(--st)) 20px calc(12px + var(--sb)); gap: 5px } .mh.thap .mh-chu-lon { font-size: 60px } .thap .mh-het-cau { font-size: 15px } .thap .mh-hang-tuong { flex-wrap: nowrap } .thap .mh-hang-tuong .mh-hinh { width: 64px; height: 64px; margin: 0 -5px 1px; flex-shrink: 1; min-width: 0 } .thap .mh-bang-diem { padding: 5px 10px 7px } .thap .mh-bang-diem dt { font-size: 23px } .thap .mh-bang-diem dd { font-size: 13px } .thap .mh-bang-diem div { padding: 0 13px }
+
+/* ---------------------------------------------------------------- windows narrower than the design: first everything moves together, then the generals turn pages as on a telephone */
+.hep .mh-tuong > .mh-to { grid-template-columns: calc(330 * var(--u)) minmax(0, 1fr) calc(330 * var(--u)); column-gap: calc(18 * var(--u)) } .hep .mh-ky > .mh-to { grid-template-columns: minmax(0, 1fr) calc(330 * var(--u)) } .hep .mh-mat b { font-size: calc(12 * var(--u)) } .hep .mh-mat.dai b { font-size: calc(10 * var(--u)); letter-spacing: -.05em } .hep .mh-mat .mh-hinh { background-size: 122% auto }
+.hep .mh-suc { grid-template-columns: 1fr; grid-template-rows: none; grid-auto-flow: row } .hep .mh-so { grid-template-columns: 1fr 1fr; row-gap: calc(6 * var(--u)) } .hep .mh-lenh { flex-direction: column } .hep .mh-luyen { flex-wrap: wrap } .hep .mh-luyen > b { flex-basis: 100% }
+.cot .mh-tuong > .mh-to { grid-template-columns: calc(330 * var(--u)) minmax(0, 1fr) } .cot [data-nguoi='theo']:not(.xem-nghe) > .mh-nghe, .cot .xem-nghe[data-nguoi='theo'] .mh-than { display: none } .cot .xem-nghe[data-nguoi='theo'] { grid-template-rows: auto minmax(0, 1fr) } .cot .xem-nghe .mh-hoi { grid-row: 1 / 3 } .cot .mh-nghe { grid-column: 2; padding: calc(10 * var(--u)) 0 0; border: 0 } .cot [data-nguoi='theo'] .mh-the-nho { display: flex }
+.cot [data-nguoi]:not([data-nguoi='theo']) .mh-nguoi { padding: 0 } .cot .mh-nguoi-dau { flex-wrap: wrap } .cot [data-nguoi='xa'] .mh-duong { flex-direction: column; text-align: center } .cot .mh-sau { grid-template-columns: repeat(2, minmax(0, calc(330 * var(--u)))) } .cot .mh-giua > .mh-dung { column-gap: calc(26 * var(--u)); padding-inline: calc(24 * var(--u)) } .cot .mh-chinh { padding-left: calc(24 * var(--u)) }
+.cot .mh-ky > .mh-to { grid-template-columns: minmax(0, 1fr) calc(290 * var(--u)) } .cot .mh-ben { margin-right: calc(18 * var(--u)); padding-left: calc(18 * var(--u)) } .cot .mh-phim { padding-inline: 0 } .cot .mh-o-phim { --d: calc(68 * var(--u)) } .cot .mh-luoi { grid-auto-rows: calc(134 * var(--u)) } .cot .mh-mo { padding-inline: calc(30 * var(--u)) !important }
+@media (max-width: 740px) { .thap .mh-tuong > .mh-to { grid-template-columns: 222px minmax(0, 1fr); column-gap: 12px } .thap .mh-luoi { grid-template-columns: repeat(3, minmax(0, 1fr)) } .thap .mh-tuoc { display: none } .thap .mh-ky > .mh-to { grid-template-columns: minmax(0, 1fr) 270px } .thap .mh-nghe .mh-the { flex-basis: 158px } .thap .mh-ben h2 { display: none } .thap .mh-ben header { grid-template-columns: 1fr auto } .thap .mh-the-nho { flex-direction: column; gap: 4px } .thap .mh-the-nho button { min-height: 32px } }
+@media (max-height: 700px) { .doc .mh-het-than { padding-top: calc(24px + var(--st)); gap: 8px } .doc .mh-hang-tuong .mh-hinh { width: 46px; height: 46px } .doc .mh-luoi { grid-auto-rows: minmax(104px, 1fr) } .doc .mh-ky > .mh-to { grid-template-rows: auto minmax(0, 1fr) 150px auto } .doc .mh-o-phim { --d: 48px } }
+
+@media (prefers-reduced-motion: reduce) { .mh *, .mh *::before, .mh *::after { animation-duration: .01s !important; animation-iteration-count: 1 !important; transition-duration: .01s !important } }

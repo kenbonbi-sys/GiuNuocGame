@@ -149,6 +149,8 @@ function sung(): Arm {
 }
 
 export const ARMS: Record<Weapon, () => Arm> = { no, lienChau, hoaHo, sung }
+/** Hands with nothing in them, or with the axe for a weapon (src/loa): there is nothing to sling or to aim. */
+export const EMPTY: Omit<Arm, 'geo' | 'string'> = { fore: [0, 0, 0], mouth: [0, 0, 0], aim: [0, 0, 0, 0, 0], ready: [0, 0, 0, 0, 0], kick: [0, 0, 0, 1], sling: 0.12 }
 
 /**
  * Rìu xéo, the lopsided bronze axe of Đông Sơn: a blade like the prow of a boat. The haft runs up +y from the fist,
@@ -166,6 +168,38 @@ export function axe() {
     q.cyl(0.075, 0.075, 0.17, 8, 'vang', { p: [0.24, 0.08, -0.085], r: [Math.PI / 2, 0, 0], line: 0.6 })
     q.box(0.17, 0.08, 0.17, 'son', { p: [0, 0.18, 0], line: 0.7 })
     q.box(0.17, 0.08, 0.17, 'son', { p: [0, -0.14, 0], line: 0.7 })
+  }, [0, -Math.PI / 2, 0])
+  return g.build()
+}
+
+/** Rìu đá, the first tool there is: a split pebble lashed into a crooked branch. Held like the bronze one. */
+export function axeStone() {
+  const g = new Geo()
+  blade(g, [[0, -0.26, -0.03], [0, 0.12, 0.03], [0, 0.5, -0.02], [0, 1.0, 0.03]], t => 0.05 + 0.022 * t, t => 0.046 + 0.024 * t, [0, 0, 1], 'go', { seg: 6 })
+  blade(g, [[0, 0.44, -0.03], [0, 0.56, -0.13], [0, 0.63, -0.2]], t => 0.035 * (1 - t * 0.6), 0.03, [0, 0, 1], 'goSam', { seg: 2, line: 0.6 })
+  // the stone: a blunt back, cheeks chipped flat, an edge that has been ground on another stone
+  g.at([0, 0.82, 0], q => {
+    q.plate([[-0.26, -0.1], [-0.1, -0.16], [0.16, -0.17], [0.36, -0.22], [0.36, 0.21], [0.14, 0.16], [-0.12, 0.13], [-0.27, 0.07]], 0.17, 'daSam')
+    q.tris([0.34, -0.22, 0.085, 0.53, -0.17, 0, 0.34, 0.21, 0.085, 0.53, -0.17, 0, 0.55, 0.13, 0, 0.34, 0.21, 0.085, 0.34, -0.22, -0.085, 0.34, 0.21, -0.085, 0.53, -0.17, 0, 0.53, -0.17, 0, 0.34, 0.21, -0.085, 0.55, 0.13, 0,
+      0.34, -0.22, 0.085, 0.34, -0.22, -0.085, 0.53, -0.17, 0, 0.34, 0.21, 0.085, 0.55, 0.13, 0, 0.34, 0.21, -0.085], 'da')
+  }, [0, -Math.PI / 2, 0.06])
+  // rattan, wound straight and then crosswise
+  for (const y of [0.66, 0.7, 0.93, 0.97]) g.torus(0.078, 0.02, 9, 4, 'rom', { p: [0, y, 0], r: [Math.PI / 2, 0, 0], line: 0.5 })
+  for (const s of [1, -1]) g.box(0.2, 0.045, 0.045, 'rom', { p: [0, 0.82, 0.02], r: [s * 0.8, 0, 0], line: 0.5 }), g.box(0.195, 0.3, 0.05, 'rom', { p: [0, 0.82, 0.01], r: [s * 0.62, 0, 0], line: 0.5 })
+  return g.build()
+}
+
+/** Rìu sắt: a broad bearded blade of forged iron on a haft of ironwood. */
+export function axeIron() {
+  const g = new Geo()
+  blade(g, [[0, -0.26, -0.02], [0, 0.3, 0.02], [0, 1.0, 0]], 0.055, 0.047, [0, 0, 1], 'lim', { seg: 4 })
+  g.sphere(0.078, 7, 5, 'vang', { p: [0, -0.27, -0.02], line: 0.7 })
+  for (let i = 0; i < 6; i++) g.torus(0.057, 0.017, 8, 4, 'son', { p: [0, -0.14 + i * 0.055, 0], r: [Math.PI / 2 + 0.2, 0, 0], line: 0.3 })
+  g.at([0, 0.8, 0], q => {
+    q.plate([[-0.2, -0.09], [0.12, -0.12], [0.26, -0.26], [0.42, -0.46], [0.6, -0.42], [0.66, -0.05], [0.64, 0.3], [0.52, 0.42], [0.34, 0.24], [0.12, 0.13], [-0.2, 0.1]], 0.12, 'sat')
+    q.plate([[0.42, -0.482], [0.63, -0.46], [0.74, -0.06], [0.71, 0.34], [0.53, 0.47], [0.6, 0.28], [0.62, -0.05], [0.56, -0.36]], 0.06, 'thep')
+    q.box(0.2, 0.3, 0.17, 'sat', { p: [0, 0, 0], line: 0.8 }); q.box(0.1, 0.17, 0.15, 'sat', { p: [-0.23, 0, 0], line: 0.8 })
+    for (const e of [1, -1]) { q.cyl(0.055, 0.055, 0.02, 9, 'vang', { p: [0.3, -0.04, e * 0.062], r: [e * Math.PI / 2, 0, 0], line: 0.5 }); q.box(0.215, 0.05, 0.03, 'vang', { p: [0, 0.12, e * 0.08], line: 0.5 }) }
   }, [0, -Math.PI / 2, 0])
   return g.build()
 }

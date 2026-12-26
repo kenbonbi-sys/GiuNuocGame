@@ -14,8 +14,29 @@ import { TAU, clamp, damp, lerp, smooth, wrapAngle } from '../core/math.ts'
 import { Pose, aim, elbow, key, type Track } from './boss/kit.ts'
 import { BONE, JOINT, flap, foot, foreArm, head, hips, shin, thigh, torso, upperArm } from './hero/figure.ts'
 import { Cloak, Feathers, type Fall } from './hero/soft.ts'
-import { ARMS, axe, type Arm, type Hold } from './hero/arms.ts'
+import { ARMS, EMPTY, axe, axeIron, axeStone, type Arm, type Hold } from './hero/arms.ts'
 import { Horse, SADDLE, STIRRUP } from './hero/horse.ts'
+
+/** Everything the chieftain may fight with. The last two only exist in Loa Thành (src/loa): bare fists, and the axe as a weapon. */
+export type AnyWeapon = Weapon | 'tay' | 'riu'
+/**
+ * The chieftain as either game knows him. Whatever is left out is as it always was in Giữ Nước, which leaves out
+ * everything that may be left out here.
+ */
+export interface AnyHero extends Omit<Hero, 'weapon'> {
+  weapon: AnyWeapon
+  /** his axe: 0 he has none yet, 1 stone, 2 bronze (when not given), 3 iron */
+  tool?: 0 | 1 | 2 | 3
+  /** the weapon is in his hands by day too, before the first shot */
+  alert?: boolean
+  /** seconds since his last blow at what he works on, and between two of them: the stroke then lands when the rules say so */
+  chopT?: number; beat?: number
+  /** he works with bare hands (picks up, pulls, cuts grass) even if he has an axe */
+  pluck?: boolean
+  /** a dash is a leap on his own feet, not a ride on the iron horse */
+  onFoot?: boolean
+}
+export interface AnyHeroPuppet extends Omit<HeroPuppet, 'update'> { update(dt: number, h: AnyHero, night: number): void }
 
 /** Seconds between two strokes of the axe: the beat of the gathering rules (GATHER_EVERY in sim/hero.ts). */
 const STROKE = 0.36
@@ -46,7 +67,15 @@ const CHOP = {
   bow: [[0, 0.36], [0.12, 0.4], [0.5, 0.0], [0.62, -0.04], [1, 0.36, 'in']],
 } satisfies Record<string, Track>
 
-export function makeHero(): HeroPuppet {
+/** Two punches in turn, seconds since the blow counts: the arm is already on its way when it lands. `out` 1 = at full stretch. */
+const PUNCH = { out: [[0, 0.45], [0.055, 1, 'in'], [0.12, 0.96], [0.4, 0]], turn: [[0, 0.1], [0.06, 0.62, 'in'], [0.16, 0.6], [0.46, 0]] } satisfies Record<string, Track>
+/** The axe swept flat from one side to the other. `turn` is where it points, from the side it comes from to the other. */
+const SWEEP = { turn: [[0, -0.85], [0.06, 0.1, 'in'], [0.17, 1.35, 'out'], [0.3, 1.5], [0.55, 1.62]], bow: [[0, 0.24], [0.07, 0.34], [0.3, 0.18], [0.55, 0.08]] } satisfies Record<string, Track>
+/** seconds before the first blow at a new thing, in the rules of Loa Thành */
+const WINDUP = 0.16
+
+/** `bare`: the chieftain of Loa Thành, who starts with nothing. `build()` then forges the axes of stone and iron too. */
+export function makeHero(o: { bare?: boolean } = {}): AnyHeroPuppet {
   const group = new THREE.Group(), mat = uber({ who: 2 })
   const inked = new Set<THREE.BufferGeometry>()
   const put = (geo: THREE.BufferGeometry, to: THREE.Object3D = group) => {
@@ -64,15 +93,19 @@ export function makeHero(): HeroPuppet {
   const arms = [1, -1].map(s => ({ s, a: put(gUpper), b: put(foreArm(s).build()) }))
   const cloak = new Cloak(), feathers = new Feathers()
   put(cloak.live.geo); put(feathers.live.geo)
-  const mAxe = put(axe()), horse = new Horse()
+  const horse = new Horse(), axes = new Map<number, THREE.Mesh>()
+  const axeFor = (tier: number) => { let m = axes.get(tier); if (!m) axes.set(tier, (m = put(tier === 1 ? axeStone() : tier === 3 ? axeIron() : axe()))); return m }
+  let mAxe = axeFor(2)
   group.add(horse.group)
 
   // weapons are built when first carried
-  interface Gun extends Arm { root: THREE.Group; cord: THREE.Mesh | null }
-  const rack = new Map<Weapon, Gun>()
-  const gunFor = (w: Weapon) => {
+  interface Gun extends Omit<Arm, 'geo'> { root: THREE.Group; cord: THREE.Mesh | null }
+  const rack = new Map<AnyWeapon, Gun>()
+  const gunFor = (w: AnyWeapon) => {
     let u = rack.get(w)
+    if (!u && (w === 'tay' || w === 'riu')) rack.set(w, (u = { ...EMPTY, root: new THREE.Group(), cord: null }))
     if (!u) {
+      w = w as Weapon
       const a = ARMS[w](), root = new THREE.Group()
       put(a.geo, root)
       const cord = a.string ? put(a.string.geo, root) : null
@@ -82,18 +115,22 @@ export function makeHero(): HeroPuppet {
     }
     return u
   }
-  let kind: Weapon = 'no', gun = gunFor(kind), swap = 9
+  let kind: AnyWeapon = 'no', gun = gunFor(kind), swap = 9
+  /** the axe is in the fist (1) or at the belt (0); with a weapon that can be slung it goes the other way than that one */
+  let haft = 1
+  /** which hand, or which side, the next blow comes from */
+  let turn = 1, shot = 99
 
   // ---- what lives between frames
   const pose = new Pose<Joint>(JOINTS), g = pose.goal
   const vel = new THREE.Vector2(), last = new THREE.Vector3(), hipAt = new THREE.Vector3()
   const fall: Fall = { torso: mChest.matrix, hips: hipAt, wrap: 1.3, out: 0.36, floor: 0.05, gust: 0 }
-  let t = 0, state = '', rate = 13, fresh = true, gait = 0, pace = 0, wet = 0, course = 0, back = false, due = 0, stow = 1, saddle = 0, since = 0
+  let t = 0, state = '', rate = 13, fresh = true, gait = 0, pace = 0, wet = 0, course = 0, back = false, due = 0, pull = 0, stow = 1, saddle = 0, since = 0
 
   // ---- poses
 
   /** Feet and hips: standing, walking, running, in any direction whatever the chest is doing. */
-  const travel = (h: Hero) => {
+  const travel = (h: AnyHero) => {
     const go = smooth(0.2, 1.4, pace), run = smooth(1.2, 6.8, pace), duty = lerp(0.6, 0.31, run), half = stride(run) * duty * 0.5 * go
     const c = Math.cos(course), s = Math.sin(course), twist = Math.cos(gait * TAU) * go
     for (const [i, k] of [[0, 1], [1, -1]] as const) {
@@ -146,7 +183,7 @@ export function makeHero(): HeroPuppet {
     if (wet > 0.01) { g.by = lerp(g.by, 2.0, wet); g.bz = lerp(g.bz, 0.42, wet); g.gp = lerp(g.gp, -0.12, wet); g.gw = lerp(g.gw, 0.75, wet); g.elbow = lerp(g.elbow, 1.1, wet) }
   }
   /** Weapon up and level. The shot throws it back; the body takes it in the shoulders and the hips. */
-  const shooting = (h: Hero) => {
+  const shooting = (h: AnyHero) => {
     carry(gun.aim)
     // the repeater kicks once for each of its three bolts
     const s = kind === 'lienChau' && h.sinceShot < 0.21 ? h.sinceShot % 0.07 : h.sinceShot
@@ -158,8 +195,64 @@ export function makeHero(): HeroPuppet {
     g.lz += 0.26 * still; g.rz -= 0.24 * still; g.rx -= 0.06 * still; g.lx += 0.04 * still
     if (wet > 0.01) { g.by += wet * 0.42; g.elbow = lerp(g.elbow, 1.1, wet) }
   }
-  const chopping = () => {
-    const k = 1 - due / STROKE, a = key(k, CHOP.turn), haft = a + key(k, CHOP.cock), still = 1 - smooth(0.2, 1.4, pace), bow = key(k, CHOP.bow)
+  /** Bare fists up before the chin. */
+  const fists = (still: number) => {
+    g.bx = -0.24; g.by = 1.58 + 0.02 * Math.sin(t * 3); g.bz = 0.48; g.ax = 0.2; g.ay = 1.54 + 0.02 * Math.sin(t * 3 + 1); g.az = 0.68; g.both = 0; g.elbow = 0.35
+    g.tw -= 0.34; g.tp += 0.1; g.np += 0.02; g.hy -= (0.06 + 0.015 * Math.sin(t * 6)) * still
+    g.lz += 0.24 * still; g.rz -= 0.22 * still; g.rx -= 0.04 * still; g.lx += 0.03 * still
+  }
+  /** One, two. The shoulder goes behind the fist, the other stays before the chin. */
+  const punching = (h: AnyHero) => {
+    const still = 1 - smooth(0.2, 1.4, pace)
+    fists(still)
+    const k = key(h.sinceShot, PUNCH.out), w = key(h.sinceShot, PUNCH.turn)
+    g.tw = lerp(-0.3, 0, w) + w * turn; g.tp += 0.2 * k; g.hz += 0.14 * k * still; g.hw += w * turn * 0.4; g.np -= 0.12 * k; g.nr = 0; g.nw = 0
+    if (turn > 0) { g.bx = lerp(g.bx, 0.04, k); g.by = lerp(g.by, 1.64, k); g.bz = lerp(g.bz, 1.22, k); g.az -= 0.18 * k } else { g.ax = lerp(g.ax, -0.04, k); g.ay = lerp(g.ay, 1.64, k); g.az = lerp(g.az, 1.24, k); g.bz -= 0.12 * k }
+    if (wet > 0.01) { g.by += wet * 0.3; g.ay += wet * 0.3 }
+  }
+  /** The axe before him, head up, ready to go either way. */
+  const poised = (twist: number) => {
+    const run = smooth(1.2, 6.8, pace), still = 1 - smooth(0.2, 1.4, pace)
+    g.bx = -0.5; g.by = 1.2 + 0.05 * Math.cos(gait * TAU * 2) * run; g.bz = 0.46 + twist * 0.1; g.ep = -0.32; g.ew = 0.5; g.er = 0.34
+    g.ax = 0.34; g.ay = 1.24; g.az = 0.5 - twist * 0.12; g.both = 0; g.elbow = 0.6; g.tw -= 0.26; g.tp += 0.05
+    g.lz += 0.2 * still; g.rz -= 0.18 * still; g.hy -= 0.04 * still
+    if (wet > 0.01) { g.by = lerp(g.by, 2.0, wet); g.ay = lerp(g.ay, 1.8, wet); g.elbow = lerp(g.elbow, 1.1, wet) }
+  }
+  /** Flat and wide, from the right, then back from the left. */
+  const sweeping = (h: AnyHero) => {
+    const a = key(h.sinceShot, SWEEP.turn) * turn, bow = key(h.sinceShot, SWEEP.bow), still = 1 - smooth(0.2, 1.4, pace)
+    g.tw = a * 0.52; g.tp = g.tp * 0.5 + bow; g.np = 0.05 - bow * 0.3; g.nw = 0; g.nr = 0; g.hw += a * 0.18
+    g.bx = -0.1 + Math.sin(a) * 0.76; g.by = 1.16 + wet * 0.7; g.bz = 0.04 + Math.cos(a) * 0.72
+    // the edge goes first, so the axe is turned over for the way back
+    g.ep = 0; g.ew = (Math.PI / 2) * turn + a * 1.16; g.er = (Math.PI / 2 - 0.1) * turn
+    g.ax = 0.5; g.ay = 1.2 + wet * 0.6; g.az = 0.36 - Math.sin(a) * 0.3; g.both = 0; g.elbow = 0.8
+    g.lz += 0.26 * still; g.rz -= 0.24 * still; g.rx -= 0.08 * still; g.lx += 0.06 * still; g.hy -= (0.05 + bow * 0.14) * still; g.hz += (bow - 0.1) * 0.3 * still
+  }
+  /** How far a stroke has come, 0..1; it lands at 0. */
+  const beatOf = (h: AnyHero) => {
+    const beat = h.beat ?? STROKE
+    if (h.chopT === undefined) return 1 - due / STROKE
+    // not struck yet: he is still lifting for the first one
+    return h.chopT > beat * 1.25 ? lerp(0.6, 1, clamp(since / WINDUP)) : clamp(h.chopT / beat)
+  }
+  /** Down on his haunches, pulling with both hands by turns: twigs, pebbles, grass, wild rice. */
+  const plucking = (h: AnyHero) => {
+    const k = beatOf(h), up = Math.sin(Math.PI * clamp(k * 1.1)), r = turn > 0 ? up : 0.12, l = turn > 0 ? 0.12 : up, still = 1 - smooth(0.2, 1.4, pace)
+    g.hy = lerp(g.hy, 0.64 + up * 0.05, 0.4 + 0.6 * still); g.hz -= 0.12 * still; g.hp = 0.3; g.tp = 0.98 - up * 0.16; g.tw = (r - l) * -0.32; g.tr = 0; g.np = 0.55 - up * 0.1; g.nw = 0; g.nr = 0
+    g.bx = -0.2 - r * 0.24; g.by = 0.24 + r * 0.66; g.bz = 0.8 - r * 0.34; g.ax = 0.2 + l * 0.24; g.ay = 0.24 + l * 0.66; g.az = 0.8 - l * 0.34; g.both = 0; g.elbow = 0.7
+    g.ep = 1.2; g.ew = -0.2; g.er = 0
+    g.lz += 0.26 * still; g.rz -= 0.26 * still; g.rp = Math.max(g.rp, 0.7 * still); g.knee = 0.55; g.wrap = 1.6; g.out = 0.42
+  }
+  /** A dash without a horse: one long low leap. */
+  const leaping = (armed: boolean) => {
+    const k = clamp(since / 0.26), up = Math.sin(Math.PI * k)
+    g.hx = 0; g.hy = 0.64 + 0.24 * up; g.hz = 0; g.hp = 0.5; g.hw = 0; g.hr = 0; g.tp = 0.98 - 0.2 * k; g.tw = -0.2; g.tr = 0; g.np = -0.02; g.nw = 0; g.nr = 0
+    g.lx = 0.16; g.ly = 0.1 + 0.22 * up; g.lz = lerp(0.5, 0.86, k); g.lp = -0.35; g.rx = -0.14; g.ry = 0.12 + 0.3 * up; g.rz = lerp(-0.7, -0.95, up); g.rp = 1.25; g.fw = 0; g.knee = 0.2
+    g.ax = 0.5; g.ay = 0.86; g.az = -0.42; g.both = 0; g.elbow = 0.7; g.bx = -0.56; g.by = 0.9; g.bz = armed ? 0.2 : -0.4; g.gp = -0.1; g.gw = 0.3; g.gr = 0; g.ep = 1.9; g.ew = 0.2; g.er = 0
+    g.wrap = 1.05; g.out = 0.6; g.open = 0.6
+  }
+  const chopping = (h: AnyHero) => {
+    const k = beatOf(h), a = key(k, CHOP.turn), haft = a + key(k, CHOP.cock), still = 1 - smooth(0.2, 1.4, pace), bow = key(k, CHOP.bow)
     g.tw = key(k, CHOP.chest); g.tp = bow; g.np = 0.12 - bow * 0.3; g.nw = 0; g.nr = 0
     g.bx = -0.08 + Math.sin(a) * 0.74; g.by = key(k, CHOP.y); g.bz = Math.cos(a) * 0.74
     g.ep = 0; g.ew = Math.PI / 2 + haft; g.er = Math.PI / 2 - 0.12
@@ -173,7 +266,7 @@ export function makeHero(): HeroPuppet {
     g.tp = 0.52 + horse.pitch * 0.3; g.tw = armed ? -0.15 : -0.3; g.tr = 0; g.np = 0.02; g.nw = 0; g.nr = 0
     g.lx = STIRRUP[0]; g.rx = -STIRRUP[0]; g.ly = g.ry = STIRRUP[1] + horse.bob * 0.8 - BONE.sole; g.lz = g.rz = STIRRUP[2] - 0.2; g.lp = g.rp = -0.25; g.fw = 0; g.knee = 1.5
     g.ax = 0.14; g.ay = y + 0.62; g.az = 0.78; g.both = 0; g.elbow = 0.7
-    if (armed) { g.bx = -0.6; g.by = y + 0.72; g.bz = 0.34; g.gp = 0.04; g.gw = 0; g.gr = 0 } else {
+    if (armed && kind !== 'riu') { g.bx = -0.6; g.by = y + 0.72; g.bz = 0.34; g.gp = 0.04; g.gw = 0; g.gr = 0 } else {
       g.bx = -0.72; g.by = y + 1.62; g.bz = -0.12; g.ep = -0.75; g.ew = -0.35; g.er = 0.2
     }
     g.wrap = 1.0; g.out = 0.55; g.open = 0.62
@@ -188,6 +281,8 @@ export function makeHero(): HeroPuppet {
     g.ep = lerp(0.1, 1.2, k); g.ew = 0.4; g.er = 0
     g.ax = 0.34; g.ay = lerp(0.72, 0.36, k); g.az = lerp(0.5, 0.62, k); g.both = 0; g.elbow = 0.5
     g.wrap = 2.35; g.out = 0.52; g.open = 1.12
+    // with nothing to lean on: a fist on the ground
+    if (kind === 'tay') { g.bx = -0.34; g.by = lerp(0.42, 0.2, k); g.bz = 0.56 }
   }
 
   // ---- from joint values to meshes
@@ -222,7 +317,7 @@ export function makeHero(): HeroPuppet {
     L.a.scale.y = L.b.scale.y = clamp(stretch, 1, 1.12)
   }
   /** Weapon and axe trade places between hand, back and belt; `stow` 1 = the weapon is slung. */
-  const hold = (p: Record<Joint, number>, h: Hero, dt: number) => {
+  const hold = (p: Record<Joint, number>, h: AnyHero, dt: number) => {
     const e = smooth(0, 1, stow), { p: at, out, down } = cloak.seat
     HAND.set(p.bx, p.by, p.bz)
     Q.setFromEuler(EU.set(p.gp, p.gw, p.gr, 'YXZ'))
@@ -243,7 +338,8 @@ export function makeHero(): HeroPuppet {
     Q.setFromEuler(EU.set(p.ep, p.ew, p.er, 'YXZ'))
     A.set(0.42, 0.14, 0).applyMatrix4(mHips.matrix)
     Q2.setFromEuler(EU.set(Math.PI + 0.12, p.hw + 0.15, -0.1, 'YXZ'))
-    mAxe.position.lerpVectors(A, HAND, e); mAxe.quaternion.slerpQuaternions(Q2, Q, e)
+    const f = smooth(0, 1, haft)
+    mAxe.position.lerpVectors(A, HAND, f); mAxe.quaternion.slerpQuaternions(Q2, Q, f)
   }
 
   return {
@@ -254,6 +350,14 @@ export function makeHero(): HeroPuppet {
         gun.root.visible = false; kind = h.weapon; gun = gunFor(kind); gun.root.visible = true
         swap = fresh ? 9 : 0
       }
+      if (h.tool !== undefined || mAxe !== axes.get(2)) {
+        const m = axeFor(h.tool || (kind === 'riu' ? 1 : 2))
+        if (m !== mAxe) { mAxe.visible = false; mAxe = m }
+        mAxe.visible = h.tool !== 0 || kind === 'riu'
+      }
+      // blows go by turns; after a pause the right begins again
+      if (h.sinceShot < shot) turn = shot > 1.1 ? 1 : -turn
+      shot = h.sinceShot
       // ---- where to, how fast
       const yaw = h.face, dx = h.x - last.x, dz = h.z - last.z, jump = fresh || dx * dx + dz * dz > 6
       if (jump) vel.set(0, 0)
@@ -270,21 +374,25 @@ export function makeHero(): HeroPuppet {
       due -= dt
 
       // ---- which pose
-      const down = h.down > RISE, ride = h.dash > 0 && !down, work = h.gather >= 0 && !ride && !down
-      const armed = !work && (night > 0.5 || h.sinceShot < 1), aims = armed && h.sinceShot < 1.1 && !ride && !down
+      const down = h.down > RISE, leap = h.dash > 0 && !down && !!h.onFoot, ride = h.dash > 0 && !down && !leap, work = h.gather >= 0 && !ride && !leap && !down
+      const armed = !work && (night > 0.5 || h.sinceShot < 1 || !!h.alert), aims = armed && h.sinceShot < 1.1 && !ride && !leap && !down
       if (work && due <= 0) due = STROKE
-      const now = down ? 'nga' : ride ? 'cuoi' : work ? 'chat' : aims ? 'ngam' : armed ? 'cam' : 'di'
+      const hands = work && (!!h.pluck || h.tool === 0)
+      if (hands) { const k = beatOf(h); if (k < pull) turn = -turn; pull = k }
+      const now = down ? 'nga' : leap ? 'ne' : ride ? 'cuoi' : hands ? 'nhat' : work ? 'chat' : aims ? 'ngam' : armed ? 'cam' : 'di'
       const change = now !== state
       if (change) {
-        rate = now === 'ngam' || now === 'chat' ? 32 : now === 'nga' ? 9 : state === 'nga' ? 8 : now === 'cuoi' ? 20 : 13
+        rate = now === 'ngam' || now === 'chat' ? 32 : now === 'ne' ? 26 : now === 'nga' ? 9 : state === 'nga' ? 8 : now === 'cuoi' ? 20 : 13
         state = now; since = 0
       }
       const twist = travel(h)
       if (down) fallen()
       else if (ride) riding(armed)
-      else if (work) chopping()
-      else if (aims) shooting(h)
-      else if (armed) ready(twist)
+      else if (leap) leaping(armed)
+      else if (hands) plucking(h)
+      else if (work) chopping(h)
+      else if (aims) { if (kind === 'tay') punching(h); else if (kind === 'riu') sweeping(h); else shooting(h) }
+      else if (armed) { if (kind === 'tay') fists(1 - smooth(0.2, 1.4, pace)); else if (kind === 'riu') poised(twist); else ready(twist) }
       else stroll(twist)
       pose.step(dt, change, rate)
       const p = pose.now
@@ -298,7 +406,10 @@ export function makeHero(): HeroPuppet {
       saddle = damp(saddle, ride ? 1 : 0, ride ? 18 : 7, dt)
 
       place(p)
-      stow = fresh ? (armed ? 0 : 1) : clamp(stow + (armed || (down && stow < 0.5) ? -dt : dt) / 0.24)
+      const gone0 = armed || (down && stow < 0.5)
+      stow = fresh ? (armed ? 0 : 1) : clamp(stow + (gone0 ? -dt : dt) / 0.24)
+      const belt = hands || (kind === 'riu' ? false : kind === 'tay' ? !work : gone0)
+      haft = fresh ? (belt ? 0 : 1) : clamp(haft + (belt ? -dt : dt) / 0.24)
       hipAt.copy(mHips.position)
       fall.wrap = p.wrap; fall.out = p.out; fall.gust = Math.min(h.speed, 14)
       fall.floor = Math.max(0.05, h.wade > 0.15 ? h.wade + 0.03 : 0, saddle * (SADDLE - 0.05))
@@ -315,8 +426,14 @@ export function makeHero(): HeroPuppet {
       mat.uniforms.uA.value.set(hurt * 0.9, (t * 11) % TAU, 1e-6, gone)
       fresh = false
     },
-    build() { for (const w of Object.keys(ARMS) as Weapon[]) { const u = gunFor(w); if (u !== gun) u.root.visible = false } },
+    build() {
+      for (const w of Object.keys(ARMS) as Weapon[]) { const u = gunFor(w); if (u !== gun) u.root.visible = false }
+      if (o.bare) for (const k of [1, 3]) { const m = axeFor(k); if (m !== mAxe) m.visible = false }
+    },
     muzzle(out) {
+      // fist or axe head
+      if (kind === 'riu') { mAxe.updateWorldMatrix(true, false); return out.set(0, 0.85, 0.3).applyMatrix4(mAxe.matrixWorld) }
+      if (kind === 'tay') { group.updateWorldMatrix(true, false); const p = pose.now; return (turn > 0 ? out.set(p.bx, p.by, p.bz) : out.set(p.ax, p.ay, p.az)).applyMatrix4(group.matrixWorld) }
       gun.root.updateWorldMatrix(true, false)
       return out.set(...gun.mouth).applyMatrix4(gun.root.matrixWorld)
     },

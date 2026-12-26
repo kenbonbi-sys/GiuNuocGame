@@ -93,6 +93,19 @@ export const PAL = {
   toc:       { d: '#1e1916', m: 'rom', rough: 0.5, n: '#1a0e0a' },
   trang:     { d: '#ece4d2', m: 'vai', rough: 0.8, n: '#efe6cf' },
   trau:      { d: '#504944', m: 'thit', rough: 0.7, n: '#3b302b' },
+  // the citadel, the invaders and their dead (src/loa)
+  lim:       { d: '#4a2417', m: 'go', rough: 0.6, n: '#2a1008' },
+  daOng:     { d: '#a4532f', m: 'da', rough: 0.95, n: '#5b2412' },
+  datNen:    { d: '#a67a4c', m: 'dat', rough: 0.96, n: '#4a2a14' },
+  lam:       { d: '#2b4f8c', m: 'vai', rough: 0.8, n: '#1a3566' },
+  lamSam:    { d: '#1b2f57', m: 'vai', rough: 0.8, n: '#101e3c' },
+  thep:      { d: '#8c939b', m: 'kim', rough: 0.32, metal: 1, n: '#9aa6b2' },
+  dai:       { d: '#5a3a26', m: 'thit', rough: 0.7, n: '#2f1a10' },
+  tham:      { d: '#5c1f3a', m: 'vai', rough: 0.8, n: '#3b1024' },
+  xacThit:   { d: '#8fa08a', m: 'thit', rough: 0.6, n: '#7f9a86' },
+  xacVai:    { d: '#4c5650', m: 'vai', rough: 0.95, n: '#2c3a36' },
+  xanhLa:    { d: '#2f7a4c', m: 'vai', rough: 0.8, n: '#1c5334' },
+  tim:       { d: '#6b4a8c', m: 'vai', rough: 0.8, n: '#46306a' },
   // light
   mat:       { d: '#d8321f', m: 'gom', rough: 0.2, n: '#ff4a2a', ed: 0.35, en: 1 },
   matXanh:   { d: '#2fae9b', m: 'gom', rough: 0.2, n: '#7dffe0', ed: 0.35, en: 1 },
@@ -111,9 +124,9 @@ const rgb = (hex: string) => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16
 export const dayRgb = (n: PalName) => rgb(PAL[n].d).map(v => v / 255) as [number, number, number]
 export const nightRgb = (n: PalName) => rgb(PAL[n].n).map(v => v / 255) as [number, number, number]
 
-/** 64 x 3 texture: colour; skin, roughness, metal, thinness; glow by day, glow by night, fire. */
+/** 96 x 3 texture: colour; skin, roughness, metal, thinness; glow by day, glow by night, fire. */
 export function makePaletteTexture() {
-  const W = 64
+  const W = 96
   if (PAL_COUNT > W) throw new Error('palette is full')
   const data = new Uint8Array(W * 3 * 4)
   names.forEach((name, i) => {

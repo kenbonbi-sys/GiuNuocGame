@@ -130,6 +130,7 @@ uniform float uDusk;
 uniform vec4 uPlain;
 uniform vec3 uGrade;   // how much light on the land, on the hero, in the sky; 1 = as it is
 uniform vec3 uDisc;    // azimuth, elevation, radius of the sun or moon
+uniform vec4 uShore;   // the square tShore covers: middle x, z, side; and the distance that full white stands for
 ${GLSL_SCENE}
 ${GLSL_SHARED}
 ${GLSL_LIGHT}
@@ -269,9 +270,10 @@ void main(){
     }
   } else {
     // ---- water
-    vec2 q = ws.xz; float sd = texture(tShore, q/160.+.5).r*20., t = uTime;
+    // r: how far from dry land; g, where a map has it: water that stands still, as between reeds
+    vec2 q = ws.xz, co = texture(tShore, (q-uShore.xy)/uShore.z+.5).rg; float sd = co.r*uShore.w, still = co.g, t = uTime;
     vec4 a = texture(tSkin, vec3(q*.080+t*vec2(.0105,.0070), WATER)), b = texture(tSkin, vec3(mat2(.8,.6,-.6,.8)*q*.19+t*vec2(-.017,.012), WATER)), c = texture(tSkin, vec3(q*.027-t*vec2(.0035,.0052), WATER));
-    float calm = mix(.40,1.,smoothstep(.5,7.,sd)), n1 = texture(tNoise, q*.05+t*.008).r, n2 = texture(tNoise, q*.17-t*.012).g;
+    float calm = mix(.40,1.,smoothstep(.5,7.,sd))*(1.-.75*still), n1 = texture(tNoise, q*.05+t*.008).r, n2 = texture(tNoise, q*.17-t*.012).g;
     vec2 tilt = ((a.rg-.5)*1.0+(b.rg-.5)*mat2(.8,.6,-.6,.8)*.8+(c.rg-.5)*1.2)*(.30+.55*uStorm)*calm/(1.+tW*.0035);
     vec3 nW = normalize(vec3(tilt.x,1.,tilt.y));
     float ndv = clamp(dot(nW,-rd),0.,1.);
@@ -290,6 +292,7 @@ void main(){
     vec3 thru = exp(-vec3(.50,.150,.120)*(1.+.8*uStorm)*(path*.8+vd*.4));
     vec3 body = BY(mix(vec3(.022,.215,.205), vec3(.006,.085,.135), smoothstep(2.,16.,sd))*(key.g*.36+sky.g*.30), mix(vec3(.020,.105,.115), vec3(.006,.026,.046), smoothstep(1.,12.,sd))*(key.g*.5+sky.g*2.0));
     body *= .82+.36*(a.b*.6+b.b*.4);
+    if(still>0.){ thru = mix(thru, exp(-vec3(3.2,2.7,4.2)*path), still); body = mix(body, vec3(.050,.058,.026)*(key.g*.30+sky.g*.6), still); }
     col = bed*thru+body*(1.-thru);
     // the mirror: the world drawn once more from under the water, shaken by the same ripples
     vec3 R = reflect(rd,nW); R.y = abs(R.y)+.004; R = normalize(R);
@@ -318,7 +321,7 @@ void main(){
     float lap = .75+.35*sin(t*.9+n1*13.)+.4*uStorm, shore = smoothstep(lap+.7,lap-.5, sd+(n2-.5)*1.1);
     float roll = fract(sd*.17+t*(.045+.03*uStorm)+(n1-.5)*1.1), wave = smoothstep(.80,.97,roll)*smoothstep(1.,.985,roll)*smoothstep(8.5,2.5,sd)*smoothstep(.35,.6,n2+.15);
     float foam = shore*smoothstep(.12,.75,lace+froth*.55*shore)+wave*smoothstep(.2,.8,lace+.25)*.75+smoothstep(.66,.86,a.b*.55+b.b*.45)*uStorm*smoothstep(.2,.7,lace+.2)*smoothstep(2.,9.,sd)*.7;
-    foam = clamp(max(foam, smoothstep(.20,.03,vd0)*.75*(.5+froth)), 0., 1.)*(.55+.5*froth);
+    foam = clamp(max(foam, smoothstep(.20,.03,vd0)*.75*(.5+froth)), 0., 1.)*(.55+.5*froth)*(1.-still);
     col = mix(col, (key*.42*max(uSun.y,0.)+sky*.75)*vec3(.86,.89,.88), clamp(foam,0.,.92)*smoothstep(340.,120.,tW));
     glow *= dot(thru,vec3(.33)); straight = 1.;
     // the far sea melts into the sky

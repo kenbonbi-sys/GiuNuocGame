@@ -14,6 +14,9 @@ import { clamp, damp } from '../core/math.ts'
 
 THREE.ColorManagement.enabled = false
 
+/** how much the square of the sun's shadows grows at a time */
+const STEP = 1.15
+
 type V3 = [number, number, number]
 export interface Lamp { x: number; y: number; z: number; r: number; color: [number, number, number]; power: number }
 
@@ -41,8 +44,12 @@ export class Stage {
   /** the horizon can be in the picture; found out every frame */
   private sky = true
   bloom = 0.55
-  /** the sea shows the world upside down */
+  /** the sea shows the world upside down. Say false while no water is in the picture: the whole pass is left out */
   mirror = true
+  /** the middle and half the side of the square on which the sun throws shadows. Over a wide land it goes along with the camera; wider is coarser, and beyond 80 the light no longer reaches its corners */
+  sunAt = { x: 0, z: 0, span: SUN_SPAN }
+  /** distance to dry land, for the sea and for what fx/ prints on it; see `setShore` */
+  readonly tShore: { value: THREE.Texture } = { value: this.shore.tex }
   width = 1
   height = 1
 
@@ -71,7 +78,10 @@ export class Stage {
   private mUp: THREE.ShaderMaterial
   private mMerge: THREE.ShaderMaterial
   private mFxaa: THREE.ShaderMaterial
-  private depthSwap: [THREE.Mesh, THREE.Material | THREE.Material[], THREE.BufferGeometry][] = []
+  /** what wears another coat while the shadows are drawn: the thing, its own material, shape and number of copies */
+  private swapped: { m: THREE.Mesh[]; mat: (THREE.Material | THREE.Material[])[]; geo: THREE.BufferGeometry[]; n: number[] } = { m: [], mat: [], geo: [], n: [] }
+  /** what is left out of one pass */
+  private away: THREE.Object3D[] = []
   private wasLit = false
   private flash = 0
   private flashRate = 3
@@ -106,7 +116,7 @@ export class Stage {
     const scene = { tInfo: { value: null }, tDepth: { value: null }, uInvVP: { value: new THREE.Matrix4() }, uCam: { value: new THREE.Vector3() }, uReach: { value: new THREE.Vector2() } }
     this.mComp = full(COMPOSITE, {
       ...light, ...scene, tSkin: U.tSkin, tCol: { value: null }, tAir: { value: null }, tHalo: { value: null }, tMirror: { value: null },
-      tShore: { value: this.shore.tex }, uMirVP: { value: new THREE.Matrix4() }, uMirror: { value: 0 },
+      tShore: this.tShore, uShore: U.uShore, uMirVP: { value: new THREE.Matrix4() }, uMirror: { value: 0 },
       uPx: { value: new THREE.Vector2() }, uAirPx: { value: new THREE.Vector2() }, uInk: { value: 1.5 }, uFlash: { value: 0 },
       uFlashCol: { value: new THREE.Vector3(1, 0.95, 0.8) }, uDusk: { value: 0 },
       uDisc: { value: new THREE.Vector3(0.2, 0.2, 0.075) },
@@ -194,6 +204,15 @@ export class Stage {
     this.mMerge.uniforms.uRes.value.set(w, h)
   }
 
+  /**
+   * The distance to dry land comes from elsewhere and over another square: its middle, its side, and the distance that
+   * full white stands for. null: back to the stage's own. It is one square for all stages.
+   */
+  setShore(tex: THREE.Texture | null, x = 0, z = 0, side = 160, max = 20) {
+    this.tShore.value = tex ?? this.shore.tex
+    U.uShore.value.set(x, z, side, max)
+  }
+
   private pass(m: THREE.ShaderMaterial, target: THREE.WebGLRenderTarget | null) {
     this.quad.material = m
     this.renderer.setRenderTarget(target)
@@ -201,11 +220,21 @@ export class Stage {
   }
 
   private shadows() {
-    const s = U.uSun.value, c = this.sunCam
+    const s = U.uSun.value, c = this.sunCam, a = this.sunAt
+    // under a gliding zoom every edge would crawl: the square grows in steps
+    const span = SUN_SPAN * STEP ** Math.ceil(Math.log(a.span / SUN_SPAN) / Math.log(STEP) - 0.02)
+    if (c.right !== span) { c.right = c.top = span; c.left = c.bottom = -span; c.updateProjectionMatrix() }
+    U.uSunK.value = SUN_SPAN / span
     c.position.copy(s).multiplyScalar(95)
     c.up.set(0, 1, 0)
     c.lookAt(0, 2, 0)
     c.updateMatrixWorld()
+    if (a.x || a.z) {
+      // it moves by whole texels, counted along its own two sides, so that a shadow keeps its outline
+      const e = c.matrixWorld.elements, t = (2 * span) / this.rtS.width, r = a.x * e[0] + a.z * e[2], u = a.x * e[4] + a.z * e[6], dr = Math.round(r / t) * t - r, du = Math.round(u / t) * t - u
+      c.position.x += a.x + e[0] * dr + e[4] * du; c.position.y += e[1] * dr + e[5] * du; c.position.z += a.z + e[2] * dr + e[6] * du
+      c.updateMatrixWorld()
+    }
     U.uShadowMat.value.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse)
     this.swap()
     this.renderer.setRenderTarget(this.rtS)
@@ -213,18 +242,38 @@ export class Stage {
     this.renderer.render(this.scene, c)
     this.unswap()
   }
-  private swap() {
-    this.depthSwap.length = 0
-    this.scene.traverseVisible(o => {
-      const m = o as THREE.Mesh
-      if (!m.isMesh) return
-      this.depthSwap.push([m, m.material, m.geometry])
-      if (m.userData.shade) m.geometry = m.userData.shade
-      const d = (m.material as UberMaterial).userData?.depth
-      if (d) m.material = d
-    })
+  /**
+   * Things may say in their userData how they throw a shadow: `shade` a simpler shape for it, `noShade` none at all, and
+   * `shadeMax`, for crowds, only the first so many copies (put the nearest first).
+   */
+  private swap(o: THREE.Object3D = this.scene) {
+    if (!o.visible) return
+    const d = o.userData, m = o as THREE.InstancedMesh, s = this.swapped
+    if (d.noShade) { o.visible = false; this.away.push(o); return }
+    if (m.isMesh) {
+      s.m.push(m); s.mat.push(m.material); s.geo.push(m.geometry); s.n.push(m.count)
+      if (d.shade) m.geometry = d.shade
+      if (d.shadeMax < m.count) m.count = d.shadeMax
+      const k = (m.material as UberMaterial).userData?.depth
+      if (k) m.material = k
+    }
+    const c = o.children
+    for (let i = 0; i < c.length; i++) this.swap(c[i])
   }
-  private unswap() { for (const [m, mat, geo] of this.depthSwap) { m.material = mat; m.geometry = geo } }
+  private unswap() {
+    const s = this.swapped
+    for (let i = 0; i < s.m.length; i++) { const m = s.m[i] as THREE.InstancedMesh; m.material = s.mat[i]; m.geometry = s.geo[i]; if (m.isInstancedMesh) m.count = s.n[i] }
+    s.m.length = s.mat.length = s.geo.length = s.n.length = 0
+    this.back()
+  }
+  /** Leaves out of the mirror what says `noMirror`. */
+  private blind(o: THREE.Object3D) {
+    if (!o.visible) return
+    if (o.userData.noMirror) { o.visible = false; this.away.push(o); return }
+    const c = o.children
+    for (let i = 0; i < c.length; i++) this.blind(c[i])
+  }
+  private back() { const a = this.away; for (let i = 0; i < a.length; i++) a[i].visible = true; a.length = 0 }
 
   /** The edition of the ink and water pass for this light and this view. They share their uniforms. */
   private comp(light: 0 | 1 | 2, sky: boolean) {
@@ -321,7 +370,9 @@ export class Stage {
     r.setRenderTarget(this.rtM)
     // an amount of light is never below nought, so this says: nothing here
     r.setClearColor(0x000000, -1); r.clear(true, true, false)
+    this.blind(this.scene)
     r.render(this.scene, m)
+    this.back()
     c.uMirror.value = 1
   }
   private eye = new THREE.Vector3()

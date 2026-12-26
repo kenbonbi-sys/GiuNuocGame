@@ -71,6 +71,7 @@ void main(){
 const FRAG = /* glsl */ `
 flat in vec4 v0, v1, v2, v3;
 uniform sampler2D tShore;
+uniform vec4 uShore;
 float px;
 float ln(float x, float w){ return clamp((w-abs(x))/px+.5, 0., 1.); }   // stroke of half width w
 float inn(float x){ return clamp(x/px+.5, 0., 1.); }                    // 1 where x > 0
@@ -173,7 +174,7 @@ void main(){
     back = (1.-smoothstep(.0,.62,rr))*.75*env;
     m = max(m, ln(rr-.16-.03*sin(an*5.+t*9.), .02)*env); everywhere = 0.; water = wet?1.:0.;
   } else if(kind==8.){
-    float sdist = texture(tShore, wp.xz/160.+.5).r*20., at = mix(v3.x, v3.y, k*k*(3.-2.*k));
+    float sdist = texture(tShore, (wp.xz-uShore.xy)/uShore.z+.5).r*uShore.w, at = mix(v3.x, v3.y, k*k*(3.-2.*k));
     float jag = (nl-.5)*1.6+.34*abs(fract(an*22.)-.5);
     float x = sdist-at+jag, env = smoothstep(0.,.1,k)*(1.-smoothstep(.75,1.,k));
     m = clamp((.30*env-abs(x))/px+.5,0.,1.);
@@ -280,7 +281,7 @@ export class Ground {
 
   constructor(stage: Stage, order = 0) {
     // back faces only: every pixel once, even with the camera inside the box
-    const mat = paint(stage, { vert: VERT, frag: FRAG, side: THREE.BackSide, uniforms: { tShore: { value: stage.shore.tex } } })
+    const mat = paint(stage, { vert: VERT, frag: FRAG, side: THREE.BackSide, uniforms: { tShore: stage.tShore, uShore: U.uShore } })
     this.ring = new Ring(new THREE.BoxGeometry(2, 2, 2), mat, [LOOSE, HELD], 16, order)
     this.mesh = this.ring.mesh
   }

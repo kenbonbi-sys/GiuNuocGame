@@ -1,0 +1,96 @@
+/** Puts the parts of the rules together, runs them in order, saves and loads. Works without a page: tools/loa-play.ts. */
+import { Rng } from '../../core/math.ts'
+import { ROOM, SEATS, SELF, STEP } from '../core/data.ts'
+import { HEROES, RES, type Commands, type Ev, type Foes, type HeroId, type Mate, type Near, type State, type Stock, type World } from '../core/types.ts'
+import { makeLand } from './land.ts'
+import { makeGrid } from './grid.ts'
+import { makeArmy, newFoes } from './army.ts'
+import { makeFire } from './fire.ts'
+import { makeDead } from './dead.ts'
+import { makeTown } from './town.ts'
+import { makeBand, newMate } from './band.ts'
+import { makeMe } from './me.ts'
+import { makeDays } from './days.ts'
+
+export { STEP }
+
+function fresh(seed: number, foes: Foes): State {
+  return {
+    seed, phase: 'sang', day: 1, endless: false, t: 0, left: Infinity, length: Infinity, time: 0,
+    stock: Object.fromEntries(RES.map(r => [r, 0])) as Stock, room: ROOM,
+    self: {
+      x: 0, y: 0, z: 6, face: 0, speed: 0, hp: SELF.hp, maxHp: SELF.hp, down: 0, dash: 0, dashCd: 0, weapon: 'tay', owned: ['tay'], tool: 0,
+      work: -1, sinceShot: 9, hurtT: 9, level: 1, xp: 0, points: 0, learnt: [], keys: ['', '', ''], cds: {}, load: [],
+    },
+    mates: HEROES.map(newMate), seats: SEATS, folk: [], wilds: [], works: [], foes, chiefs: [], bodies: [],
+    forecast: { day: 1, title: '', foes: [], gates: [], boss: null }, toCome: 0, killed: 0,
+    report: { day: 0, killed: 0, gathered: 0, rose: 0, coins: 0, xp: 0, quiet: false, early: 0 },
+    open: ['loi'], marks: {},
+  }
+}
+
+export class Sim implements Commands {
+  readonly w: World
+  private evs: Ev[] = []
+
+  /** `text`: a game saved with `save`. Without it a new one, on the land of that seed. */
+  constructor(seed: number, text?: string) {
+    const old = text ? (JSON.parse(text) as { v: number; rng: number; s: Omit<State, 'foes'> }) : null
+    if (old && old.v !== 1) throw new Error('a save of another make')
+    const rng = new Rng(old ? 1 : seed * 7919 + 13)
+    const s: State = old ? { ...fresh(old.s.seed, newFoes()), ...old.s, foes: newFoes() } : fresh(seed, newFoes())
+    if (old) { rng.state = old.rng; s.left = s.left ?? Infinity; s.length = s.length ?? Infinity }
+    // the parts find each other through `w`, so it is filled in place and nothing may be used while they are being made
+    const w = (this.w = { s, rng, input: { mx: 0, mz: 0, aimX: 0, aimZ: 0, hasAim: false, fire: false }, say: (e: Ev) => { this.evs.push(e) } } as World)
+    const made = makeLand(s.seed)
+    w.land = made.land
+    if (!old) s.wilds = made.wilds
+    w.grid = makeGrid(w); w.army = makeArmy(w); w.fire = makeFire(w); w.dead = makeDead(w); w.town = makeTown(w); w.band = makeBand(w); w.me = makeMe(w); w.days = makeDays(w)
+    for (const b of s.works) if (!b.ruined) w.grid.put(b)
+    s.forecast = w.days.forecast(s.day)
+    s.self.y = w.land.y(s.self.x, s.self.z)
+  }
+
+  get s() { return this.w.s }
+
+  step(dt: number) {
+    const { w } = this, s = w.s
+    s.time += dt; s.t += dt
+    if (s.phase === 'thua') return
+    w.grid.step(dt); w.days.step(dt); w.me.step(dt); w.band.step(dt); w.town.step(dt); w.army.step(dt); w.fire.step(dt); w.dead.step(dt)
+  }
+
+  /** what happened since the last call; the generals listen first, for their wishes */
+  drain(): Ev[] {
+    const out = this.evs
+    for (let i = 0; i < out.length; i++) this.w.band.on(out[i])
+    this.evs = []
+    return out
+  }
+
+  /** Only a morning can be kept: nobody is on the field then. Infinity does not survive JSON and comes back in the constructor. */
+  save(): string {
+    const { foes: _, ...s } = this.w.s
+    return JSON.stringify({ v: 1, rng: this.w.rng.state, s: { ...s, left: isFinite(s.left) ? s.left : undefined, length: isFinite(s.length) ? s.length : undefined } })
+  }
+
+  near(): Near | null { return this.w.me.near() }
+  use() { return this.w.me.use() }
+  build(...a: Parameters<Commands['build']>) { return this.w.town.build(...a) }
+  line(...a: Parameters<Commands['line']>) { return this.w.town.line(...a) }
+  raise(id: number) { return this.w.town.raise(id) }
+  sell(id: number) { return this.w.town.sell(id) }
+  repair(id: number) { return this.w.town.repair(id) }
+  craft(what: Parameters<Commands['craft']>[0]) { return this.w.town.craft(what) }
+  trade(...a: Parameters<Commands['trade']>) { return this.w.town.trade(...a) }
+  dash(dx: number, dz: number) { return this.w.me.dash(dx, dz) }
+  cast(...a: Parameters<Commands['cast']>) { return this.w.me.cast(...a) }
+  setKey(...a: Parameters<Commands['setKey']>) { this.w.me.setKey(...a) }
+  wield(w: Parameters<Commands['wield']>[0]) { return this.w.me.wield(w) }
+  order(...a: Parameters<Commands['order']>) { return this.w.band.order(...a) }
+  train(hero: HeroId, coins: number) { return this.w.band.train(hero, coins) }
+  learn(who: HeroId | 'self', talent: string) { return who === 'self' ? this.w.me.learn(talent) : this.w.band.learn(who, talent) }
+  horn() { return this.w.days.horn() }
+  next() { return this.w.days.next() }
+}
+export type { Mate }

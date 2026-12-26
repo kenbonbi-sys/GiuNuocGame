@@ -1,0 +1,572 @@
+/** Ties the rules, the picture, the sound and the interface of Loa Thành together, and is the interface's host. */
+import { STEP, WORK } from './core/data.ts'
+import { CELL, HEROES, N, RES, isBoss, type Commands, type Ev, type HeroId, type Host, type Level, type Near, type Plan, type Screen, type Settings, type State, type WorkKind, type World } from './core/types.ts'
+import { clamp, damp } from '../core/math.ts'
+import { Sim } from './sim/sim.ts'
+import { cellLine } from './sim/town.ts'
+import { View } from './view/view.ts'
+import { LoaUi } from './ui/index.ts'
+import { GROUPS } from './ui/tray.ts'
+import { LoaSound } from './audio.ts'
+import { Pace } from '../game/pace.ts'
+import { Input, type Spot } from './input.ts'
+import { Guide } from './guide.ts'
+import { store } from './store.ts'
+
+interface Saved { day: number; text: string }
+type Turn = 0 | 1 | 2 | 3
+
+/** rules worked out in one frame at most; whatever is still owed after that is let go, so a slow machine plays slower and never gets stuck */
+const MOST = 4
+/** how far one can stand from a building whose board was opened, and from a general one talks to */
+const AWAY = 7, HEAR = 9
+/** seconds between two held breaths, or a crowd that falls at once would stop the clock */
+const BREATHE = 0.3
+/** foes nearer than this to the chieftain: a press of the button is a blow, not a question; and nearer than that nobody picks up sticks */
+const ALARM = 20, CLOSE = 9
+/** nobody plays while these are up */
+const STILL: Screen[] = ['cay', 'tuong', 'sach', 'dung']
+
+// ------------------------------------------------------------------ a citadel put up by script
+
+/** cells of a round wall, each beside the next, never only corner to corner */
+function round(r: number): [number, number][] {
+  const out: [number, number][] = [], n = Math.ceil(r * 10)
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2, x = Math.floor(Math.sin(a) * r + 0.5), z = Math.floor(Math.cos(a) * r + 0.5), p = out[out.length - 1]
+    if (p && p[0] === x && p[1] === z) continue
+    if (p && p[0] !== x && p[1] !== z) out.push(Math.abs(p[0]) > Math.abs(p[1]) ? [p[0], z] : [x, p[1]])
+    out.push([x, z])
+  }
+  return out
+}
+
+/**
+ * Loa Thành as it may stand on the morning of a day, put up through the same commands a player has, only with goods given.
+ * The title looks at it, and the tools start from it. `day` tells how far it has come.
+ */
+export function sampleCity(day = 9, seed = 7): Sim {
+  const sim = new Sim(seed), { s, w } = sim, h = (day >= 9 ? 5 : day >= 7 ? 4 : day >= 4 ? 3 : 2) as Level
+  const outer = day >= 6, top = (day >= 8 ? 3 : day >= 5 ? 2 : 1) as Level, R = 9.5, R2 = 13.5
+  // people have lived here for a while: the wood within the walls is long gone
+  const bare = (outer ? R2 : R) * CELL + 5
+  s.wilds = s.wilds.filter(n => Math.hypot(n.x, n.z) > bare)
+  const full = () => { for (const r of RES) s.stock[r] = 99999 }
+  const lift = (level: Level) => { const b = s.works[s.works.length - 1]; while (b.level < level) { full(); if (!sim.raise(b.id)) break } }
+  full(); sim.build('loi', 0, 0, 0); lift(h)
+  s.open = (Object.keys(WORK) as WorkKind[])
+  /** as near to that place as it will go */
+  const put = (kind: WorkKind, x: number, z: number, level: Level = 1, turn: Turn = 0, far = 9) => {
+    for (let r = 0; r <= far; r += 1.5) for (let i = 0; i < (r ? 10 : 1); i++) {
+      const a = i * 0.628 + r, px = x + Math.sin(a) * r, pz = z + Math.cos(a) * r
+      if (!w.grid.fits(kind, px, pz, turn)) continue
+      full()
+      if (!sim.build(kind, px, pz, turn)) continue
+      lift(level)
+      return true
+    }
+    return false
+  }
+  // gates first, then the wall between them: toward the camera, toward sunrise and sunset
+  const ring = (r: number, level: Level, gates: [number, number, Turn][]) => {
+    for (const [x, z, t] of gates) put('cong', x, z, level, t, 1.5)
+    for (const [cx, cz] of round(r)) { const x = cx * CELL + 1, z = cz * CELL + 1; if (w.grid.fits('luy', x, z, 0)) { full(); if (sim.build('luy', x, z, 0)) lift(level) } }
+  }
+  const e = Math.floor(R + 0.5) * CELL + 1, o = Math.floor(R2 + 0.5) * CELL + 1
+  ring(R, top, [[1, e, 0], [e, 1, 1], [-e + 2, 1, 1]])
+  if (outer) ring(R2, Math.max(1, top - 1) as Level, [[1, o, 0], [1, -o + 2, 0]])
+
+  // towers behind the wall, what shoots far further in
+  const g = (k: number) => Math.min(3, Math.max(1, k)) as Level, spots: [number, number][] = [[0.42, 14.4], [-0.42, 14.4], [1.15, 14.4], [-1.15, 14.4], [2.0, 14.4], [-2.0, 14.4], [2.75, 14.4], [-2.75, 14.4]]
+  spots.slice(0, day >= 7 ? 8 : day >= 4 ? 5 : 3).forEach(([a, r], i) => put('choiNo', Math.sin(a) * r, Math.cos(a) * r, g(day >= 7 && i < 4 ? 3 : day >= 5 ? 2 : 1), 0, 4))
+  if (day >= 9) { put('noThan', 0, 11.5, 1, 0, 5); put('thanCo', 9, 21.5, 2, 0, 5); put('thanCo', -9, 21.5, 2, 0, 5) }
+  if (day >= 6) { put('mayDa', 8, -13, 2); put('chieng', -9, 9, 1, 0, 5) }
+  // the village
+  put('lan', -11, -4, g(day - 5)); put('thieu', 9, outer ? 21 : 26, g(day - 6)); put('kho', 11, -5, g(day - 6)); put('khach', 3, -12.5, g(day - 5))
+  if (day >= 3) { put('lan', -8, -11, g(day - 6)); put('xuong', 11.5, 4, g(day - 5)) }
+  if (day >= 5) { put('loRen', -12, 4, g(day - 5)); put('mieu', -3, -21.5, g(day - 7)); put('cho', 21, -9) }
+  if (day >= 7) { put('lan', -21.5, -8, 2); put('lan', 20, 9, 2) }
+  for (const [x, z] of [[-34, 6], [-34, -5], [36, -4], [36, 8]].slice(0, day >= 7 ? 4 : 2)) put('ruong', x, z, g(day - 6), 0, 12)
+  for (const k of [-3, -2, -1, 0, 1, 2, 3]) if (Math.abs(k) > 1) { full(); sim.build('chong', k * 4 + 1, (outer ? o : e) + 8, 0) }
+
+  // whoever has come so far, the first of them at the chieftain's side
+  const come: HeroId[] = (['caoLo', 'trungTrac', 'trungNhi', 'dinhBoLinh', 'tranQuocToan', 'phamNguLao', 'baTrieu', 'leLoi', 'nguyenTrai', 'tranHungDao'] as HeroId[]).slice(0, day - 1)
+  come.forEach((id, i) => {
+    const m = s.mates[HEROES.indexOf(id)], a = i * 2.4, r = 9 + (i % 3) * 3, level = Math.max(1, Math.round(day * 0.6))
+    Object.assign(m, { state: 'theo', order: i < 3 ? 'theo' : i % 2 ? 'giu' : 'lam', x: Math.sin(a) * r, z: Math.cos(a) * r, postX: Math.sin(a) * r, postZ: Math.cos(a) * r, face: a, level, points: 0 })
+  })
+
+  const me = s.self
+  me.tool = day >= 8 ? 3 : day >= 5 ? 2 : 1; me.owned = ['tay', 'riu', 'no']; me.weapon = 'no'; me.level = day; me.points = Math.max(1, day - 1)
+  if (day >= 5) { me.owned.push('lienChau'); me.weapon = 'lienChau' }
+  me.x = 1; me.z = 9
+  s.day = day; s.marks.firstDay = 1
+  s.forecast = w.days.forecast(day); s.toCome = s.forecast.foes.reduce((a, q) => a + q.n, 0)
+  for (const r of RES) s.stock[r] = r === 'tien' ? day * 60 : Math.round(s.room * 0.6)
+  if (day < 5) s.stock.sat = 0
+  // everybody finds something to do, and what was just put up has settled
+  s.left = s.length = Infinity
+  for (let i = 0; i < 30 * 6; i++) sim.step(STEP)
+  me.hp = me.maxHp
+  for (const b of s.works) { b.hp = b.maxHp; b.age = 9 }
+  sim.drain()
+  s.t = 0
+  return sim
+}
+
+// ------------------------------------------------------------------ the game
+
+export class Game implements Host {
+  settings: Settings = { music: 0.7, sfx: 0.85, quality: 'auto', fps: false, shake: !matchMedia('(prefers-reduced-motion: reduce)').matches, ...store.get<Partial<Settings>>('cai-dat') }
+  sim: Sim
+  readonly view: View
+  readonly ui: LoaUi
+  readonly sound = new LoaSound()
+  readonly input: Input
+  guide: Guide
+  /** keeps the picture as fine as this machine can draw it in time */
+  readonly pacer: Pace
+  private now: Screen = 'mo'
+  /** the game as it stood this morning, for another try at the same day */
+  private morning: Saved | null = null
+  private last = 0
+  /** real time since the last picture, ms */
+  private gap = 16
+  /** time the rules still owe */
+  private owed = 0
+  /** what is being placed; the finger on a touch screen has chosen a spot for it; it is time to look again whether it fits */
+  private plans: Plan | null = null
+  private fixed = false
+  private planKey = ''
+  private planT = 0
+  /** the building whose board is open and where he stood when it was opened; the general he talks to */
+  private house = { id: -1, x: 0, z: 0 }
+  private guest: HeroId | null = null
+  /** seconds of slow motion left */
+  private slow = 0
+  /** a held breath of a few hundredths when his own blow counts, and how long until the next may be held */
+  private stop = 0
+  private stopT = 0
+  private pace = 1
+  private endT = -1
+  private end: Screen = 'thua'
+  private skip = 0
+  private phone = matchMedia('(pointer: coarse)').matches
+
+  constructor(canvas: HTMLCanvasElement, root: HTMLElement) {
+    this.sim = sampleCity()
+    this.view = new View(canvas, this.sim.w)
+    // a telephone starts a little coarser and works its way up
+    this.pacer = new Pace(q => this.view.setQuality(q), this.phone ? 2 : 0)
+    // a key opens the sound too, whoever takes it afterwards: so this one listens first
+    addEventListener('keydown', () => this.sound.unlock(), true)
+    this.ui = new LoaUi(root, this, k => this.sound.ui(k))
+    this.input = new Input(canvas, this.view, {
+      wake: () => this.sound.unlock(),
+      touch: on => this.feel(on),
+      press: (at, shift) => this.press(at, shift),
+      drag: at => this.drag(at),
+      lift: (at, shift) => this.lift(at, shift),
+      cancel: () => this.cancel(),
+      use: again => (again ? this.goOn() : this.use()),
+      turn: () => { const on = !!this.plans; this.turn(); return on },
+      dash: (x, z) => { this.sim.dash(x, z) },
+      cast: (k, x, z) => { this.sim.cast(k, x, z) },
+      best: (k, out) => this.best(k, out),
+      self: () => this.sim.s.self,
+    })
+    this.guide = this.newGuide()
+    this.applySettings()
+    if (this.phone) { this.input.touching = true; this.feel(true) }
+    this.settle()
+    this.show('mo')
+    this.view.setShot('tua', true)
+    addEventListener('resize', () => this.view.resize())
+    document.addEventListener('visibilitychange', () => { if (document.hidden && this.now === 'choi') this.show('dung') })
+  }
+
+  // ---- games
+
+  private newGuide() {
+    const g = new Guide(this.sim.w, { hint: h => this.ui.hint(h), plan: () => this.plans, opened: () => this.house.id, near: () => this.near(), card: k => this.card(k) })
+    g.setTouch(this.input.touching)
+    return g
+  }
+  /** The key under which the tray has a card: it numbers what is open, in its own order, and in groups once there is much of it. */
+  private card(k: WorkKind) {
+    const open = GROUPS.flatMap(g => g.kinds).filter(q => this.sim.s.open.includes(q)), i = open.indexOf(k)
+    return i >= 0 && open.length <= 6 ? String(i + 1) : undefined
+  }
+
+  /** marks of the machine and not of the story: a finger plays, a telephone holds fewer */
+  private settle() { const m = this.sim.s.marks; m.touch = this.input.touching ? 1 : 0; m.lite = this.phone ? 1 : 0 }
+  private feel(on: boolean) { this.touching = on; this.settle(); this.guide.setTouch(on) }
+  private touching = false
+
+  private play(sim: Sim) {
+    this.sim = sim
+    this.settle()
+    this.view.reset(sim.w)
+    this.input.drop()
+    this.ui.hint(null)
+    this.guide = this.newGuide()
+    this.forget()
+    this.view.setShot('choi', true)
+    this.show('choi')
+    this.keep()
+  }
+  /** nothing in hand, no board open, no clock out of step */
+  private forget() { this.plans = null; this.house.id = -1; this.guest = null; this.endT = -1; this.slow = this.stop = 0; this.pace = 1; this.owed = 0 }
+
+  start() { const sim = this.fresh ?? this.newLand(); this.fresh = null; this.play(sim) }
+  /** a land for the next beginner, made while the title comes up: the first button then answers at once */
+  private fresh: Sim | null = null
+  private newLand() { return new Sim((Date.now() % 9973) + 1) }
+  /** for the tools: straight into a later morning with a citadel to match, or into the first with bare hands */
+  startAt(day: number, seed = 7) {
+    if (day <= 1) { this.play(new Sim(seed)); return }
+    const sim = sampleCity(day, seed)
+    sim.s.left = sim.s.length = 150
+    this.play(sim)
+  }
+
+  private read(): Saved | null { return store.get<Saved>('ban-luu') }
+  saved() { const v = this.read(); return v ? { day: v.day } : null }
+  resume() { const v = this.read(); if (v) this.restore(v) }
+  retry() { if (this.morning) this.restore(this.morning) }
+  private restore(v: Saved) {
+    let sim: Sim
+    try { sim = new Sim(1, v.text) } catch (err) { console.warn(err); store.drop('ban-luu'); this.start(); return }
+    this.play(sim)
+  }
+  /** Remember this morning. The very first one is not worth a save slot. */
+  private keep() {
+    const { s } = this.sim
+    if (s.phase !== 'sang') return
+    this.morning = { day: s.day, text: this.sim.save() }
+    if (s.day > 1) store.set('ban-luu', this.morning)
+  }
+
+  goEndless() { this.sim.w.days.goEndless(); this.view.setShot('choi'); this.show('choi') }
+  toTitle() {
+    this.sim = sampleCity()
+    this.settle()
+    this.view.reset(this.sim.w)
+    this.guide.stop(); this.input.drop(); this.ui.hint(null)
+    this.guide = this.newGuide()
+    this.forget()
+    this.fresh ??= this.newLand()
+    this.view.setShot('tua', true)
+    this.show('mo')
+  }
+  get screen() { return this.now }
+  set screen(s: Screen) { this.show(s) }
+  show(s: Screen) {
+    this.now = s
+    this.input.live = s === 'choi'
+    // keys that are still down stay down: he walks on when the page over the game closes
+    if (s !== 'choi') { this.input.drop(); this.plans = null }
+    this.ui.screen(s); this.sound.screen(s)
+  }
+
+  // ---- host
+
+  get s(): State { return this.sim.s }
+  get w(): World { return this.sim.w }
+  get cmd(): Commands { return this.sim }
+  get touch() { return this.input.touching }
+  applySettings() {
+    const q = this.settings
+    store.set('cai-dat', q)
+    this.sound.volume(q.music, q.sfx)
+    this.view.shakes = q.shake
+    this.pacer.hold(q.quality === 'thap' ? 3 : q.quality === 'cao' ? 0 : this.pacer.level)
+  }
+  stick(x: number, y: number) { this.input.setStick(x, y) }
+  fire(on: boolean) { this.input.setFire(on) }
+  skill(key: 0 | 1 | 2, ph: 'down' | 'move' | 'up' | 'cancel', dx: number, dy: number) { this.input.skill(key, ph, dx, dy) }
+  dash() { if (this.input.live) this.input.dash() }
+  night() { return this.view.night }
+  get fps() { return this.pacer.fps }
+  project(x: number, y: number, z: number) { return this.view.project(x, y, z) }
+
+  // ---- building: choose a card, the ground shows where it may stand, press there. Walls and stakes are drawn as a line
+
+  plan() { return this.plans }
+  choose(k: WorkKind | null) {
+    if (!k || this.now !== 'choi' || this.sim.s.self.down > 0) { this.plans = null; return }
+    this.house.id = -1; this.guest = null
+    const p = this.ahead(4)
+    this.plans = { kind: k, turn: this.plans?.turn ?? 0, x: p.x, z: p.z, ok: false, from: null, n: 1 }
+    this.fixed = false
+    this.aimPlan(true)
+  }
+  turn() { const p = this.plans; if (p && !WORK[p.kind].line) { p.turn = ((p.turn + 1) & 3) as Turn; this.aimPlan(true) } }
+  /** put it down where it stands, for the thumb's button */
+  place() { if (this.plans) { this.aimPlan(true); this.lay(false) } }
+
+  private front = { x: 0, z: 0 }
+  /** the ground so far before the chieftain */
+  private ahead(d: number) { const h = this.sim.s.self; this.front.x = h.x + Math.sin(h.face) * d; this.front.z = h.z + Math.cos(h.face) * d; return this.front }
+
+  /** Where the plan stands now, and whether it may. Asked every frame, answered anew only when something has moved. */
+  private aimPlan(now = false) {
+    const p = this.plans, { w, s } = this.sim, g = w.grid
+    if (!p) return
+    const h = s.self, i = WORK[p.kind]
+    if (this.input.pointing) this.set(p, this.input.spot)
+    else {
+      // a finger has put it somewhere; when he has walked off it comes along again, before him
+      if (this.fixed && Math.hypot(p.x - h.x, p.z - h.z) > 26) this.fixed = false
+      if (!this.fixed && !p.from) this.set(p, this.ahead(3 + Math.max(i.w, i.d)))
+    }
+    const key = `${p.x} ${p.z} ${p.turn} ${p.from ? p.from.x + ',' + p.from.z : ''}`
+    if (!now && key === this.planKey && this.planT > 0) return
+    this.planKey = key; this.planT = 0.25
+    if (!i.line) { p.n = 1; p.ok = w.town.can(p.kind) && g.fits(p.kind, p.x, p.z, p.turn); return }
+    let n = 0
+    const a = p.from ?? p
+    for (const c of cellLine(g.cx(a.x), g.cz(a.z), g.cx(p.x), g.cz(p.z))) {
+      const old = g.at[c] >= 0 ? w.town.get(g.at[c]) : null
+      // over what stands the same line lays the next level
+      if (old ? old.kind === p.kind && old.level < i.cost.length : g.fits(p.kind, g.wx(c % N), g.wz((c / N) | 0), 0)) n++
+    }
+    p.n = n; p.ok = n > 0
+  }
+  private set(p: Plan, at: { x: number; z: number }) { const c = this.sim.w.grid.cover(p.kind, at.x, at.z, p.turn); p.x = c.x; p.z = c.z }
+  private lay(more: boolean) {
+    const p = this.plans
+    if (!p) return
+    if (WORK[p.kind].line) {
+      const a = p.from ?? p
+      p.from = null
+      // the wall stays in hand: one side is hardly ever enough
+      this.sim.line(p.kind, a.x, a.z, p.x, p.z)
+      this.planT = 0
+    } else if (this.sim.build(p.kind, p.x, p.z, p.turn)) { if (more && this.sim.w.town.can(p.kind)) this.planT = 0; else this.plans = null }
+  }
+
+  // ---- the left button and the finger on the world
+
+  /** nobody of theirs within r of him */
+  private calm(r = ALARM) { const { s, w } = this.sim, h = s.self; return s.foes.n === 0 || w.army.nearest(h.x, h.z, r) < 0 }
+  private press(at: Spot, shift: boolean): boolean {
+    const p = this.plans
+    if (p) {
+      this.set(p, at); this.fixed = true
+      if (WORK[p.kind].line) { p.from = { x: p.x, z: p.z }; this.aimPlan(true) } else if (this.input.touching) this.aimPlan(true); else { this.aimPlan(true); this.lay(shift) }
+      return true
+    }
+    const { s } = this.sim, h = s.self
+    if (h.down > 0 || !this.calm()) return false
+    if (at.mate) {
+      const m = s.mates.find(q => q.id === at.mate)!, far = Math.hypot(m.x - h.x, m.z - h.z) > HEAR
+      // our own hear him from anywhere, a stranger one has to walk up to
+      if (far && m.state !== 'theo') this.sim.w.say({ t: 'khong', why: 'xa' }); else this.speak(at.mate)
+      return true
+    }
+    if (at.work >= 0) { if (at.work === this.house.id) this.open(-1); else this.open(at.work); return true }
+    if (this.house.id >= 0 || this.guest) { this.house.id = -1; this.guest = null; return true }
+    return false
+  }
+  private drag(at: Spot) { const p = this.plans; if (p && (p.from || this.input.touching)) { this.set(p, at); this.fixed = true; this.aimPlan() } }
+  private lift(at: Spot, shift: boolean) {
+    const p = this.plans
+    if (!p) return
+    this.set(p, at)
+    this.aimPlan(true)
+    // under a finger one does not see where the line ends: there it waits for the button
+    if (p.from && !this.input.touching) this.lay(shift)
+  }
+  private cancel() {
+    const p = this.plans
+    if (p?.from) { p.from = null; this.planT = 0; return true }
+    if (p) { this.plans = null; this.sound.ui('dong'); return true }
+    if (this.house.id >= 0 || this.guest) { this.house.id = -1; this.guest = null; this.sound.ui('dong'); return true }
+    return false
+  }
+
+  // ---- boards and talks
+
+  opened() { return this.house.id }
+  open(id: number) {
+    const h = this.sim.s.self
+    if (id >= 0 && !this.sim.w.town.get(id)) id = -1
+    if (id >= 0) { this.sound.ui('mo'); this.plans = null; this.guest = null }
+    this.house = { id, x: h.x, z: h.z }
+  }
+  talking() { return this.guest }
+  talk(h: HeroId | null) { this.guest = h; if (h) { this.house.id = -1; this.plans = null } }
+  /** He turns to a general. A stranger says who he is, a friend a word in passing; what is given and promised is a matter of the answer (ui/talk.ts). */
+  private speak(id: HeroId) {
+    if (this.guest === id) return
+    this.sound.ui('mo')
+    this.talk(id)
+    if (this.sim.w.band.mate(id).state !== 'gap') this.sim.w.band.talk(id)
+  }
+
+  /** What E would do here. Nothing is offered while the hands are full. */
+  near(): Near | null {
+    if (this.now !== 'choi' || this.plans) return null
+    const n = this.sim.near()
+    // in a fight nobody wants to look at a house, and the word for it would stand in the way
+    if (n && (n.kind === 'nha' || n.kind === 'tuong' || n.kind === 'gom') && !this.calm(n.kind === 'gom' ? CLOSE : ALARM)) return null
+    // the board of that house is open already, and so is the talk
+    if (n && ((n.kind === 'nha' && n.id === this.house.id) || (n.kind === 'tuong' && n.hero === this.guest))) return null
+    return n
+  }
+  use() {
+    if (!this.input.live) return
+    if (this.plans) { this.place(); return }
+    // while a board or a talk is open the interface has E for itself; the thumb's button may still get here
+    if (this.house.id >= 0 || this.guest) return
+    const n = this.near()
+    if (!n) return
+    if (n.kind === 'tuong' && n.hero) this.speak(n.hero)
+    else if (n.kind === 'nha') this.open(n.id)
+    else this.sim.use()
+  }
+  /** E is still down: whatever can go on by itself does, the rest wants to be asked for */
+  private goOn() {
+    if (!this.input.live || this.plans || this.house.id >= 0 || this.guest) return
+    const n = this.sim.near()
+    if (n && !n.no && ((n.kind === 'gom' && this.calm(CLOSE)) || n.kind === 'xac' || n.kind === 'sua' || n.kind === 'thieu')) this.sim.use()
+  }
+
+  /** The thick of them within reach of a throw, or the ground before him. */
+  private best(key: 0 | 1 | 2, out: { x: number; z: number }) {
+    const { s, w } = this.sim, h = s.self, id = h.keys[key], k = w.me.skills().find(q => q.id === id), r = k?.r || 4, f = s.foes
+    const p = this.ahead(6); out.x = p.x; out.z = p.z
+    let top = 0, seen = 0
+    w.army.each(h.x, h.z, 18, i => {
+      // a few dozen of them speak for all
+      if (seen++ % 7 && seen > 40) return
+      const n = w.army.count(f.x[i], f.z[i], r) - Math.hypot(f.x[i] - h.x, f.z[i] - h.z) * 0.05
+      if (n > top) { top = n; out.x = f.x[i]; out.z = f.z[i] }
+      return seen > 400
+    })
+  }
+
+  // ---- time
+
+  private on(e: Ev) {
+    if (e.t === 'pha') {
+      if (e.phase === 'sang') this.keep()
+      else if (e.phase === 'giac' || e.phase === 'dem') { this.house.id = -1; this.guest = null }
+      else if (e.phase === 'thang') { this.plans = null; this.view.setShot('thang'); this.end = 'thang'; this.endT = 1.6; store.drop('ban-luu') }
+      else if (e.phase === 'thua') { this.plans = null; this.house.id = -1; this.guest = null; this.view.setShot('thua'); this.end = 'thua'; this.endT = 3.6; this.slow = 1.4 }
+    } else if (e.t === 'chet') { if (isBoss(e.kind)) this.slow = 1.6; else if (e.mine) this.hold(0.045) }
+    else if (e.t === 'trung') { if (e.mine && (e.crit || e.kind === 'sung' || e.kind === 'noThan')) this.hold(0.035) }
+    else if (e.t === 'bossDen') this.slow = Math.max(this.slow, 1.5)
+  }
+  private hold(sec: number) { if (this.stopT > 0) return; this.stop = sec; this.stopT = BREATHE }
+
+  /** One frame, dt in seconds of real time. */
+  frame(dt: number) {
+    const { sim, view } = this, { s, w } = sim, still = STILL.includes(this.now)
+    this.input.update(dt)
+    const i = w.input, h = this.input
+    i.mx = h.go.x; i.mz = h.go.z
+    i.fire = h.firing && !this.plans
+    i.hasAim = h.live && h.pointing
+    if (i.hasAim) { i.aimX = h.spot.x; i.aimZ = h.spot.z }
+
+    this.slow = Math.max(0, this.slow - dt); this.stopT -= dt; this.planT -= dt
+    this.pace = damp(this.pace, this.slow > 0 ? 0.3 : 1, this.slow > 0 ? 30 : 5, dt)
+    const held = this.stop > 0
+    this.stop = Math.max(0, this.stop - dt)
+    const t = still ? 0 : dt * this.pace * (held ? 0.12 : 1)
+    this.owed += t
+    for (let n = 0; this.owed >= STEP; n++) {
+      if (n === MOST) { this.owed = 0; break }
+      sim.step(STEP); this.owed -= STEP
+    }
+    const evs = sim.drain()
+    for (let k = 0; k < evs.length; k++) {
+      const e = evs[k]
+      view.on(e)
+      // the citadel behind the title goes about its day in silence
+      if (this.now === 'mo') continue
+      this.on(e); this.ui.on(e); this.sound.on(e); this.guide.on(e)
+    }
+    if (this.endT > 0 && (this.endT -= dt) <= 0) this.show(this.end)
+    if (this.now === 'choi') { this.boards(); this.aimPlan(); this.guide.update(dt) }
+
+    view.plan = this.plans; view.opened = this.house.id; view.talking = this.guest
+    // a picture that stands still does not need sixty frames a second
+    if (!still || this.skip++ % 6 === 0) view.update(t, still ? 0 : dt)
+    this.ui.update(dt)
+    this.sound.update(dt, w, view.rig)
+    this.pacer.tick(this.gap, this.settings.quality === 'auto' && !still && !document.hidden)
+  }
+
+  /** a board closes when its building is gone or he has walked away from it, a talk when they can no longer hear each other */
+  private boards() {
+    const o = this.house, { s, w } = this.sim, h = s.self
+    if (o.id >= 0 && (h.down > 0 || !w.town.get(o.id) || Math.hypot(h.x - o.x, h.z - o.z) > AWAY)) o.id = -1
+    if (this.guest) { const m = w.band.mate(this.guest); if (h.down > 0 || m.state === 'nga' || (m.state !== 'theo' && Math.hypot(m.x - h.x, m.z - h.z) > HEAR + 1)) this.guest = null }
+    if (this.plans && h.down > 0) this.plans = null
+  }
+
+  /** Everything that takes time is done here, behind the waiting page, so that nothing has to be made while somebody is playing. */
+  async ready(breathe: () => Promise<unknown>, period: number) {
+    this.pacer.period = period
+    this.sound.prepare()
+    for (const _ of this.view.build()) await breathe()
+    this.ui.warm()
+    await breathe()
+    await this.view.stage.warm()
+    await this.rehearse(breathe)
+  }
+
+  /**
+   * A few moments of day, dusk and night, played behind the waiting page. Browser and card get their own drawing of a
+   * thing ready the first time they see it, and stand still while they do; better here than in the first fight.
+   */
+  private async rehearse(breathe: () => Promise<unknown>) {
+    const until = performance.now() + 5500
+    const run = async (n: number, dt: number) => {
+      for (let i = 0; i < n && performance.now() < until; i++) {
+        this.frame(dt)
+        await new Promise<void>(r => { requestAnimationFrame(() => r()); setTimeout(r, 120) })
+      }
+    }
+    store.deaf = true
+    try {
+      await run(2, 0.02)
+      this.startAt(8); await breathe()
+      const { s, w } = this.sim, h = s.self
+      await run(4, 0.05)
+      this.choose('choiNo'); await run(2, 0.05); this.choose(null)
+      this.open(s.works[0].id); await run(2, 0.05); this.open(-1)
+      this.talk('caoLo'); await run(2, 0.05); this.talk(null)
+      this.sim.horn(); await run(6, 0.05)
+      // some of everybody before the gate, the three generals among them, and one of every kind lying down
+      for (const [i, k] of (['bo', 'cung', 'ky', 'khien', 'xe', 'nem', 'phap', 'toaDo', 'oMaNhi', 'thoatHoan'] as const).entries()) { w.army.spawn(k, isBoss(k) ? 1 : 6, h.x - 12 + i * 2.6, h.z + 9, 2); w.dead.fall(k, h.x - 12 + i * 2.6, h.z + 6, 0) }
+      w.army.blast(h.x, h.z + 9, 6, 60, 'phao', true, 1)
+      await run(26, 0.07)
+      s.phase = 'chieu'; s.t = 0; s.left = 9; w.say({ t: 'pha', phase: 'chieu', day: s.day }); await run(4, 0.07)
+      s.phase = 'dem'; s.t = 0; s.left = 40; w.say({ t: 'pha', phase: 'dem', day: s.day })
+      for (const [i, k] of (['xac', 'xacKy', 'xacGiap', 'xacKhong'] as const).entries()) w.army.spawn(k, k === 'xacKhong' ? 1 : 6, h.x - 6 + i * 4, h.z + 10, 2)
+      await run(14, 0.1)
+      // the wave of night has gone over the edge of the land, and later that of the day: the light is worked out in another way before and after
+      s.t = 4.4; await run(8, 0.1)
+      s.phase = 'rangDong'; s.t = 0; s.left = 6; w.army.rout('chay'); w.say({ t: 'pha', phase: 'rangDong', day: s.day }); await run(6, 0.1)
+      s.t = 4.6; await run(4, 0.1)
+      for (const q of ['cay', 'tuong', 'dung'] as const) { this.show(q); await run(1, 0.02) }
+    } finally { this.toTitle(); store.deaf = false }
+    await run(2, 0.02)
+  }
+
+  run() {
+    this.sound.greet()
+    const loop = (now: number) => {
+      requestAnimationFrame(loop)
+      const dt = this.last ? clamp((now - this.last) / 1000, 0, 0.1) : 0.016
+      this.gap = this.last ? now - this.last : 16
+      this.last = now
+      this.frame(dt)
+    }
+    requestAnimationFrame(loop)
+  }
+}

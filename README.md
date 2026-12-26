@@ -54,6 +54,8 @@ Shader sai thì game chỉ đen màn hình chứ không báo gì, để trang m�
 
 Con số cân bằng nằm ở `src/core/data.ts` và `src/sim/nights.ts`. Làng dựng sẵn và phần cả làng góp thêm sau một đêm thua nằm ở `src/sim/village.ts`. Đoạn phim mở đầu nằm ở `src/game/film.ts`. Ý tưởng và lý do nằm ở `docs/THIET-KE.md`.
 
+Kho này có hai game: Giữ Nước ở `index.html` và Loa Thành ở `loa.html` (mã trong `src/loa`, mô tả ở `docs/LOA-THANH.md`). Vercel đóng gói cả hai theo `vercel.json`: Giữ Nước ở trang đầu, Loa Thành ở `/loa.html`.
+
 Các công cụ thử nghiệm `.mjs` cần Chrome cài ở chỗ mặc định trên Windows; `loop.py` và `poem.py` cần Python, numpy và ffmpeg.
 
 Nhạc và giọng đọc làm bằng ElevenLabs. Phép Xích Trống Đồng lấy ý từ Eteru VFX của SunneV.

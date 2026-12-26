@@ -44,6 +44,7 @@ export class Menus {
     this.again = this.button(more, '', 'Bắt đầu', () => host.start())
     this.button(more, '', 'Cách chơi', () => this.enter('cach')).dataset.mo = 'cach'
     this.button(more, '', 'Cài đặt', () => this.enter('caidat')).dataset.mo = 'caidat'
+    if (import.meta.env.VITE_HOME) this.button(more, '', 'Đổi game', () => { location.href = './' })
 
     // ---- how to play
     howTo(kit, this.sheet(room('cach', 'tam'), 'Cách chơi', '', 'cach'))

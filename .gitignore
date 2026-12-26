@@ -4,6 +4,7 @@ dist
 dist-web
 dist-loa
 dist-loa-web
+dist-site
 
 # ảnh thử, video xuất ra
 .shots

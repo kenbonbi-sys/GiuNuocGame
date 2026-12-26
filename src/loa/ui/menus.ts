@@ -67,6 +67,7 @@ export class Menus implements UiPart {
     this.anew = this.button(more, '', 'Ván mới', () => host.start())
     this.button(more, '', 'Cách chơi', () => host.show('sach'))
     this.button(more, '', 'Cài đặt', () => { kit.tap('mo'); this.lay(true) })
+    if (import.meta.env.VITE_HOME) this.button(more, '', 'Đổi game', () => { location.href = './' })
 
     // ---- settings over the title, and beside the pause
     this.settings(this.sheet(room('caidat', 'mh-giua'), 'Cài đặt', 'mh-nho', () => this.lay(false)))

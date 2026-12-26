@@ -11,7 +11,7 @@ import { hasPic, pic, type LKit } from './kit.ts'
 import { Logo } from './title.ts'
 import { closer, keycap, sign } from './tree.ts'
 
-type Room = 'mo' | 'dung' | 'sach' | 'caidat' | 'thua' | 'thang'
+type Room = 'mo' | 'dung' | 'sach' | 'caidat' | 'ban' | 'thua' | 'thang'
 
 // ------------------------------------------------------------------ how to play: six small prints
 
@@ -40,12 +40,17 @@ export class Menus implements UiPart {
   private kit: LKit
   private rooms = {} as Record<Room, HTMLElement>
   private now: Screen | '' = ''
-  /** the settings lie on top of the title */
-  private top = false
+  /** what lies on top of the title or the pause: the settings, or the page about playing together */
+  private top: '' | 'caidat' | 'ban' = ''
+  private friend!: { say: (v: string) => void; line: HTMLElement; link: HTMLInputElement; copy: HTMLButtonElement; copied: (v: string) => void; send: HTMLButtonElement; go: HTMLButtonElement; goSay: (v: string) => void; out: HTMLButtonElement; outSay: (v: string) => void }
+  private seenTurn = -1
+  private ask: HTMLButtonElement[] = []
+  private pauseSay: (v: string) => void
   private logo = new Logo()
   private time = 0
   private main: { b: HTMLButtonElement; say: (v: string) => void; note: (v: string) => void }
   private anew: HTMLButtonElement
+  private anewSay: (v: string) => void
   private again: HTMLButtonElement
   private fresh: (() => void)[] = []
   private lost: { line: (v: string) => void; score: HTMLElement }
@@ -61,22 +66,26 @@ export class Menus implements UiPart {
     const mo = room('mo', 'mh-mo')
     mo.append(this.logo.cv)
     const nav = el('nav', 'mh-mo-nut', mo)
-    const b = this.button(nav, 'to', '', () => (host.saved() ? host.resume() : host.start()))
+    const b = this.button(nav, 'to', '', () => this.begin())
     this.main = { b, say: text(b.querySelector('span:not(.sk-bg)')!), note: text(el('small', '', b)) }
     const more = el('div', 'mh-mo-phu', nav)
-    this.anew = this.button(more, '', 'Ván mới', () => host.start())
+    this.anew = this.button(more, '', 'Ván mới', () => { if (host.room().invited) this.alone(); else host.start() })
+    this.ask.push(this.button(more, '', 'Chơi cùng bạn', () => this.invite()))
+    this.anewSay = text(this.anew.querySelector('span:not(.sk-bg)')!)
     this.button(more, '', 'Cách chơi', () => host.show('sach'))
-    this.button(more, '', 'Cài đặt', () => { kit.tap('mo'); this.lay(true) })
+    this.button(more, '', 'Cài đặt', () => { kit.tap('mo'); this.lay('caidat') })
     if (import.meta.env.VITE_HOME) this.button(more, '', 'Đổi game', () => { location.href = './' })
 
     // ---- settings over the title, and beside the pause
-    this.settings(this.sheet(room('caidat', 'mh-giua'), 'Cài đặt', 'mh-nho', () => this.lay(false)))
+    this.settings(this.sheet(room('caidat', 'mh-giua'), 'Cài đặt', 'mh-nho', () => this.lay('')))
+    this.together(this.sheet(room('ban', 'mh-giua'), 'Chơi cùng bạn', 'mh-nho mh-ban', () => this.lay('')))
     const dung = room('dung', 'mh-giua'), box = el('div', 'mh-to mh-dung', dung)
     kit.skins.add(box, sheet({ line: 3, inner: 4 }))
     const ways = el('nav', 'mh-loi-ra', box)
-    el('h2', 'fd', ways, 'Tạm dừng')
+    this.pauseSay = text(el('h2', 'fd', ways))
     this.button(ways, 'to', 'Chơi tiếp', () => host.show('choi'))
     this.button(ways, '', 'Cách chơi', () => host.show('sach'))
+    this.ask.push(this.button(ways, '', 'Mời bạn', () => this.invite()))
     this.again = this.button(ways, '', 'Chơi lại từ sáng nay', () => host.retry())
     this.button(ways, '', 'Về màn đầu', () => host.toTitle())
     this.settings(el('div', 'mh-chinh', box))
@@ -169,23 +178,81 @@ export class Menus implements UiPart {
 
   // ---- coming and going
 
-  private lay(on: boolean) {
+  private lay(on: '' | 'caidat' | 'ban') {
     if (!on && this.top) this.kit.tap('dong')
     this.top = on
     for (const f of this.fresh) f()
-    this.rooms.caidat.hidden = !on
-    this.rooms.mo.hidden = this.now !== 'mo' || on
+    this.rooms.caidat.hidden = on !== 'caidat'; this.rooms.ban.hidden = on !== 'ban'
+    for (const k of ['mo', 'dung'] as const) this.rooms[k].hidden = this.now !== k || !!on
+    if (on === 'ban') { this.seenTurn = -1; this.look() }
+    if (!on && this.now === 'mo') this.welcome()
+  }
+
+  // ---- playing together
+
+  private begin() { const { host } = this.kit; if (host.room().invited) { this.lay('ban'); host.enter() } else if (host.saved()) host.resume(); else host.start() }
+  /** he was sent a link, but would rather look around by himself first */
+  private alone() { const { host } = this.kit; host.leave(); if (host.saved()) host.resume(); else host.start() }
+  private invite() { this.kit.tap('mo'); this.lay('ban'); if (!this.kit.host.room().guest) this.kit.host.invite() }
+  /** the page is wanted from outside */
+  showFriend() { if (this.now === 'mo' || this.now === 'dung') this.lay('ban') }
+  private together(p: HTMLElement) {
+    const { kit } = this, { host } = kit
+    const line = el('p', 'mh-ban-cau fd', p), box = el('div', 'mh-ban-link', p), link = el('input', '', box)
+    line.setAttribute('role', 'status')
+    link.readOnly = true; link.setAttribute('aria-label', 'Link phòng')
+    link.addEventListener('focus', () => link.select())
+    const row = el('div', 'mh-ban-nut', p)
+    const copy = this.button(row, '', 'Chép link', async () => {
+      try { await navigator.clipboard.writeText(link.value) } catch { link.focus(); link.select(); document.execCommand('copy') }
+      this.friend.copied('Đã chép'); setTimeout(() => this.friend.copied('Chép link'), 1600)
+    })
+    const send = this.button(row, '', 'Gửi cho bạn', () => { navigator.share({ title: 'Loa Thành', text: 'Vào giữ thành cùng tôi', url: link.value }).catch(() => {}) })
+    const go = this.button(p, 'to', 'Vào thành', () => {
+      const r = host.room()
+      if (r.guest && r.state === 'hong') { if (r.invited) host.enter(); else this.lay('') } else if (this.now === 'dung') host.show('choi')
+      else if (host.saved()) host.resume(); else host.start()
+    })
+    const out = this.button(p, '', 'Đóng phòng', () => { host.leave(); this.lay('') })
+    const words = (b: HTMLElement) => text(b.querySelector('span:not(.sk-bg)')!)
+    this.friend = { say: text(line), line, link, copy, copied: words(copy), send, go, goSay: words(go), out, outSay: words(out) }
+  }
+  /** the page as the room is now */
+  private look() {
+    const r = this.kit.host.room(), f = this.friend
+    if (r.turn === this.seenTurn) return
+    this.seenTurn = r.turn
+    const why: Record<string, string> = { mang: 'Mạng đang trục trặc. Thử lại sau nhé.', khongCo: 'Phòng này đã đóng. Nhờ bạn gửi link mới nhé.', khongNoi: 'Mạng này không cho nối thẳng. Thử đổi sang wifi khác hoặc 4G.', day: 'Phòng đã đủ hai người.', cu: 'Hai máy đang mở hai bản khác nhau. Tải lại trang nhé.', dong: 'Chủ thành đã đóng phòng.' }
+    const own = !r.guest && (r.state === 'cho' || r.state === 'doi' || r.state === 'cung')
+    f.say(r.state === 'mo' ? 'Đang mở phòng…' : r.state === 'cho' ? 'Gửi link này cho bạn' : r.state === 'cung' ? 'Hai người đang ở trong thành'
+      : r.state === 'vao' ? (r.why === 'khongCo' ? 'Chủ thành chưa mở game. Đợi một chút nhé.' : 'Đang tìm đường vào thành…') : r.state === 'doi' ? (r.guest ? 'Chủ thành chưa mở cổng. Đợi một chút nhé.' : 'Bạn đã tới, đang đợi ngoài cổng') : r.state === 'hong' ? why[r.why] ?? '' : '')
+    f.link.parentElement!.hidden = !own; f.link.value = r.link
+    f.copy.parentElement!.hidden = !own; f.send.hidden = typeof navigator.share !== 'function'
+    f.go.hidden = !(own || r.state === 'hong') || (r.state === 'hong' && !r.guest)
+    f.goSay(r.state === 'hong' ? (r.invited ? 'Thử lại' : 'Đóng') : 'Vào thành')
+    f.out.hidden = r.state === 'khong' || r.state === 'hong' || r.state === 'mo'
+    f.outSay(r.guest ? 'Thôi, về màn đầu' : 'Đóng phòng')
+  }
+  /** the title: what its great button does */
+  private welcome() {
+    const { host } = this.kit, v = host.saved(), r = host.room()
+    if (r.invited) { this.main.say('Vào với bạn'); this.main.note(''); this.anew.hidden = false; this.anewSay('Chơi một mình') }
+    else { this.main.say(v ? 'Chơi tiếp' : 'Bắt đầu'); this.main.note(v ? `ngày ${v.day}` : ''); this.anew.hidden = !v; this.anewSay('Ván mới') }
+    this.ask[0].hidden = !r.able || r.invited
   }
   screen(s: Screen) {
     this.now = s
     for (const k in this.rooms) this.rooms[k as Room].hidden = k !== s
-    this.top = false
+    this.top = ''
+    const r = this.kit.host.room()
     if (s === 'mo') {
-      const v = this.kit.host.saved()
-      this.main.say(v ? 'Chơi tiếp' : 'Bắt đầu'); this.main.note(v ? `ngày ${v.day}` : '')
-      this.anew.hidden = !v
+      this.welcome()
       this.resize()
-    } else if (s === 'dung') for (const f of this.fresh) f()
+      // he waits at the gate until the other one opens it
+      if (r.guest && r.state === 'doi') this.lay('ban')
+    } else if (s === 'dung') { for (const f of this.fresh) f(); this.ask[1].hidden = !r.able || r.guest; this.again.hidden = r.guest
+      // with a friend in the game nothing stands still
+      this.pauseSay(r.state === 'cung' ? 'Bảng chọn' : 'Tạm dừng') }
     else if (s === 'thua') this.mourn()
     else if (s === 'thang') this.cheer()
     if (s === 'thua' || s === 'thang') replay(this.rooms[s], 'vao')
@@ -215,9 +282,9 @@ export class Menus implements UiPart {
   // ---- keyboard: arrows walk, Enter presses, Escape goes back
 
   key(e: KeyboardEvent): boolean {
-    const on = this.top ? this.rooms.caidat : this.rooms[this.now as Room]
+    const on = this.top ? this.rooms[this.top] : this.rooms[this.now as Room]
     if (!on) return false
-    if (e.code === 'Escape' && this.top) { this.lay(false); return true }
+    if (e.code === 'Escape' && this.top) { this.lay(''); return true }
     const at = document.activeElement as HTMLElement, list = [...on.querySelectorAll<HTMLElement>('button, input')].filter(n => !n.closest('[hidden]') && n.offsetParent), i = list.indexOf(at)
     const range = at instanceof HTMLInputElement, step = e.code === 'ArrowDown' || (e.code === 'ArrowRight' && !range) ? 1 : e.code === 'ArrowUp' || (e.code === 'ArrowLeft' && !range) ? -1 : 0
     if (step) {
@@ -240,6 +307,7 @@ export class Menus implements UiPart {
     this.logo.cut(two, Math.min(w, two ? 420 : w * 0.62) * dpr)
   }
   update(dt: number) {
+    if (this.top === 'ban') this.look()
     if (this.now !== 'mo' || this.top) return
     this.time += dt
     this.logo.draw(this.time)

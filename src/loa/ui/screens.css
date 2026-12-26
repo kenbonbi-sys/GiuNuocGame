@@ -43,6 +43,14 @@
 .mh-loi-ra { display: flex; flex-direction: column; gap: calc(9 * var(--u)) } .mh-loi-ra h2 { margin-bottom: calc(4 * var(--u)) } .mh-loi-ra .mh-nut.to { font-size: calc(30 * var(--u)) }
 .mh-chinh { border-left: 2px solid color-mix(in oklab, var(--ink) 34%, transparent); padding-left: calc(40 * var(--u)) }
 
+/* playing together */
+.mh-giua > .mh-ban { width: min(100%, calc(560 * var(--u) + 40px)) }
+.mh-ban .mh-to-than { display: grid; gap: calc(14 * var(--u)) }
+.mh-ban-cau { margin: 0; font-weight: 700; font-size: max(18px, calc(22 * var(--u))); line-height: 1.4; text-wrap: balance } .mh-ban-cau:empty { display: none }
+.mh-ban-link input { width: 100%; min-height: 46px; box-sizing: border-box; padding: 8px 12px; border: 2px solid var(--ink); border-radius: 0; background: color-mix(in oklab, #fff 40%, var(--paper)); color: var(--ink); font: 600 max(16px, calc(17 * var(--u)))/1.3 'Be Vietnam Pro', sans-serif; text-overflow: ellipsis; pointer-events: auto; user-select: all }
+.mh-ban-nut { display: flex; gap: calc(12 * var(--u)) } .mh-ban-nut .mh-nut { flex: 1 } .mh-ban .mh-nut:hover { transform: none } .mh-ban .mh-nut.to { font-size: max(24px, calc(30 * var(--u))) }
+.mh-ban [hidden] { display: none }
+
 /* ---------------------------------------------------------------- how to play */
 .mh-sau { display: grid; grid-template-columns: repeat(3, minmax(0, calc(312 * var(--u)))); gap: calc(18 * var(--u)) calc(26 * var(--u)) }
 .mh-tranh { position: relative; height: calc(168 * var(--u)); overflow: hidden; border: calc(2.6 * var(--u)) solid var(--ink) }
@@ -164,7 +172,7 @@
 
 /* ---------------------------------------------------------------- a telephone upright */
 .doc .mh-nut.to { font-size: 31px } .doc h2 { font-size: 29px }
-.mh.doc > .mh-mo { align-items: center; padding: calc(16px + var(--st)) 18px calc(20px + var(--sb)) } .doc .mh-logo { width: min(350px, 88vw, 46vh) } .doc .mh-mo-nut { width: 100%; max-width: 420px } .doc .mh-mo-phu { flex-direction: row; gap: 8px; margin-top: 10px } .doc .mh-mo-phu .mh-nut { width: auto; flex: 1; padding-inline: 4px; font-size: 17px }
+.mh.doc > .mh-mo { align-items: center; padding: calc(16px + var(--st)) 18px calc(20px + var(--sb)) } .doc .mh-logo { width: min(350px, 88vw, 46vh) } .doc .mh-mo-nut { width: 100%; max-width: 420px } .doc .mh-mo-phu { flex-flow: row wrap; gap: 8px; margin-top: 10px } .doc .mh-mo-phu .mh-nut { width: auto; flex: 1 1 30%; padding-inline: 8px; font-size: 16px }
 .doc .mh-giua { padding: calc(8px + var(--st)) 8px calc(8px + var(--sb)) } .doc .mh-giua > .mh-to { padding: 12px 18px 18px } .doc .mh-to > header { padding-right: 46px }
 .doc .mh-nho, .doc .mh-giua > .mh-dung, .doc .mh-sach { width: 100% }
 .doc .mh-dat { grid-template-columns: 104px 1fr; min-height: 52px } .doc .mh-chon { gap: 5px } .doc .mh-chon button { font-size: 14px }
@@ -195,7 +203,7 @@
 
 /* ---------------------------------------------------------------- a telephone on its side */
 .thap h2 { font-size: 25px } .thap .mh-nut { min-height: 44px; font-size: 16px; padding: 3px 12px 6px } .thap .mh-nut.to { padding: 5px 16px 9px; font-size: 27px }
-.mh.thap > .mh-mo { padding: calc(8px + var(--st)) calc(20px + var(--sr)) calc(12px + var(--sb)) calc(20px + var(--sl)) } .thap .mh-logo { width: min(500px, 60vw) } .thap .mh-mo-nut { width: 430px } .thap .mh-mo-nut > .mh-nut.to { width: 250px } .thap .mh-mo-phu { flex-direction: row; gap: 8px; margin-top: 8px } .thap .mh-mo-phu .mh-nut { width: auto; flex: 1; padding-inline: 6px }
+.mh.thap > .mh-mo { padding: calc(8px + var(--st)) calc(20px + var(--sr)) calc(12px + var(--sb)) calc(20px + var(--sl)) } .thap .mh-logo { width: min(500px, 60vw) } .thap .mh-mo-nut { width: 430px } .thap .mh-mo-nut > .mh-nut.to { width: 250px } .thap .mh-mo-phu { flex-direction: row; gap: 8px; margin-top: 8px; width: max-content; max-width: 92vw } .thap .mh-mo-phu .mh-nut { padding-inline: 16px } .thap .mh-mo-phu .mh-nut { width: auto; flex: 1; padding-inline: 6px }
 .thap .mh-giua { padding: calc(7px + var(--st)) calc(7px + var(--sr)) calc(7px + var(--sb)) calc(7px + var(--sl)) } .thap .mh-giua > .mh-to { padding: 7px 20px 13px } .thap .mh-dong { right: 5px; top: 3px } .thap .mh-to-than { margin-top: 3px }
 .thap .mh-dat { grid-template-columns: minmax(0, 116px) minmax(0, 262px); min-height: 48px; font-size: 14.5px } .thap .mh-giua > .mh-dung { grid-template-columns: minmax(0, 236px) minmax(0, auto); column-gap: 26px; padding: 12px 24px 16px } .thap .mh-loi-ra { gap: 7px } .thap .mh-loi-ra h2 { margin: 0; line-height: 1.2 } .thap .mh-chinh { padding-left: 24px } .thap .mh-loi-ra .mh-nut.to { font-size: 25px }
 .thap .mh-sau { grid-template-columns: repeat(3, minmax(0, 238px)); gap: 7px 17px } .thap .mh-tranh { height: 86px; --to: 1.2 } .thap .mh-tranh-ten { margin-top: 2px } .thap .mh-tranh-ten h3 { font-size: 17px; line-height: 1.3 } .thap .mh-sau p { font-size: 12.5px; line-height: 1.34 }

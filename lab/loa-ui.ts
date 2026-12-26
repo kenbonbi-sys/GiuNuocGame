@@ -50,6 +50,7 @@ const host: Host = {
   retry() { go('sang', { n: sim.s.day }) },
   goEndless() { sim.w.days.goEndless(); show('choi') },
   toTitle() { show('mo') },
+  room: () => ({ state: 'khong', guest: false, link: '', why: '', turn: 0, able: true, invited: false }), invite() {}, enter() {}, leave() {},
   plan: () => plan,
   choose(k) { plan = k ? { kind: k, turn: 0, x: 11, z: 13, ok: true, from: null, n: 1 } : null; if (k) opened = -1 },
   turn() { if (plan) plan.turn = ((plan.turn + 1) % 4) as 0 | 1 | 2 | 3 },

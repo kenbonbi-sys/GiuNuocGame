@@ -51,7 +51,7 @@ export class View implements ViewApi {
   private before = 0
   private lit: Lamp[] = []
   private litD = new Float32Array(MAX_LIGHTS + 2)
-  private near: Lamp[] = Array.from({ length: 2 }, () => ({ x: 0, y: 0, z: 0, r: 15, color: [1, 0.6, 0.25] as [number, number, number], power: 0.6 }))
+  private near: Lamp[] = Array.from({ length: 3 }, () => ({ x: 0, y: 0, z: 0, r: 15, color: [1, 0.6, 0.25] as [number, number, number], power: 0.6 }))
   private step = 0
   /** how far out the citadel reaches, for the shots of the whole of it */
   private span = 24
@@ -212,6 +212,7 @@ export class View implements ViewApi {
     const flick = sin(this.time * 9) * 0.03 + sin(this.time * 13.7) * 0.02, fire = this.works.fire(near[0])
     if (fire) { near[0].r = 13 + fire * 1.6; near[0].power = 0.62 + fire * 0.03 + flick + this.jolt * 0.5; L.push(near[0]) }
     if (this.shot !== 'tua') { const q = near[1]; q.x = people.x; q.y = people.y + 2.6; q.z = people.z + 0.6; q.r = 8.5; q.color[1] = 0.66; q.color[2] = 0.34; q.power = 0.55; L.push(q) }
+    if (people.other.on) { const q = near[2], m = people.other; q.x = m.x; q.y = m.y + 2.6; q.z = m.z + 0.6; q.r = 7.5; q.color[1] = 0.66; q.color[2] = 0.34; q.power = 0.5; L.push(q) }
     // the nearest of all others, in order, without a list being made
     const room = MAX_LIGHTS - L.length, { x, z } = this.rig
     let n = 0

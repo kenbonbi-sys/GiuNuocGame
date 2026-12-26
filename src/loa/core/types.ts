@@ -234,6 +234,8 @@ export interface Mate {
   level: number; xp: number; points: number; learnt: string[]
   /** follow the chieftain, hold a spot, help the village */
   order: 'theo' | 'giu' | 'lam'
+  /** the seat of the chieftain he follows; none = the first */
+  lead?: number
   postX: number; postZ: number
   x: number; y: number; z: number; face: number; speed: number
   hp: number; maxHp: number
@@ -243,6 +245,10 @@ export interface Mate {
 
 export type Weapon = 'tay' /* bare fists */ | 'riu' /* axe */ | 'no' /* crossbow */ | 'lienChau' /* repeating crossbow */ | 'hoaHo' /* fire lance */ | 'sung' /* hand cannon */
 export interface Self {
+  /** his seat in the crew: 0 whose game it is, 1 the friend who came to help */
+  who: number
+  /** the friend has left; he stands nowhere until he comes back */
+  gone?: boolean
   x: number; y: number; z: number; face: number; speed: number
   hp: number; maxHp: number
   /** seconds until up again; 0 = standing */
@@ -292,6 +298,8 @@ export interface State {
   /** the most that can be kept of each */
   room: number
   self: Self
+  /** the other chieftains, when friends play together */
+  pals: Self[]
   mates: Mate[]
   /** generals that can be with us at once (guest houses), and those that may follow */
   seats: number
@@ -318,11 +326,11 @@ export type ShotKind = 'no' | 'lienChau' | 'sung' | 'phao' | 'da' /* stone from 
 export type HitKind = 'dam' /* fist */ | 'riu' | 'no' | 'noThan' | 'sung' | 'phao' | 'da' | 'lua' | 'chong' | 'guom' /* sword of a general */ | 'chieu' /* skill */ | 'dash'
 
 /** Things that just happened; drained once a frame and handed to fx, ui and audio. With thousands on the field the rules may merge or thin out `trung` and `chet`. */
-export type Ev =
+export type Ev = (
   | { t: 'ban'; kind: ShotKind; x: number; y: number; z: number; tx: number; ty: number; tz: number; dur: number; mine?: boolean }
   | { t: 'phunLua'; x: number; y: number; z: number; dx: number; dz: number; r: number }
   | { t: 'trung'; kind: HitKind; x: number; y: number; z: number; dmg: number; r: number; crit: boolean; foe: number; mine: boolean; dx?: number; dz?: number }
-  | { t: 'chem'; who: HeroId | 'self' | 'foe'; x: number; y: number; z: number; face: number; r: number } // a swing of a blade or a fist
+  | { t: 'chem'; who: HeroId | 'self' | 'pal' | 'foe'; x: number; y: number; z: number; face: number; r: number } // a swing of a blade or a fist
   | { t: 'chet'; kind: FoeKind; x: number; y: number; z: number; mine: boolean; body: boolean }
   | { t: 'xacDay'; x: number; y: number; z: number; big: boolean }                 // a body gets up
   | { t: 'xacGom'; x: number; y: number; z: number; by: 1 | 2 | 3 }                // picked up
@@ -351,6 +359,7 @@ export type Ev =
   | { t: 'tuVa'; early: number }                                                   // the horn: come and try
   | { t: 'pha'; phase: Phase; day: number }
   | { t: 'khong'; why: 'thieu' | 'cho' | 'cung' | 'day' | 'diem' | 'hoi' | 'xa' | 'khac' } // refused: too poor, bad place, tool too soft, full, no points, not ready, too far, other
+) & { /** the seat of the chieftain it comes from */ by?: number }
 export type EvOf<K extends Ev['t']> = Extract<Ev, { t: K }>
 
 // ------------------------------------------------------------------ what the player can ask for
@@ -362,6 +371,8 @@ export interface Input {
   aimX: number; aimZ: number; hasAim: boolean
   /** the attack is held down */
   fire: boolean
+  /** plays with a finger: he fights by himself when somebody comes near */
+  touch?: boolean
 }
 
 export interface Commands {
@@ -525,8 +536,21 @@ export interface Days {
   step(dt: number): void
 }
 
+/** One chieftain with all that is his. */
+export interface Seat { self: Self; me: Me; input: Input }
+
 /** Everything the parts share. */
 export interface World {
+  /** All chieftains. `s.self`, `me` and `input` are those of the seat whose turn it is, so every rule written for one works for each. */
+  crew: Seat[]
+  /** whose turn it is; 0 except inside `as` */
+  turn: number
+  /** does something in the place of that chieftain */
+  as<T>(seat: number, f: () => T): T
+  /** the best number any of the chieftains has: for what belongs to the whole village */
+  best(s: Stat, base: number): number
+  /** the chieftain nearest to a spot, of those who are here */
+  close(x: number, z: number): Self
   s: State
   land: Land
   rng: Rng
@@ -582,6 +606,11 @@ export interface Host {
   readonly fps: number
   readonly touch: boolean
   project(x: number, y: number, z: number): { x: number; y: number; on: boolean }
+  /** playing with a friend: the room as it is, `turn` counts its changes; `invited` when the page was opened from a link */
+  room(): { state: 'khong' | 'mo' | 'cho' | 'cung' | 'vao' | 'doi' | 'hong'; guest: boolean; link: string; why: string; turn: number; able: boolean; invited: boolean }
+  invite(): void
+  enter(): void
+  leave(): void
 }
 
 /** One line of guidance. */

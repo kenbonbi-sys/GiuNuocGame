@@ -44,6 +44,8 @@ export interface Field {
   every: number; next: number; done: number
   /** how far it has come; the number of this sweep, so that it hits nobody twice */
   far: number; tag: number
+  /** the seat of the chieftain whose it is */
+  own: number
 }
 export interface Guns extends Fire { readonly fields: readonly Field[] }
 
@@ -55,10 +57,10 @@ export function makeFire(w: World): Guns {
 
   // ---------------------------------------------------------------- shots, in columns
 
-  const F = () => new Float32Array(CAP), kind = new Uint8Array(CAP), hits = new Uint8Array(CAP), runs = new Uint8Array(CAP), bits = new Uint8Array(CAP)
+  const F = () => new Float32Array(CAP), kind = new Uint8Array(CAP), hits = new Uint8Array(CAP), runs = new Uint8Array(CAP), bits = new Uint8Array(CAP), own = new Uint8Array(CAP)
   const px = F(), pz = F(), tx = F(), tz = F(), left = F(), dmg = F(), rad = F(), pierce = F(), ux = F(), uz = F(), far = F(), half = F()
   const foe = new Int32Array(CAP), tag = new Int32Array(CAP)
-  const cols = [kind, hits, runs, bits, px, pz, tx, tz, left, dmg, rad, pierce, ux, uz, far, half, foe, tag]
+  const cols = [kind, hits, runs, bits, own, px, pz, tx, tz, left, dmg, rad, pierce, ux, uz, far, half, foe, tag]
   const HITS: HitKind[] = ['no', 'sung', 'phao', 'da', 'noThan', 'chieu', 'lua']
   const MINE = 1, CRIT = 2, HOT = 4
   let n = 0, tags = 0, seen = 0
@@ -70,10 +72,10 @@ export function makeFire(w: World): Guns {
   const launch = (k: ShotKind, x: number, y: number, z: number, ax: number, ay: number, az: number, dur: number, d: number, r: number, mine: boolean) => {
     if (n >= CAP) return -1
     const i = n++, dx = ax - x, dz = az - z, l = Math.hypot(dx, dz) || 1
-    kind[i] = SHOT_NO[k]; hits[i] = HITS.indexOf(LANDS[k]); runs[i] = 0; bits[i] = mine ? MINE : 0
+    kind[i] = SHOT_NO[k]; hits[i] = HITS.indexOf(LANDS[k]); runs[i] = 0; bits[i] = mine ? MINE : 0; own[i] = w.turn
     px[i] = x; pz[i] = z; tx[i] = ax; tz[i] = az; left[i] = dur; dmg[i] = d; rad[i] = r; pierce[i] = 0; ux[i] = dx / l; uz[i] = dz / l; far[i] = 0; half[i] = 0.45; foe[i] = -1; tag[i] = 0
     // clouds of arrows: those nobody could make out are not told
-    if (k !== 'tenGiac' || (seen++ < SEEN && Math.hypot(ax - s.self.x, az - s.self.z) < 45)) w.say({ t: 'ban', kind: k, x, y, z, tx: ax, ty: ay, tz: az, dur, mine })
+    if (k !== 'tenGiac' || (seen++ < SEEN && (o => Math.hypot(ax - o.x, az - o.z) < 45)(w.close(ax, az)))) w.say({ t: 'ban', kind: k, x, y, z, tx: ax, ty: ay, tz: az, dur, mine })
     return i
   }
 
@@ -151,16 +153,21 @@ export function makeFire(w: World): Guns {
     return struck
   }
 
+  /** one of them flies on for a moment; true when it is spent */
+  const fly = (i: number, dt: number) => {
+    let over = false
+    if (runs[i]) {
+      const v = FLY[SHOTS[kind[i]]][0], l = Math.min(far[i], v * dt)
+      quota = pierce[i]; ac = (bits[i] & CRIT) > 0; along = kind[i] === SHOT_NO.noThan ? 2.5 : 0
+      pierce[i] -= rake(px[i], pz[i], ux[i], uz[i], l, half[i], dmg[i], HITS[hits[i]], (bits[i] & MINE) > 0, tag[i])
+      px[i] += ux[i] * l; pz[i] += uz[i] * l
+      over = (far[i] -= l) <= 0.01 || pierce[i] < 1
+    } else if ((left[i] -= dt) <= 0) over = arrive(i)
+    return over
+  }
   const flyAll = (dt: number) => {
     for (let i = 0; i < n;) {
-      let over = false
-      if (runs[i]) {
-        const v = FLY[SHOTS[kind[i]]][0], l = Math.min(far[i], v * dt)
-        quota = pierce[i]; ac = (bits[i] & CRIT) > 0; along = kind[i] === SHOT_NO.noThan ? 2.5 : 0
-        pierce[i] -= rake(px[i], pz[i], ux[i], uz[i], l, half[i], dmg[i], HITS[hits[i]], (bits[i] & MINE) > 0, tag[i])
-        px[i] += ux[i] * l; pz[i] += uz[i] * l
-        over = (far[i] -= l) <= 0.01 || pierce[i] < 1
-      } else if ((left[i] -= dt) <= 0) over = arrive(i)
+      const j = i, over = own[j] ? w.as(own[j], () => fly(j, dt)) : fly(j, dt)
       if (over) { n--; if (i !== n) for (const c of cols) c[i] = c[n] } else i++
     }
   }
@@ -261,7 +268,7 @@ export function makeFire(w: World): Guns {
   }
 
   const towers = (dt: number) => {
-    quickAll = w.me.stat('thapNhanh', 1); hardAll = w.me.stat('thapSat', 1)
+    quickAll = w.best('thapNhanh', 1); hardAll = w.best('thapSat', 1)
     // from the end, because worn spikes leave the list
     for (let j = s.works.length - 1; j >= 0; j--) {
       const b = s.works[j]
@@ -289,7 +296,7 @@ export function makeFire(w: World): Guns {
   const fields: Field[] = []
   let nextField = 1
   const add = (what: FieldKind, who: Field['who'], look: Skill['look'], x: number, z: number, r: number, power: number, dur: number, every: number): Field => {
-    const q: Field = { id: nextField++, what, who, look, x, z, dx: 0, dz: 1, r, len: 0, t: 0, dur, count: 1, power, every, next: 0, done: 0, far: 0, tag: ++tags }
+    const q: Field = { id: nextField++, what, who, look, x, z, dx: 0, dz: 1, r, len: 0, t: 0, dur, count: 1, power, every, next: 0, done: 0, far: 0, tag: ++tags, own: w.turn }
     fields.push(q)
     return q
   }
@@ -313,7 +320,7 @@ export function makeFire(w: World): Guns {
 
   const mend = (q: Field, share: number) => {
     const v = q.power * share
-    if (up('self') && Math.hypot(s.self.x - q.x, s.self.z - q.z) < q.r) s.self.hp = Math.min(s.self.maxHp, s.self.hp + v)
+    for (const { self: p } of w.crew) if (!p.gone && p.hp > 0 && p.down <= 0 && Math.hypot(p.x - q.x, p.z - q.z) < q.r) p.hp = Math.min(p.maxHp, p.hp + v)
     for (const m of s.mates) if (m.state === 'theo' && m.hp > 0 && Math.hypot(m.x - q.x, m.z - q.z) < q.r) m.hp = Math.min(m.maxHp, m.hp + v)
     let said = 0
     for (const b of s.works) {
@@ -502,7 +509,7 @@ export function makeFire(w: World): Guns {
       seen = 0
       towers(dt)
       flyAll(dt)
-      for (let i = fields.length - 1; i >= 0; i--) if (last(fields[i], dt)) fields.splice(i, 1)
+      for (let i = fields.length - 1; i >= 0; i--) { const q = fields[i]; if (q.own ? w.as(q.own, () => last(q, dt)) : last(q, dt)) fields.splice(i, 1) }
       // a game of one's own without the real army (tests of others) has no such end
       ranks().finish?.()
     },

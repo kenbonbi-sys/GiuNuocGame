@@ -17,8 +17,9 @@ export default defineConfig(({ command, mode }) => {
       assetsDir: 'nhac',
       chunkSizeWarningLimit: 20000,
       cssCodeSplit: false,
+      // all of the script in one piece: a part that is loaded later would not come along into the page
       // plain names, so that a new version replaces the old files; the script is written into the page, so it counts paths from there
-      rollupOptions: { ...(loa ? { input: 'loa.html' } : mode === 'home' ? { input: 'home.html' } : {}), ...(web ? { output: { entryFileNames: '[name].js', assetFileNames: 'nhac/[name][extname]' } } : {}) },
+      rollupOptions: { ...(loa ? { input: 'loa.html' } : mode === 'home' ? { input: 'home.html' } : {}), ...(web ? { output: { codeSplitting: false, entryFileNames: '[name].js', assetFileNames: 'nhac/[name][extname]' } } : {}) },
     },
     plugins: command === 'build' ? [viteSingleFile(web ? { useRecommendedBuildConfig: false } : undefined)]
       // on the website Giữ Nước lives at /giu-nuoc.html; here it is index.html

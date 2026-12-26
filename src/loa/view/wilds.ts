@@ -204,6 +204,7 @@ export class Wilds {
     let bd = 30, a = n.yaw
     const see = (x: number, z: number) => { const d = (n.x - x) ** 2 + (n.z - z) ** 2; if (d < bd) { bd = d; a = Math.atan2(n.x - x, n.z - z) } }
     see(w.s.self.x, w.s.self.z)
+    for (const p of w.s.pals) if (!p.gone) see(p.x, p.z)
     for (const v of w.s.folk) see(v.x, v.z)
     return a
   }

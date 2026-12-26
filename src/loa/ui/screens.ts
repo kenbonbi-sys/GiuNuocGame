@@ -20,7 +20,7 @@ import { SkillTree, strikeMedals } from './tree.ts'
 export { SIGNS, sign, skillSign } from './tree.ts'
 export { COIN, wishText } from './generals.ts'
 
-export type Screens = UiPart & { el: HTMLElement; key(e: KeyboardEvent): boolean; /** show the generals, this one first */ general(id: HeroId): void; warm(): void }
+export type Screens = UiPart & { el: HTMLElement; key(e: KeyboardEvent): boolean; /** show the generals, this one first */ general(id: HeroId): void; /** the page about playing together */ friend(): void; warm(): void }
 
 export function makeScreens(kit: LKit): Screens {
   const { host } = kit, box = el('div', 'mh')
@@ -99,6 +99,7 @@ export function makeScreens(kit: LKit): Screens {
       if (now === 'dung' && !e.repeat && (esc || e.code === 'KeyP')) { kit.tap('dong'); host.show('choi'); return true }
       return false
     },
+    friend() { menus.showFriend() },
     general(id) { first = id; host.show('tuong') },
     warm,
   }

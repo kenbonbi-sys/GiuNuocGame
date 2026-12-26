@@ -302,6 +302,11 @@ export class LoaUi implements UiPart {
     replay(this.no.n, 'lac')
   }
 
+  /** something about the friend, on the same ribbon as the news */
+  tell(v: string) { this.news.ribbon('ban', 'dan', v, 2.8, 8) }
+  /** the page about playing together comes up by itself: something went wrong */
+  askFriend() { this.screens.friend() }
+
   hint(h: Hint | null) {
     const r = this.ribbon
     r.n.hidden = !h

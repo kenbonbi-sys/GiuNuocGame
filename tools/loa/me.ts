@@ -8,6 +8,7 @@ import { Rng } from '../../src/core/math.ts'
 import { CHOP, FOE, NEXT_XP, NODE, ROOM, SELF, STEP, TOOL_COST, WEAPON, WORK } from '../../src/loa/core/data.ts'
 import { CELL, FOES, HALF, HEROES, N, RES } from '../../src/loa/core/types.ts'
 import type { Body, Cost, Ev, FoeKind, Foes, HitKind, Mate, Near, NodeKind, Skill, State, Stock, Talent, Wild, Work, WorkKind, World } from '../../src/loa/core/types.ts'
+import { alone } from './alone.ts'
 
 // parts of others that are not written yet are played by a few lines here
 const STAND_IN: Record<string, string> = {
@@ -39,14 +40,14 @@ function small() {
   const cap = 200, F = () => new Float32Array(cap), foes: Foes = { n: 0, cap, id: new Int32Array(cap), kind: new Uint8Array(cap), act: new Uint8Array(cap), x: F(), y: F(), z: F(), face: F(), speed: F(), hp: F(), maxHp: F(), age: F(), hurtT: F(), hitT: F(), slow: F(), burn: F(), seed: F() }
   const s: State = {
     seed: 1, phase: 'sang', day: 1, endless: false, t: 0, left: Infinity, length: Infinity, time: 0, stock: Object.fromEntries(RES.map(r => [r, 0])) as Stock, room: ROOM,
-    self: { x: 0, y: 0, z: 6, face: 0, speed: 0, hp: SELF.hp, maxHp: SELF.hp, down: 0, dash: 0, dashCd: 0, weapon: 'tay', owned: ['tay'], tool: 0, work: -1, sinceShot: 9, hurtT: 9, level: 1, xp: 0, points: 0, learnt: [], keys: ['', '', ''], cds: {}, load: [] },
-    mates: HEROES.map((id): Mate => ({ id, state: 'xa', done: 0, level: 1, xp: 0, points: 0, learnt: [], order: 'theo', postX: 0, postZ: 0, x: 100, y: 0, z: 100, face: 0, speed: 0, hp: 100, maxHp: 100, cd: 0, hitT: 9, hurtT: 9, skillT: 9 })),
+    self: { x: 0, y: 0, z: 6, face: 0, speed: 0, hp: SELF.hp, maxHp: SELF.hp, down: 0, dash: 0, dashCd: 0, weapon: 'tay', owned: ['tay'], tool: 0, who: 0, work: -1, sinceShot: 9, hurtT: 9, level: 1, xp: 0, points: 0, learnt: [], keys: ['', '', ''], cds: {}, load: [] },
+    pals: [], mates: HEROES.map((id): Mate => ({ id, state: 'xa', done: 0, level: 1, xp: 0, points: 0, learnt: [], order: 'theo', postX: 0, postZ: 0, x: 100, y: 0, z: 100, face: 0, speed: 0, hp: 100, maxHp: 100, cd: 0, hitT: 9, hurtT: 9, skillT: 9 })),
     seats: 2, folk: [], wilds: [], works: [], foes, chiefs: [], bodies: [], forecast: { day: 1, title: '', foes: [], gates: [], boss: null }, toCome: 0, killed: 0,
     report: { day: 1, killed: 0, gathered: 0, rose: 0, coins: 0, xp: 0, quiet: false, early: 0 }, open: ['loi'], marks: {},
   }
   let ids = 1
   const shots: unknown[] = [], lances: unknown[] = [], casts: Skill[] = []
-  const w = { s, rng: new Rng(3), input: { mx: 0, mz: 0, aimX: 0, aimZ: 0, hasAim: false, fire: false }, say: (e: Ev) => { evs.push(e) } } as unknown as World
+  const w = alone({ s, rng: new Rng(3), input: { mx: 0, mz: 0, aimX: 0, aimZ: 0, hasAim: false, fire: false }, say: (e: Ev) => { evs.push(e) } } as unknown as World)
   const y = (x: number) => (x < -60 ? -1.2 : 0.5)
   w.land = { y, slope: () => 0, open: (x: number, z: number) => Math.abs(x) < 120 && Math.abs(z) < 120, biomeAt: () => 'dong', camps: [], gates: [] } as unknown as World['land']
   const at = new Int32Array(N * N).fill(-1), c = (v: number) => Math.floor((v + HALF) / CELL)

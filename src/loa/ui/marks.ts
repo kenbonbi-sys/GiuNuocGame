@@ -12,7 +12,7 @@ import { icon, keycap, resIcon, type IconName } from './icons.ts'
 import type { LKit } from './kit.ts'
 import { wishDone } from './talk.ts'
 
-const INK = '#1a0c08', GOLD = '#ecc063', SON = '#d8331f', SHELL = '#ebe0c4', JADE = '#6ff0d4'
+const INK = '#1a0c08', GOLD = '#ecc063', SON = '#d8331f', SHELL = '#ebe0c4', JADE = '#6ff0d4', LEAF = '#9be08a'
 const SECTORS = 24, POOL = 40, GIANT = FOES.indexOf('xacKhong')
 /** how many of the foes are looked at in one count; the rest are taken to stand like them */
 const LOOK = 160
@@ -173,6 +173,13 @@ export class Marks {
       if (m.state !== 'theo' || m.hp >= m.maxHp * 0.99) continue
       const p = host.project(m.x, m.y + 2.7, m.z)
       if (p.on) this.bar(p.x, p.y, 34 * u, m.hp / m.maxHp, JADE, m.hurtT < 0.12)
+    }
+    for (const m of s.pals) {
+      if (m.gone) continue
+      const p = host.project(m.x, m.y + 2.9, m.z)
+      if (!p.on) { this.arrow(p.x - this.kit.w / 2, p.y - this.kit.h / 2, 1.1, 'Bạn', m.down > 0 ? SON : LEAF); continue }
+      if (m.hp < m.maxHp * 0.99) this.bar(p.x, p.y, 40 * u, m.hp / m.maxHp, LEAF, m.hurtT < 0.12)
+      this.word(p.x, p.y - 5 * u, 'Bạn', 15, LEAF)
     }
     for (const id of this.big) {
       const i = host.w.army.row(id)

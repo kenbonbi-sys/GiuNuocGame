@@ -32,7 +32,7 @@ export function risers(w: World): number {
 interface Riser { t: number; far: number; who: Body[] }
 
 /** `rise` is an extra for the sorcerers: this one gets up here and now. */
-export function makeDead(w: World): Dead & { rise(b: Body): boolean } {
+export function makeDead(w: World): Dead & { rise(b: Body): boolean; again(): void } {
   const { s } = w
   const drawers: Body[][] = Array.from({ length: M * M }, () => [])
   let known = 0, nextId = 1, owed = 0
@@ -66,7 +66,9 @@ export function makeDead(w: World): Dead & { rise(b: Body): boolean } {
     known = s.bodies.length
     return true
   }
-  const unload = (id: number) => { const l = s.self.load; if (l.includes(id)) s.self.load = l.filter(q => q !== id) }
+  const unload = (id: number) => { for (const { self: p } of w.crew) if (p.load.includes(id)) p.load = p.load.filter(q => q !== id) }
+  /** the chieftain who has it on his shoulder */
+  const bearer = (b: Body) => { for (const { self: p } of w.crew) if (p.load.includes(b.id)) return p; return s.self }
 
   /** gets up as what its kind gets up as; `n` in one body when it is a heap */
   const raise = (b: Body, kind: FoeKind, n: number, x: number, z: number) => {
@@ -96,6 +98,8 @@ export function makeDead(w: World): Dead & { rise(b: Body): boolean } {
 
   return {
     rise, drop,
+    /** for a list that was changed from outside, see net/far.ts */
+    again: refile,
 
     fall(kind, x, z, face) {
       // the walking dead leave nothing behind, they only drop what they had
@@ -144,7 +148,7 @@ export function makeDead(w: World): Dead & { rise(b: Body): boolean } {
         remove(b); unload(id)
       }
       if (!n) return 0
-      owed += worth * (level ? PYRE[level - 1] : BARE) * w.me.stat('tien', 1) * (1 + EARLY * s.report.early)
+      owed += worth * (level ? PYRE[level - 1] : BARE) * w.best('tien', 1) * (1 + EARLY * s.report.early)
       const coins = Math.floor(owed + 1e-6)
       owed -= coins
       if (coins) w.town.gain('tien', coins)
@@ -159,10 +163,10 @@ export function makeDead(w: World): Dead & { rise(b: Body): boolean } {
       // nobody walks about with a dead man on the shoulder at night
       let k = 0
       for (const b of s.bodies) if (b.by) {
-        const mine = b.by === 1, a = k++ * 2.4
-        drop(b, (mine ? s.self.x : b.x) + Math.sin(a) * 0.9, (mine ? s.self.z : b.z) + Math.cos(a) * 0.9)
+        const at = b.by === 1 ? bearer(b) : b, a = k++ * 2.4
+        drop(b, at.x + Math.sin(a) * 0.9, at.z + Math.cos(a) * 0.9)
       }
-      s.self.load = []
+      for (const { self: p } of w.crew) p.load = []
       const by = shrines(w), up = s.bodies.filter(b => FOE[b.kind].rises && !held(b, by)), free = new Set(up)
       const around = (b: Body) => {
         const out: Body[] = []
@@ -194,7 +198,7 @@ export function makeDead(w: World): Dead & { rise(b: Body): boolean } {
       if (s.bodies.length !== known) refile()
       for (const b of s.bodies) {
         b.t += dt
-        if (b.by === 1) { b.x = s.self.x; b.z = s.self.z; b.y = s.self.y }
+        if (b.by === 1) { const p = bearer(b); b.x = p.x; b.z = p.z; b.y = p.y }
       }
       if (!awake) return
       if (s.phase !== 'dem') { awake = false; queue = []; qi = 0; return }

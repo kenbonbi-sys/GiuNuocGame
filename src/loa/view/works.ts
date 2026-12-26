@@ -152,7 +152,7 @@ export class Works {
   /** a friend at the gate, and no foe */
   private friends(w: World, b: Work) {
     const s = w.s, near = (x: number, z: number) => (x - b.x) ** 2 + (z - b.z) ** 2 < 22
-    let any = near(s.self.x, s.self.z)
+    let any = near(s.self.x, s.self.z) || s.pals.some(p => !p.gone && near(p.x, p.z))
     for (let i = 0; i < s.mates.length && !any; i++) { const m = s.mates[i]; any = (m.state === 'theo' || m.state === 'nga') && near(m.x, m.z) }
     for (let i = 0; i < s.folk.length && !any; i++) any = near(s.folk[i].x, s.folk[i].z)
     return any && (s.foes.n === 0 || w.army.nearest(b.x, b.z, 6) < 0)

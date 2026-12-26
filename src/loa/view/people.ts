@@ -1,13 +1,14 @@
 /** Our own: the chieftain, the generals, the villagers, and what all of them carry. */
 import * as THREE from 'three'
 import { Geo } from '../../render/geo.ts'
+import { pal } from '../../render/palette.ts'
 import { Sight } from '../../render/sight.ts'
 import { clamp, smooth } from '../../core/math.ts'
 import { makeHero, type AnyHero } from '../../models/hero.ts'
 import { bundleModel, villagerModel } from '../../models/world.ts'
 import type { Res as OldRes } from '../../core/types.ts'
 import { CHOP, NODE } from '../core/data.ts'
-import { HEROES, WATER, type HeroId, type Mate, type Res, type World } from '../core/types.ts'
+import { HEROES, WATER, type HeroId, type Mate, type Res, type Self, type World } from '../core/types.ts'
 import { heroModel } from '../models/heroes.ts'
 import { swingAt, type Swing } from '../models/figure.ts'
 import { Pool, Pools, STILL, Walkers, later, type Beat } from './crowd.ts'
@@ -41,22 +42,32 @@ function stretcher(): THREE.BufferGeometry {
   return g.build()
 }
 
+const plainHero = (): AnyHero => ({ x: 0, y: 0, z: 0, face: 0, speed: 0, hp: 1, maxHp: 1, down: 0, dash: 0, dashCd: 0, weapon: 'tay', wade: 0, gather: -1, sinceShot: 9, hurtT: 9, tool: 0, alert: false, chopT: undefined, beat: CHOP, pluck: false, onFoot: true })
+/** red lacquer and red cloth of the one are green on the other, so that nobody mixes them up from far away */
+const DYE = new Map([[pal.son, pal.xanhLa], [pal.sonSam, pal.laSam]])
+
 export class People {
   /** where the chieftain is drawn: between two steps of the rules */
-  x = 0; y = 0; z = 6
+  x = 0; y = 0; z = 6; face = 0
   private hero = makeHero({ bare: true })
-  private h: AnyHero = { x: 0, y: 0, z: 0, face: 0, speed: 0, hp: 1, maxHp: 1, down: 0, dash: 0, dashCd: 0, weapon: 'tay', wade: 0, gather: -1, sinceShot: 9, hurtT: 9, tool: 0, alert: false, chopT: undefined, beat: CHOP, pluck: false, onFoot: true }
-  private me = new Walkers(1)
+  /** the friend who plays along, in green; made when he comes for the first time */
+  private pal: ReturnType<typeof makeHero> | null = null
+  private scene: THREE.Scene
+  readonly other = { on: false, x: 0, y: 0, z: 0 }
+  private h2 = plainHero()
+  private h: AnyHero = plainHero()
+  private me = new Walkers(2)
   private men = new Walkers(HEROES.length)
   private folk = new Walkers(256)
   private pools: Pools<string>
   private pace = new Map<string, number>()
   private sw: Swing = { x: 0, y: 0, z: 0, push: 0 }
   /** the wild thing he is working on, so that it is not looked for every frame */
-  private job = -1
-  private jobAt = -1
+  private job = [-1, -1]
+  private jobAt = [-1, -1]
 
   constructor(scene: THREE.Scene) {
+    this.scene = scene
     scene.add(this.hero.group)
     this.pools = new Pools(k => {
       const [what, id] = k.split('-')
@@ -76,12 +87,14 @@ export class People {
     this.hero.build(); yield 'thuLinh'
   }
 
-  clear() { this.me.forget(); this.men.forget(); this.folk.forget(); this.job = -1 }
+  clear() { this.me.forget(); this.men.forget(); this.folk.forget(); this.job[0] = this.job[1] = -1 }
 
   /** `lead`: is the chieftain in the picture? Not in the title */
   sync(w: World, beat: Beat, dt: number, time: number, night: number, lead: boolean) {
     this.pools.begin()
-    this.self(w, dt, time, night, lead)
+    this.other.on = false
+    this.self(w, w.s.self, 0, dt, time, night, lead)
+    this.friend(w, beat, dt, time, night, lead)
     for (let i = 0; i < w.s.mates.length; i++) this.mate(w, w.s.mates[i], i, beat, dt, time)
     this.village(w, beat, dt, time)
     this.pools.end()
@@ -93,29 +106,51 @@ export class People {
   track(w: World, beat: Beat) {
     const m = w.s.self, q = this.me
     q.at(0, 0, m.x, m.y, m.z, m.face, beat)
-    this.x = q.x; this.y = q.y; this.z = q.z
+    this.x = q.x; this.y = q.y; this.z = q.z; this.face = q.face
   }
-  private self(w: World, dt: number, time: number, night: number, lead: boolean) {
-    const s = w.s, m = s.self, h = this.h, q = this.me, late = later(s)
-    this.hero.group.visible = lead
+  private friend(w: World, beat: Beat, dt: number, time: number, night: number, lead: boolean) {
+    const m = w.s.pals[0], q = this.me
+    if (!m || m.gone || !lead) { if (this.pal) this.pal.group.visible = false; return }
+    if (!this.pal) {
+      const p = (this.pal = makeHero({ bare: true })), done = new Set<THREE.BufferGeometry>()
+      p.group.traverse(o => {
+        const g = (o as THREE.Mesh).geometry, a = g?.attributes.aPal
+        if (!a || done.has(g)) return
+        done.add(g)
+        for (let i = 0; i < a.count; i++) { const k = DYE.get(a.getX(i)); if (k !== undefined) a.setX(i, k) }
+        a.needsUpdate = true
+      })
+      p.build(); this.scene.add(p.group)
+    }
+    q.at(1, m.who, m.x, m.y, m.z, m.face, beat)
+    const o = this.other
+    o.on = true; o.x = q.x; o.y = q.y; o.z = q.z
+    this.self(w, m, 1, dt, time, night, true)
+  }
+  /** one of the two chieftains; `n` 1 is the friend, and the walker has been put where he is */
+  private self(w: World, m: Self, n: 0 | 1, dt: number, time: number, night: number, lead: boolean) {
+    const s = w.s, h = n ? this.h2 : this.h, q = this.me, late = later(s), hero = n ? this.pal! : this.hero
+    hero.group.visible = lead
     if (!lead) return
+    // the walker holds only the last one asked for
+    if (!n) { q.x = this.x; q.y = this.y; q.z = this.z; q.face = this.face }
     h.x = q.x; h.y = q.y; h.z = q.z; h.face = q.face; h.speed = late ? 0 : m.speed; h.hp = m.hp; h.maxHp = m.maxHp; h.down = m.down; h.dash = m.dash; h.dashCd = m.dashCd
     h.weapon = m.weapon; h.sinceShot = m.sinceShot + late; h.hurtT = m.hurtT + late; h.tool = m.tool; h.wade = max(0, WATER - m.y); h.gather = m.work
     // weapon in hand while anybody is about who means us harm
     h.alert = s.phase === 'giac' || s.foes.n > 0
     h.onFoot = !s.marks.ngua
     if (m.work >= 0) {
-      if (this.job !== m.work || s.wilds[this.jobAt]?.id !== m.work) { this.job = m.work; this.jobAt = s.wilds.findIndex(o => o.id === m.work) }
-      const o = s.wilds[this.jobAt], loose = !!o && NODE[o.kind].need === 0
+      if (this.job[n] !== m.work || s.wilds[this.jobAt[n]]?.id !== m.work) { this.job[n] = m.work; this.jobAt[n] = s.wilds.findIndex(o => o.id === m.work) }
+      const o = s.wilds[this.jobAt[n]], loose = !!o && NODE[o.kind].need === 0
       h.pluck = loose; h.beat = loose ? PLUCK : CHOP; h.chopT = o ? o.hitT : undefined
     } else h.chopT = undefined
     // his cloak is worked out from speeds, and there are none in no time at all
-    this.hero.update(max(dt, 1e-4), h, night)
-    const n = m.load.length
-    if (!n || m.down > 0) return
+    hero.update(max(dt, 1e-4), h, night)
+    const many = m.load.length
+    if (!many || m.down > 0) return
     // one on each shoulder, the others across them
     const sn = sin(q.face), cs = cos(q.face), bob = 0.035 * abs(sin(time * 9)) * min(1, m.speed)
-    for (let i = 0; i < n; i++) {
+    for (let i = 0; i < many; i++) {
       const across = i >= 2, x = across ? 0 : i ? -0.45 : 0.45, y = across ? 1.98 + (i - 2) * 0.36 : 1.66, z = -0.22
       this.pools.get('mat-0').put(q.x + x * cs + z * sn, q.y + y + bob, q.z - x * sn + z * cs, q.face + (across ? PI / 2 : 0), 1, 1, 1, 0, i, STILL, 0, across ? 0 : 0.1)
     }

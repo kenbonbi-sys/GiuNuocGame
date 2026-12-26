@@ -81,7 +81,9 @@ export function makeBand(w: World): Band {
   const out: Mate[] = []
   let hush = 0, slow = 0, chat = 20, phase = s.phase, felled = s.killed
   /** the way the chieftain has been going, which is steadier than where he looks */
-  let trail = s.self.face, lastX = s.self.x, lastZ = s.self.z
+  const trails = [{ a: s.self.face, x: s.self.x, z: s.self.z }]
+  /** the chieftain he follows */
+  const chief = (m: Mate) => { const q = m.lead ? w.crew[m.lead]?.self : undefined; return q && !q.gone ? q : w.crew[0].self }
 
   function ours(m: Mate) { return m.state === 'theo' || m.state === 'nga' }
   function ground(x: number, z: number) { return Math.max(land.y(x, z), WATER - 0.9) }
@@ -112,11 +114,11 @@ export function makeBand(w: World): Band {
 
   /** the health he should have; wounds keep their share */
   function health(m: Mate) {
-    const max = Math.round(stat(m, 'mau', HERO[m.id].base.hp * GROW(m.level)) * w.me.stat('tuong', 1))
+    const max = Math.round(stat(m, 'mau', HERO[m.id].base.hp * GROW(m.level)) * w.best('tuong', 1))
     if (max !== m.maxHp) { m.hp = m.hp / m.maxHp * max; m.maxHp = max }
   }
   /** times his bare strength: level, learning, the chieftain's art, the drums just now */
-  const might = (m: Mate) => GROW(m.level) * w.me.stat('tuong', 1) * w.fire.zeal(m.x, m.z)
+  const might = (m: Mate) => GROW(m.level) * w.best('tuong', 1) * w.fire.zeal(m.x, m.z)
 
   function earn(m: Mate, d: Mind, n: number) {
     d.xp += n
@@ -144,7 +146,7 @@ export function makeBand(w: World): Band {
   /** n more of what he asked for */
   function toward(m: Mate, n: number) {
     const d = minds[at[m.id]], wish = HERO[m.id].wish
-    d.part += n * w.me.stat('tinh', 1)
+    d.part += n * w.best('tinh', 1)
     const whole = Math.floor(d.part + 1e-6)
     d.part -= whole
     m.done = Math.min(wish.n, m.done + whole)
@@ -153,10 +155,10 @@ export function makeBand(w: World): Band {
   function standing(m: Mate) {
     const wish = HERO[m.id].wish
     let n = 0
-    if (wish.t === 'cap') n = s.self.level
+    if (wish.t === 'cap') n = Math.max(...w.crew.map(q => q.self.level))
     else if (wish.t === 'xay') { for (const b of s.works) if (b.kind === wish.kind && b.level >= wish.level && !b.ruined) n++ }
     else return
-    m.done = Math.max(m.done, Math.min(wish.n, Math.floor(n * w.me.stat('tinh', 1) + 1e-6)))
+    m.done = Math.max(m.done, Math.min(wish.n, Math.floor(n * w.best('tinh', 1) + 1e-6)))
   }
 
   function seats() {
@@ -178,7 +180,7 @@ export function makeBand(w: World): Band {
     }
     const wish = info.wish, told = `nho.${id}`
     if (wish.t === 'gop' && m.done < wish.n) {
-      const n = Math.min(Math.floor(s.stock[wish.res]), Math.ceil((wish.n - m.done - d.part) / w.me.stat('tinh', 1) - 1e-6))
+      const n = Math.min(Math.floor(s.stock[wish.res]), Math.ceil((wish.n - m.done - d.part) / w.best('tinh', 1) - 1e-6))
       if (n > 0 && w.town.pay({ [wish.res]: n })) toward(m, n)
     } else standing(m)
     if (m.done < wish.n) {
@@ -202,8 +204,11 @@ export function makeBand(w: World): Band {
     const i = line.indexOf(id)
     if (i >= 0) line.splice(i, 1)
     line.push(id)
-    while (line.length > FOLLOW) {
-      const k = Math.max(0, line.findIndex(q => mates[at[q]].state === 'nga')), m = mates[at[line[k]]]
+    const him = mates[at[id]], self = (him.lead = w.turn, chief(him))
+    for (;;) {
+      const with_ = line.filter(q => chief(mates[at[q]]) === self)
+      if (with_.length <= FOLLOW) break
+      const k = line.indexOf(with_.find(q => mates[at[q]].state === 'nga') ?? with_[0]), m = mates[at[line[k]]]
       line.splice(k, 1)
       m.order = 'giu'
       // near home he holds the ground he stands on, from the wild he goes back to the fire
@@ -438,7 +443,7 @@ export function makeBand(w: World): Band {
   function fight(m: Mate, d: Mind, dt: number): boolean {
     const { base, way } = HERO[m.id], far = way === 'xa'
     const leash = LEASH[m.order]
-    if (m.order === 'theo') { cx = s.self.x; cz = s.self.z } else if (m.order === 'giu') { cx = m.postX; cz = m.postZ } else cx = cz = 0
+    if (m.order === 'theo') { const h = chief(m); cx = h.x; cz = h.z } else if (m.order === 'giu') { cx = m.postX; cz = m.postZ } else cx = cz = 0
     const range = stat(m, 'tam', base.range), off = Math.hypot(m.x - cx, m.z - cz)
     d.badT -= dt
     if (d.badT <= 0) d.bad = -1
@@ -598,7 +603,7 @@ export function makeBand(w: World): Band {
       if (!d.want && d.seek <= 0) {
         d.seek = 0.4
         // a second one only when it lies close by
-        const home = m.order === 'theo' ? s.self : null, hx = home ? home.x : m.order === 'giu' ? m.postX : 0, hz = home ? home.z : m.order === 'giu' ? m.postZ : 0
+        const home = m.order === 'theo' ? chief(m) : null, hx = home ? home.x : m.order === 'giu' ? m.postX : 0, hz = home ? home.z : m.order === 'giu' ? m.postZ : 0
         const wide = d.load.length ? 7 : m.order === 'lam' ? 70 : m.order === 'giu' ? 40 : 26
         let bs = Infinity
         for (const b of s.bodies) {
@@ -631,7 +636,7 @@ export function makeBand(w: World): Band {
   // ---------------------------------------------------------------- peace
 
   function follow(m: Mate, d: Mind, dt: number) {
-    const { self } = s, i = line.indexOf(m.id), n = line.length
+    const self = chief(m), mine = line.filter(q => chief(mates[at[q]]) === self), i = mine.indexOf(m.id), n = mine.length, trail = trails[self.who]?.a ?? self.face
     const a = trail + Math.PI + (i - (n - 1) / 2) * 0.95, r = 2.9 + (i % 2) * 0.6
     const x = self.x + Math.sin(a) * r, z = self.z + Math.cos(a) * r, l = Math.hypot(x - m.x, z - m.z)
     // whoever falls back runs a little faster than the one he follows
@@ -698,9 +703,10 @@ export function makeBand(w: World): Band {
 
   /** nobody stands on anybody's feet, and the chieftain always has the way */
   function space(dt: number) {
-    const { self } = s, k = Math.min(1, 9 * dt)
+    const k = Math.min(1, 9 * dt)
     for (let i = 0; i < out.length; i++) {
       const a = out[i]
+      const self = w.close(a.x, a.z)
       let dx = a.x - self.x, dz = a.z - self.z, l = Math.hypot(dx, dz)
       if (l < 1.25) {
         if (l < 0.01) { dx = Math.sin(i * 2.4 + 1); dz = Math.cos(i * 2.4 + 1); l = 1 }
@@ -719,10 +725,11 @@ export function makeBand(w: World): Band {
   }
 
   function tick(dt: number) {
-    const { self } = s
     hush -= dt; slow -= dt
-    const mx = self.x - lastX, mz = self.z - lastZ
-    if (Math.hypot(mx, mz) > 0.6 * dt) { trail = wrapAngle(trail + wrapAngle(Math.atan2(mx, mz) - trail) * (1 - Math.exp(-5 * dt))); lastX = self.x; lastZ = self.z }
+    for (let i = 0; i < w.crew.length; i++) {
+      const p = w.crew[i].self, q = (trails[i] ??= { a: p.face, x: p.x, z: p.z }), mx = p.x - q.x, mz = p.z - q.z
+      if (Math.hypot(mx, mz) > 0.6 * dt) { q.a = wrapAngle(q.a + wrapAngle(Math.atan2(mx, mz) - q.a) * (1 - Math.exp(-5 * dt))); q.x = p.x; q.z = p.z }
+    }
     muster()
     if (slow <= 0) { slow = 0.5; seats(); for (const m of mates) if (ours(m)) health(m) }
     // on a full field not every fall is told, so whoever asks for any foe at all goes by the count
@@ -739,7 +746,7 @@ export function makeBand(w: World): Band {
         if (m.hurtT > 2) settle(m, d, homeX(i), homeZ(i), 4.2, dt)
         else halt(m, dt)
       } else {
-        const near = Math.hypot(self.x - m.x, self.z - m.z) < 8, c = land.camps[d.camp]
+        const self = w.close(m.x, m.z), near = Math.hypot(self.x - m.x, self.z - m.z) < 8, c = land.camps[d.camp]
         m.speed = 0
         turn(m, near ? Math.atan2(self.x - m.x, self.z - m.z) : c ? c.yaw : 0, dt * 0.35)
         continue
@@ -821,7 +828,7 @@ export function makeBand(w: World): Band {
     skill(id) { const m = mates[at[id]], d = minds[at[id]]; sums(m, d); return d.skill },
     xp(n, x, z) {
       // what is taught in the village is taught to everybody
-      n *= w.me.stat('kinhNghiem', 1)
+      n *= w.best('kinhNghiem', 1)
       let k = 0
       for (const m of out) if (Math.hypot(m.x - x, m.z - z) < SHARE) k++
       for (const m of out) if (Math.hypot(m.x - x, m.z - z) < SHARE) earn(m, minds[at[m.id]], n / k * stat(m, 'kinhNghiem', 1))

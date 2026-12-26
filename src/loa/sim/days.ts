@@ -65,7 +65,9 @@ export function makeDays(w: World): Days {
       sc = { title: boss ? AGAIN[boss] : LATER[more % LATER.length], men: SCRIPT[last - 1].men.map(([q, n]) => [q, Math.round(n * k)]), boss, gates: 99, from: boss === 'oMaNhi' ? 'song' : undefined }
     }
     // no two games alike: a tenth of the foot soldiers changes places with others, the sum stays
-    const men: Men = sc.men.map(([k, n]) => [k, n])
+    // for every friend who helps, half as many again
+    const us = 1 + 0.55 * s.pals.reduce((a, p) => a + (p.gone ? 0 : 1), 0)
+    const men: Men = sc.men.map(([k, n]) => [k, us === 1 ? n : Math.round(n * us)])
     for (let i = 1; i < men.length; i++) { const d = Math.round(men[i][1] * rng.range(-0.12, 0.12)); men[i][1] += d; men[0][1] -= d }
     // the gate that belongs to the story first, the others as the dice fall
     const all = [...w.land.gates]
@@ -134,12 +136,12 @@ export function makeDays(w: World): Days {
     if (!none) return
     s.report.quiet = true
     const n = QUIET_XP * s.day
-    w.me.xp(n, s.self.x, s.self.z) // the generals take their share when they hear of the night
+    for (let i = 0; i < w.crew.length; i++) if (!w.crew[i].self.gone) w.as(i, () => w.me.xp(n, s.self.x, s.self.z)) // the generals take their share when they hear of the night
   }
   const dawn = () => {
     w.army.rout('chay')
     w.town.dawn(); w.band.dawn()
-    s.self.hp = s.self.maxHp; s.self.down = 0
+    for (const { self: p } of w.crew) { p.hp = p.maxHp; p.down = 0 }
     enter('rangDong', LENGTH.rangDong)
   }
   const morning = () => {
@@ -171,7 +173,9 @@ export function makeDays(w: World): Days {
     if (k <= 0) return
     const spread = 2.5 + Math.sqrt(p.n) * 0.45, tough = toughness(s.day)
     if (p.boss && p.sent * 2 >= p.n - 1) {
+      const at = s.foes.n
       w.army.spawn(p.boss, 1, g.x, g.z, 0)
+      if (s.foes.n > at) for (const q of s.pals) if (!q.gone) s.foes.hp[at] = s.foes.maxHp[at] *= 1.55
       w.say({ t: 'bossDen', kind: p.boss, x: g.x, y: w.land.y(g.x, g.z), z: g.z })
       p.boss = null; p.sent++; s.toCome--; k--
     }

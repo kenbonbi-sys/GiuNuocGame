@@ -13,6 +13,7 @@ import { makeLand } from '../../src/loa/sim/land.ts'
 import { makeGrid } from '../../src/loa/sim/grid.ts'
 import { makeArmy, newFoes, type Ranks } from '../../src/loa/sim/army.ts'
 import { makeFire, type Guns } from '../../src/loa/sim/fire.ts'
+import { alone } from './alone.ts'
 
 const only = process.argv[2] ?? 'all'
 let bad = 0
@@ -30,7 +31,7 @@ function world(seed = 3): { w: World; t: Tally; step(): void; add(kind: WorkKind
     self: { x: 0, y: 0, z: 8, face: 0, speed: 0, hp: SELF.hp, maxHp: SELF.hp, down: 0, dash: 0, load: [] }, mates, folk: [], wilds: made.wilds, works: [], foes, chiefs: [], bodies: [],
     killed: 0, report: { killed: 0, coins: 0, rose: 0 }, marks: {}, toCome: 0,
   } as unknown as State
-  const w = { s, land: made.land, rng: new Rng(seed), input: {}, say: (e: Ev) => { t.evs.push(e) } } as unknown as World
+  const w = alone({ s, land: made.land, rng: new Rng(seed), input: {}, say: (e: Ev) => { t.evs.push(e) } } as unknown as World)
   w.grid = makeGrid(w)
   let id = 1, bid = 1
   w.dead = {

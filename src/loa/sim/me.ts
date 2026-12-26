@@ -301,7 +301,7 @@ export function makeMe(w: World): Me {
   const xp = (n: number, x: number, z: number) => {
     n *= stat('kinhNghiem', 1)
     if (n <= 0) return
-    me.xp += n; s.report.xp += n
+    me.xp += n; if (!me.who) s.report.xp += n
     knN += n; knX = x; knZ = z
     if (knT <= 0 && knN >= 0.5) tellXp()
     while (me.xp >= NEXT_XP(me.level)) {
@@ -451,7 +451,7 @@ export function makeMe(w: World): Me {
     if (i.fire) row = W.melee ? (hand ? -1 : target(reach + 1.6, false)) : target(reach, hand)
     else {
       // on a touch screen he looks after himself; while he works only when somebody comes close
-      if (!s.marks.touch) return NaN
+      if (!(i.touch ?? s.marks.touch)) return NaN
       row = w.army.nearest(me.x, me.z, W.melee ? reach + 0.4 : me.work >= 0 || lifting ? Math.min(ALARM, reach) : reach)
       if (row < 0) return NaN
     }

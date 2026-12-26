@@ -8,6 +8,7 @@ import { CELL, HALF, HEROES, N, RES, type Body, type Ev, type FoeKind, type Mate
 import { makeLand } from '../../src/loa/sim/land.ts'
 import { makeDead } from '../../src/loa/sim/dead.ts'
 import { cellLine, makeTown, repairPrice } from '../../src/loa/sim/town.ts'
+import { alone } from './alone.ts'
 
 const seed = +(process.argv[2] ?? 1)
 let bad = 0, good = 0
@@ -59,12 +60,12 @@ function world(of = seed) {
   const made = makeLand(of)
   const s: State = {
     seed: of, phase: 'sang', day: 1, endless: false, t: 0, left: 150, length: 150, time: 0, stock: Object.fromEntries(RES.map(r => [r, 0])) as Stock, room: ROOM,
-    self: { x: 0, y: 0, z: 6, face: 0, speed: 0, hp: SELF.hp, maxHp: SELF.hp, down: 0, dash: 0, dashCd: 0, weapon: 'tay', owned: ['tay'], tool: 0, work: -1, sinceShot: 9, hurtT: 9, level: 1, xp: 0, points: 0, learnt: [], keys: ['', '', ''], cds: {}, load: [] },
-    mates: HEROES.map((id): Mate => ({ id, state: 'xa', done: 0, level: 1, xp: 0, points: 0, learnt: [], order: 'theo', postX: 0, postZ: 0, x: 100, y: 0, z: 100, face: 0, speed: 0, hp: 100, maxHp: 100, cd: 0, hitT: 9, hurtT: 9, skillT: 9 })),
+    self: { x: 0, y: 0, z: 6, face: 0, speed: 0, hp: SELF.hp, maxHp: SELF.hp, down: 0, dash: 0, dashCd: 0, weapon: 'tay', owned: ['tay'], tool: 0, who: 0, work: -1, sinceShot: 9, hurtT: 9, level: 1, xp: 0, points: 0, learnt: [], keys: ['', '', ''], cds: {}, load: [] },
+    pals: [], mates: HEROES.map((id): Mate => ({ id, state: 'xa', done: 0, level: 1, xp: 0, points: 0, learnt: [], order: 'theo', postX: 0, postZ: 0, x: 100, y: 0, z: 100, face: 0, speed: 0, hp: 100, maxHp: 100, cd: 0, hitT: 9, hurtT: 9, skillT: 9 })),
     seats: 2, folk: [], wilds: made.wilds, works: [], foes: { n: 0, cap: 0 } as State['foes'], chiefs: [], bodies: [], forecast: { day: 1, title: '', foes: [], gates: [], boss: null }, toCome: 0, killed: 0,
     report: { day: 1, killed: 0, gathered: 0, rose: 0, coins: 0, xp: 0, quiet: false, early: 0 }, open: ['loi'], marks: {},
   }
-  const w = { s, rng: new Rng(3), land: made.land, input: { mx: 0, mz: 0, aimX: 0, aimZ: 0, hasAim: false, fire: false }, say: (e: Ev) => { evs.push(e) } } as unknown as World
+  const w = alone({ s, rng: new Rng(3), land: made.land, input: { mx: 0, mz: 0, aimX: 0, aimZ: 0, hasAim: false, fire: false }, say: (e: Ev) => { evs.push(e) } } as unknown as World)
   const nearest = (x: number, z: number, r: number) => { let b = -1, bd = r; foes.forEach((f, i) => { const d = Math.hypot(f.x - x, f.z - z); if (d <= bd) { bd = d; b = i } }); return b }
   w.army = { nearest, count: (x: number, z: number, r: number) => foes.filter(f => Math.hypot(f.x - x, f.z - z) <= r).length, each() {}, row: () => -1 } as unknown as World['army']
   w.me = { stat: (k: Stat, base: number) => base * (stats[k] ?? 1), xp() {} } as unknown as World['me']

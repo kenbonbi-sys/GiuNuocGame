@@ -79,6 +79,8 @@ export interface Ranks extends Army {
   burst(kind: HitKind, x: number, z: number, r: number, dmg: number, mine: boolean): void
   /** the end of a step: pays, buries, tells */
   finish(): void
+  /** only where the war is shown and not fought, see net/far.ts */
+  adopt(id: number, kind: number, x: number, z: number): number; lose(row: number): void; tidy(): void
 }
 
 /** What a general of the enemy keeps in mind. */
@@ -240,8 +242,8 @@ export function makeArmy(w: World): Ranks {
   let hard = new Uint8Array(1024), owe = new Float32Array(1024), oweX = new Float32Array(1024), oweZ = new Float32Array(1024)
   const debts: number[] = []
   let fire: Work | null = null
-  // men: 0 the chieftain, 1.. the generals
-  const MEN = HEROES.length + 1, up = new Uint8Array(MEN), menX = new Float32Array(MEN), menZ = new Float32Array(MEN), menV = new Float32Array(MEN), menF = new Float32Array(MEN)
+  // men: 0 the chieftain, 1.. the generals, from PAL on the chieftains who came to help
+  const PAL = HEROES.length + 1, MEN = PAL + 3, up = new Uint8Array(MEN), menX = new Float32Array(MEN), menZ = new Float32Array(MEN), menV = new Float32Array(MEN), menF = new Float32Array(MEN)
   const live = new Int32Array(MEN), pain = new Float32Array(MEN), painX = new Float32Array(MEN), painZ = new Float32Array(MEN)
   let nLive = 0, diet = 1, luck = 1
 
@@ -261,13 +263,18 @@ export function makeArmy(w: World): Ranks {
     const { self } = s
     nLive = 0; up.fill(0)
     if (self.down <= 0) { up[0] = 1; menX[0] = self.x; menZ[0] = self.z; menV[0] = self.speed; menF[0] = self.face; live[nLive++] = 0 }
+    for (let i = 0; i < s.pals.length && i < 3; i++) {
+      const p = s.pals[i], k = PAL + i
+      if (p.gone || p.down > 0) continue
+      up[k] = 1; menX[k] = p.x; menZ[k] = p.z; menV[k] = p.speed; menF[k] = p.face; live[nLive++] = k
+    }
     const band = w.band.field()
     for (let i = 0; i < band.length; i++) {
       const m = band[i], k = HEROES.indexOf(m.id) + 1
       if (m.hp <= 0) continue
       up[k] = 1; menX[k] = m.x; menZ[k] = m.z; menV[k] = m.speed; menF[k] = m.face; live[nLive++] = k
     }
-    diet = w.me.stat('diet', 1); luck = w.me.stat('tien', 1)
+    diet = w.best('diet', 1); luck = w.best('tien', 1)
   }
   let manD = 0
   /** the nearest of ours, and in `manD` how far his skin is */
@@ -320,8 +327,8 @@ export function makeArmy(w: World): Ranks {
 
   const LOG = 1024
   const hN = { n: 0 }, hKey = new Float32Array(LOG), hKind = new Uint8Array(LOG), hX = new Float32Array(LOG), hY = new Float32Array(LOG), hZ = new Float32Array(LOG)
-  const hDmg = new Float32Array(LOG), hR = new Float32Array(LOG), hDx = new Float32Array(LOG), hDz = new Float32Array(LOG), hFoe = new Int32Array(LOG), hBits = new Uint8Array(LOG)
-  const cN = { n: 0 }, cKey = new Float32Array(LOG), cKind = new Uint8Array(LOG), cX = new Float32Array(LOG), cY = new Float32Array(LOG), cZ = new Float32Array(LOG), cCoin = new Float32Array(LOG), cBits = new Uint8Array(LOG)
+  const hDmg = new Float32Array(LOG), hR = new Float32Array(LOG), hDx = new Float32Array(LOG), hDz = new Float32Array(LOG), hFoe = new Int32Array(LOG), hBits = new Uint8Array(LOG), hWho = new Uint8Array(LOG)
+  const cN = { n: 0 }, cKey = new Float32Array(LOG), cKind = new Uint8Array(LOG), cX = new Float32Array(LOG), cY = new Float32Array(LOG), cZ = new Float32Array(LOG), cCoin = new Float32Array(LOG), cBits = new Uint8Array(LOG), cWho = new Uint8Array(LOG)
   const bins = new Int32Array(128)
   let told = true
 
@@ -329,7 +336,8 @@ export function makeArmy(w: World): Ranks {
     told = false
     if (hN.n >= LOG) return
     const j = hN.n++
-    hKey[j] = Math.hypot(x - s.self.x, z - s.self.z) * (mine ? 0.2 : r > 0 ? 0.4 : 1)
+    { const o = w.close(x, z); hKey[j] = Math.hypot(x - o.x, z - o.z) * (mine ? 0.2 : r > 0 ? 0.4 : 1) }
+    hWho[j] = w.turn
     hKind[j] = HIT_NO[kind]; hX[j] = x; hY[j] = y; hZ[j] = z; hDmg[j] = dmg; hR[j] = r; hDx[j] = dx; hDz[j] = dz; hFoe[j] = foe; hBits[j] = (crit ? 1 : 0) | (mine ? 2 : 0)
   }
   /** keys below this belong to the nearest `most` */
@@ -347,7 +355,7 @@ export function makeArmy(w: World): Ranks {
     for (let j = 0; j < hN.n && left > 0; j++) {
       if (hKey[j] >= lim) continue
       left--
-      w.say({ t: 'trung', kind: HITS[hKind[j]], x: hX[j], y: hY[j], z: hZ[j], dmg: hDmg[j], r: hR[j], crit: (hBits[j] & 1) > 0, foe: hFoe[j], mine: (hBits[j] & 2) > 0, dx: hDx[j], dz: hDz[j] })
+      w.say({ t: 'trung', kind: HITS[hKind[j]], x: hX[j], y: hY[j], z: hZ[j], dmg: hDmg[j], r: hR[j], crit: (hBits[j] & 1) > 0, foe: hFoe[j], mine: (hBits[j] & 2) > 0, dx: hDx[j], dz: hDz[j], by: hWho[j] })
     }
     lim = cut(cKey, cN.n, most); left = most
     // coins of those nobody sees fall are added to those of the first one seen
@@ -357,7 +365,7 @@ export function makeArmy(w: World): Ranks {
     for (let j = 0; j < cN.n && left > 0; j++) {
       if (cKey[j] >= lim) continue
       left--
-      w.say({ t: 'chet', kind: FOES[cKind[j]], x: cX[j], y: cY[j], z: cZ[j], mine: (cBits[j] & 1) > 0, body: (cBits[j] & 2) > 0 })
+      w.say({ t: 'chet', kind: FOES[cKind[j]], x: cX[j], y: cY[j], z: cZ[j], mine: (cBits[j] & 1) > 0, body: (cBits[j] & 2) > 0, by: cWho[j] })
       if (!cCoin[j]) continue
       if (first < 0) { first = j; rest -= cCoin[j]; continue }
       rest -= cCoin[j]
@@ -379,7 +387,7 @@ export function makeArmy(w: World): Ranks {
   const vanish = (i: number) => { f.hp[i] = 0; fallen++; if (f.kind[i] >= BOSS) unchief(f.id[i]) }
 
   const fall = (i: number, mine: boolean) => {
-    const k = f.kind[i], kind = FOES[k], x = f.x[i], z = f.z[i], info = FOE[kind], d = Math.hypot(x - s.self.x, z - s.self.z)
+    const k = f.kind[i], kind = FOES[k], x = f.x[i], z = f.z[i], info = FOE[kind], o = w.close(x, z), d = Math.hypot(x - o.x, z - o.z)
     f.hp[i] = 0; fallen++; told = false
     let coin = 0, body = false
     if (!doom[i]) {
@@ -393,7 +401,7 @@ export function makeArmy(w: World): Ranks {
     if (cN.n >= LOG) return
     const j = cN.n++
     cKey[j] = k >= BOSS || k === XACKHONG ? 0 : d * (mine ? 0.3 : 1)
-    cKind[j] = k; cX[j] = x; cY[j] = f.y[i]; cZ[j] = z; cCoin[j] = coin; cBits[j] = (mine ? 1 : 0) | (body ? 2 : 0)
+    cKind[j] = k; cX[j] = x; cY[j] = f.y[i]; cZ[j] = z; cCoin[j] = coin; cBits[j] = (mine ? 1 : 0) | (body ? 2 : 0); cWho[j] = w.turn
   }
   const wound = (i: number, dmg: number, mine: boolean) => {
     f.hp[i] -= dmg
@@ -487,6 +495,20 @@ export function makeArmy(w: World): Ranks {
     }
   }
 
+  /** For the machine of a friend, where nobody thinks and the rows only show what is told: takes one in under the number he has at home. */
+  const adopt = (id: number, k: number, x: number, z: number) => {
+    if (f.n >= cap || slot[id & MASK] >= 0) return -1
+    const i = f.n++
+    for (const c of cols) c[i] = 0
+    f.id[i] = id; slot[id & MASK] = i; f.kind[i] = k
+    f.x[i] = x; f.z[i] = z; f.y[i] = Math.max(w.land.y(x, z), WATER - 0.9)
+    f.hp[i] = f.maxHp[i] = FOE[FOES[k]].hp; f.hurtT[i] = f.hitT[i] = 9; f.seed[i] = ((id * 0.618034) % 1)
+    dirty = true
+    return i
+  }
+  const lose = (i: number) => { f.hp[i] = 0; fallen++ }
+  const tidy = () => { sweep(); sort() }
+
   /** the last row takes the place of each that is gone */
   const sweep = () => {
     if (!fallen) return
@@ -520,14 +542,14 @@ export function makeArmy(w: World): Ranks {
       if (!pain[k]) continue
       const d = pain[k]
       pain[k] = 0
-      if (k === 0) w.me.hurt(d, painX[0], painZ[0]); else w.band.hurt(HEROES[k - 1], d, painX[k], painZ[k])
+      if (k === 0) w.crew[0].me.hurt(d, painX[0], painZ[0]); else if (k >= PAL) w.as(k - PAL + 1, () => w.me.hurt(d, painX[k], painZ[k])); else w.band.hurt(HEROES[k - 1], d, painX[k], painZ[k])
     }
     if (debts.length) {
       for (let j = 0; j < debts.length; j++) { const id = debts[j], d = owe[id]; owe[id] = 0; w.town.hurt(id, d, oweX[id], oweZ[id]) }
       debts.length = 0
       look() // what has fallen no longer stands in the way
     }
-    if (xpN) { const n = xpN; xpN = 0; xpD = 1e9; w.me.xp(n, xpX, xpZ); w.band.xp(n, xpX, xpZ) }
+    if (xpN) { const n = xpN; xpN = 0; xpD = 1e9; for (let i = 0; i < w.crew.length; i++) if (!w.crew[i].self.gone) w.as(i, () => w.me.xp(n, xpX, xpZ)); w.band.xp(n, xpX, xpZ) }
     if (purse >= 1) { const n = Math.floor(purse); purse -= n; w.town.gain('tien', n); s.report.coins += n }
     sweep()
   }
@@ -693,7 +715,7 @@ export function makeArmy(w: World): Ranks {
 
   const swing = (i: number) => {
     // of hundreds of blades only a few near the chieftain are worth a sound
-    if (swings >= 8 || Math.hypot(f.x[i] - s.self.x, f.z[i] - s.self.z) > 16) return
+    if (swings >= 8 || (o => Math.hypot(f.x[i] - o.x, f.z[i] - o.z) > 16)(w.close(f.x[i], f.z[i]))) return
     swings++; told = false
     w.say({ t: 'chem', who: 'foe', x: f.x[i], y: f.y[i] + 1, z: f.z[i], face: f.face[i], r: REACH[f.kind[i]] })
   }
@@ -1016,7 +1038,7 @@ export function makeArmy(w: World): Ranks {
 
   return {
     start, list, spike, mark,
-    spawn, step, hurt, blast, lance, nearest, each, rout, shove, stun, sear, thick, ours, burst, finish,
+    spawn, step, hurt, blast, lance, nearest, each, rout, shove, stun, sear, thick, ours, burst, finish, adopt, lose, tidy,
     count(x, z, r) { cnt = 0; each(x, z, r, countOne); return cnt },
     row(id) { const i = slot[id & MASK]; return i >= 0 && i < f.n && f.id[i] === id && f.hp[i] > 0 ? i : -1 },
     slow(x, z, r, t) { sec = t; each(x, z, r, slowOne) },

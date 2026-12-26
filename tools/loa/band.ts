@@ -9,6 +9,7 @@ import { Rng } from '../../src/core/math.ts'
 import { FOE, NEXT_XP_MATE, SEATS, WORK } from '../../src/loa/core/data.ts'
 import { DO, FOES, HALF, HEROES, N, RES } from '../../src/loa/core/types.ts'
 import type { Body, Ev, FoeKind, HeroId, HeroInfo, Mate, Skill, State, Stock, Work, WorkKind, World } from '../../src/loa/core/types.ts'
+import { alone } from './alone.ts'
 
 // as long as nobody has written the real twenty, twenty plain ones
 const have = existsSync(new URL('../../src/loa/core/heroes.ts', import.meta.url))
@@ -58,7 +59,7 @@ function fake(seed: number): Fake {
   let evs: Ev[] = [], nextId = 1, nextWork = 1
   const walls = new Set<number>(), casts: Record<string, number> = {}, at = new Int32Array(N * N).fill(-1)
   const cell = (x: number, z: number) => Math.floor((z + HALF) / 2) * N + Math.floor((x + HALF) / 2)
-  const w = { s, rng: new Rng(seed), input: {}, say: (e: Ev) => { evs.push(e) } } as unknown as World
+  const w = alone({ s, rng: new Rng(seed), input: {}, say: (e: Ev) => { evs.push(e) } } as unknown as World)
   const out: Fake = {
     w, evs, casts, shots: 0, blows: 0, walls,
     run(sec, each) {

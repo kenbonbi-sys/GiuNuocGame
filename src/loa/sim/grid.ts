@@ -147,7 +147,7 @@ export function makeGrid(w: World): Ways {
     if (i.flat) return true
     // Nobody inside. For a mere palisade our own people step aside (the town sees to that), or every line would have gaps.
     if (!i.line && kind !== 'cong') {
-      if (!w.s.self.down && off(w.s.self.x, w.s.self.z) <= 0) return false
+      for (const { self: p } of w.crew) if (!p.gone && !p.down && off(p.x, p.z) <= 0) return false
       for (const m of w.s.mates) if (m.state === 'theo' && off(m.x, m.z) <= 0) return false
     }
     const f = w.s.foes

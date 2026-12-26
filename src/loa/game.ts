@@ -12,6 +12,9 @@ import { Pace } from '../game/pace.ts'
 import { Input, type Spot } from './input.ts'
 import { Guide } from './guide.ts'
 import { store } from './store.ts'
+import { Coop } from './net/coop.ts'
+import { Far } from './net/far.ts'
+import { seen } from './net/wire.ts'
 
 interface Saved { day: number; text: string }
 type Turn = 0 | 1 | 2 | 3
@@ -152,6 +155,14 @@ export class Game implements Host {
   private end: Screen = 'thua'
   private skip = 0
   private phone = matchMedia('(pointer: coarse)').matches
+  /** a friend plays along */
+  private coop = new Coop({
+    play: sim => this.play(sim),
+    wait: () => { if (this.sim instanceof Far) this.title() },
+    home: () => { if (this.sim instanceof Far) this.title(); this.ui.askFriend() },
+    again: () => { if (this.sim.s.phase === 'thua') this.retry() },
+    tell: v => this.ui.tell(v),
+  })
 
   constructor(canvas: HTMLCanvasElement, root: HTMLElement) {
     this.sim = sampleCity()
@@ -182,7 +193,7 @@ export class Game implements Host {
     this.show('mo')
     this.view.setShot('tua', true)
     addEventListener('resize', () => this.view.resize())
-    document.addEventListener('visibilitychange', () => { if (document.hidden && this.now === 'choi') this.show('dung') })
+    document.addEventListener('visibilitychange', () => { if (document.hidden && this.now === 'choi' && !this.coop.together) this.show('dung') })
   }
 
   // ---- games
@@ -213,7 +224,10 @@ export class Game implements Host {
     this.forget()
     this.view.setShot('choi', true)
     this.show('choi')
-    this.keep()
+    if (!(sim instanceof Far)) this.keep()
+    this.coop.table(sim)
+    if (sim instanceof Far && (sim.s.phase === 'thua' || sim.s.phase === 'thang')) { this.view.setShot(sim.s.phase); this.end = sim.s.phase; this.endT = 1 }
+    this.behind()
   }
   /** nothing in hand, no board open, no clock out of step */
   private forget() { this.plans = null; this.house.id = -1; this.guest = null; this.endT = -1; this.slow = this.stop = 0; this.pace = 1; this.owed = 0 }
@@ -233,7 +247,7 @@ export class Game implements Host {
   private read(): Saved | null { return store.get<Saved>('ban-luu') }
   saved() { const v = this.read(); return v ? { day: v.day } : null }
   resume() { const v = this.read(); if (v) this.restore(v) }
-  retry() { if (this.morning) this.restore(this.morning) }
+  retry() { if (this.sim instanceof Far) this.coop.beg(); else if (this.morning) this.restore(this.morning) }
   private restore(v: Saved) {
     let sim: Sim
     try { sim = new Sim(1, v.text) } catch (err) { console.warn(err); store.drop('ban-luu'); this.start(); return }
@@ -248,7 +262,8 @@ export class Game implements Host {
   }
 
   goEndless() { this.sim.w.days.goEndless(); this.view.setShot('choi'); this.show('choi') }
-  toTitle() {
+  toTitle() { this.coop.table(null); this.title() }
+  private title() {
     this.sim = sampleCity()
     this.settle()
     this.view.reset(this.sim.w)
@@ -289,6 +304,29 @@ export class Game implements Host {
   night() { return this.view.night }
   get fps() { return this.pacer.fps }
   project(x: number, y: number, z: number) { return this.view.project(x, y, z) }
+
+  // ---- a friend
+
+  room() { const c = this.coop; return Object.assign(this.shown, c.view, { turn: c.turn, able: Coop.able, invited: !!Coop.asked && c.view.state !== 'cung' }) }
+  private shown = {} as ReturnType<Host['room']>
+  invite() { this.coop.open(); this.behind() }
+  enter() { this.coop.enter(Coop.asked) }
+  leave() { const far = this.sim instanceof Far; this.coop.close(); if (far) this.title() }
+
+  /** While a friend is in the game it goes on even when this page is not looked at. A page out of sight gets no frames, but a worker still keeps time. */
+  private clock: Worker | null = null
+  private behind() {
+    if (this.clock || this.coop.view.state === 'khong') return
+    this.clock = new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 33)'], { type: 'text/javascript' })))
+    this.clock.onmessage = () => {
+      if (!document.hidden) return
+      const now = performance.now(), dt = clamp((now - this.last) / 1000, 0, 0.5)
+      this.last = now
+      const i = this.sim.w.input
+      i.mx = i.mz = 0; i.fire = false
+      this.advance(this.coop.together ? dt : 0, dt, 16)
+    }
+  }
 
   // ---- building: choose a card, the ground shows where it may stand, press there. Walls and stakes are drawn as a line
 
@@ -450,12 +488,18 @@ export class Game implements Host {
   // ---- time
 
   private on(e: Ev) {
+    const far = this.sim instanceof Far, both = this.coop.together
     if (e.t === 'pha') {
-      if (e.phase === 'sang') this.keep()
+      if (e.phase === 'sang') {
+        if (!far) this.keep()
+        // the other one has decided to go on
+        if (this.now === 'thang' || this.now === 'thua' || this.endT > 0) { this.endT = -1; this.view.setShot('choi'); this.show('choi') }
+      }
       else if (e.phase === 'giac' || e.phase === 'dem') { this.house.id = -1; this.guest = null }
-      else if (e.phase === 'thang') { this.plans = null; this.view.setShot('thang'); this.end = 'thang'; this.endT = 1.6; store.drop('ban-luu') }
-      else if (e.phase === 'thua') { this.plans = null; this.house.id = -1; this.guest = null; this.view.setShot('thua'); this.end = 'thua'; this.endT = 3.6; this.slow = 1.4 }
-    } else if (e.t === 'chet') { if (isBoss(e.kind)) this.slow = 1.6; else if (e.mine) this.hold(0.045) }
+      else if (e.phase === 'thang') { this.plans = null; this.view.setShot('thang'); this.end = 'thang'; this.endT = 1.6; if (!far) store.drop('ban-luu') }
+      else if (e.phase === 'thua') { this.plans = null; this.house.id = -1; this.guest = null; this.view.setShot('thua'); this.end = 'thua'; this.endT = 3.6; this.slow = both ? 0 : 1.4 }
+    } else if (both) return
+    else if (e.t === 'chet') { if (isBoss(e.kind)) this.slow = 1.6; else if (e.mine) this.hold(0.045) }
     else if (e.t === 'trung') { if (e.mine && (e.crit || e.kind === 'sung' || e.kind === 'noThan')) this.hold(0.035) }
     else if (e.t === 'bossDen') this.slow = Math.max(this.slow, 1.5)
   }
@@ -463,7 +507,7 @@ export class Game implements Host {
 
   /** One frame, dt in seconds of real time. */
   frame(dt: number) {
-    const { sim, view } = this, { s, w } = sim, still = STILL.includes(this.now)
+    const { sim, view } = this, { s, w } = sim, still = STILL.includes(this.now) && !this.coop.together
     this.input.update(dt)
     const i = w.input, h = this.input
     i.mx = h.go.x; i.mz = h.go.z
@@ -476,19 +520,9 @@ export class Game implements Host {
     const held = this.stop > 0
     this.stop = Math.max(0, this.stop - dt)
     const t = still ? 0 : dt * this.pace * (held ? 0.12 : 1)
-    this.owed += t
-    for (let n = 0; this.owed >= STEP; n++) {
-      if (n === MOST) { this.owed = 0; break }
-      sim.step(STEP); this.owed -= STEP
-    }
-    const evs = sim.drain()
-    for (let k = 0; k < evs.length; k++) {
-      const e = evs[k]
-      view.on(e)
-      // the citadel behind the title goes about its day in silence
-      if (this.now === 'mo') continue
-      this.on(e); this.ui.on(e); this.sound.on(e); this.guide.on(e)
-    }
+    this.advance(t, dt, MOST)
+    // a letter has put another game on the table: that one is drawn from the next frame on
+    if (this.sim !== sim) return
     if (this.endT > 0 && (this.endT -= dt) <= 0) this.show(this.end)
     if (this.now === 'choi') { this.boards(); this.aimPlan(); this.guide.update(dt) }
 
@@ -498,6 +532,28 @@ export class Game implements Host {
     this.ui.update(dt)
     this.sound.update(dt, w, view.rig)
     this.pacer.tick(this.gap, this.settings.quality === 'auto' && !still && !document.hidden)
+  }
+
+  /** the rules go on by t, and whoever has to know is told what happened; `real`: the time that has passed meanwhile */
+  private advance(t: number, real: number, most: number) {
+    const { sim, view } = this
+    let n = 0
+    this.owed += t
+    for (; this.owed >= STEP; n++) {
+      if (n === most) { this.owed = 0; break }
+      sim.step(STEP); this.owed -= STEP
+    }
+    const evs = sim.drain()
+    for (let k = 0; k < evs.length; k++) {
+      this.coop.say(evs[k])
+      const e = seen(evs[k], 0)
+      if (!e || document.hidden && e.t !== 'pha') continue
+      view.on(e)
+      // the citadel behind the title goes about its day in silence
+      if (this.now === 'mo') continue
+      this.on(e); this.ui.on(e); this.sound.on(e); this.guide.on(e)
+    }
+    this.coop.step(n * STEP, real)
   }
 
   /** a board closes when its building is gone or he has walked away from it, a talk when they can no longer hear each other */

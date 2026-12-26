@@ -9,6 +9,7 @@ import { NODE, WORK } from '../../src/loa/core/data.ts'
 import { BIOMES, CELL, HALF, N, type Land, type Level, type NodeKind, type Wild, type Work, type WorkKind, type World } from '../../src/loa/core/types.ts'
 import { HERO } from '../../src/loa/core/heroes.ts'
 import { makeGrid } from '../../src/loa/sim/grid.ts'
+import { alone } from './alone.ts'
 
 const OUT = '.shots/loa/gioi/'
 mkdirSync(OUT, { recursive: true })
@@ -103,7 +104,7 @@ function checkLand(seed: number) {
 /** as much of a world as the grid looks at */
 function mock(seed: number) {
   const { land, wilds } = makeLand(seed), works: Work[] = []
-  const w = { land, s: { wilds, works, mates: [], foes: { n: 0 }, self: { x: 0, z: 60, down: 0 } } } as unknown as World, grid = makeGrid(w)
+  const w = alone({ land, s: { wilds, works, mates: [], foes: { n: 0 }, self: { x: 0, z: 60, down: 0 } } } as unknown as World), grid = makeGrid(w)
   let id = 100
   const build = (kind: WorkKind, x: number, z: number, level: Level = 1, turn: 0 | 1 = 0) => {
     const c = grid.cover(kind, x, z, turn), b: Work = { id: id++, kind, level, x: c.x, z: c.z, turn, hp: WORK[kind].hp[level - 1], maxHp: WORK[kind].hp[level - 1], aim: 0, sinceShot: 9, age: 9, hurtT: 9, ruined: false, t: 0 }

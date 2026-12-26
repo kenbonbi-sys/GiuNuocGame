@@ -77,7 +77,7 @@ export function makeTown(w: World): Town {
   /** highest level of its kind that stands, 0 = none */
   const level = (kind: WorkKind) => { let l = 0; for (const b of s.works) if (b.kind === kind && !b.ruined && b.level > l) l = b.level; return l }
   const number = (kind: WorkKind) => { let n = 0; for (const b of s.works) if (b.kind === kind) n++; return n }
-  const hpOf = (kind: WorkKind, l: number) => Math.round(WORK[kind].hp[l - 1] * (kind === 'luy' || kind === 'cong' ? w.me.stat('luyMau', 1) : 1))
+  const hpOf = (kind: WorkKind, l: number) => Math.round(WORK[kind].hp[l - 1] * (kind === 'luy' || kind === 'cong' ? w.best('luyMau', 1) : 1))
 
   // ---------------------------------------------------------------- goods
 
@@ -99,7 +99,7 @@ export function makeTown(w: World): Town {
   const price = (kind: WorkKind, l: Level): Cost => {
     const c = WORK[kind].cost[l - 1], out: Cost = {}
     if (!c) return out
-    const k = w.me.stat('giaXay', 1)
+    const k = w.best('giaXay', 1)
     for (const r in c) out[r as Res] = Math.max(1, Math.round(c[r as Res]! * k))
     return out
   }
@@ -129,7 +129,8 @@ export function makeTown(w: World): Town {
       side(b.x - hw, p.z); side(b.x + hw, p.z); side(p.x, b.z - hd); side(p.x, b.z + hd)
       p.x = x; p.z = z
     }
-    move(s.self); s.folk.forEach(move)
+    for (const { self: p } of w.crew) if (!p.gone) move(p)
+    s.folk.forEach(move)
     for (const m of s.mates) if (m.state === 'theo') move(m)
   }
   const sayBuilt = (b: Work) => w.say({ t: 'xay', kind: b.kind, level: b.level, x: b.x, y: w.land.y(b.x, b.z), z: b.z, id: b.id })
@@ -259,8 +260,8 @@ export function makeTown(w: World): Town {
         if (next === 1 && Math.hypot(me.x, me.z) > BY_FIRE) return refuse('xa')
         if (!pay(TOOL_COST[next as 1 | 2 | 3])) return refuse('thieu')
         me.tool = next as Tier
-        if (!me.owned.includes('riu')) me.owned.push('riu')
-        if (me.weapon === 'tay') me.weapon = 'riu'
+        // made once, there for everybody
+        for (const { self: p } of w.crew) { p.tool = me.tool; if (!p.owned.includes('riu')) p.owned.push('riu'); if (p.weapon === 'tay') p.weapon = 'riu' }
         folk.changed()
         w.say({ t: 'dungCu', tier: me.tool })
         return true
@@ -268,7 +269,8 @@ export function makeTown(w: World): Town {
       const i = WEAPON[what]
       if (!i || me.owned.includes(what) || (i.forge ? level('loRen') < i.forge : !level('loi'))) return refuse('khac')
       if (!pay(i.cost)) return refuse('thieu')
-      me.owned.push(what); me.weapon = what
+      for (const { self: p } of w.crew) if (!p.owned.includes(what)) p.owned.push(what)
+      me.weapon = what
       w.say({ t: 'vuKhi', weapon: what })
       return true
     },
@@ -373,7 +375,7 @@ export function makeTown(w: World): Town {
       if ((tick -= dt) <= 0) {
         tick = 1
         // walls grow stronger the moment their builder learns it
-        const k = w.me.stat('luyMau', 1)
+        const k = w.best('luyMau', 1)
         for (const b of s.works) if (b.kind === 'luy' || b.kind === 'cong') {
           const m = Math.round(WORK[b.kind].hp[b.level - 1] * k)
           if (m !== b.maxHp) { b.hp *= m / b.maxHp; b.maxHp = m }
@@ -951,7 +953,7 @@ function makeFolk(w: World, town: Town) {
     step(dt: number) {
       budget = WAYS; hammer -= dt
       if (!s.folk.length) return
-      speed = SPEED * w.me.stat('dan', 1)
+      speed = SPEED * w.best('dan', 1)
       measure()
       for (let i = 0; i < s.folk.length; i++) stepOne(s.folk[i], dt)
     },

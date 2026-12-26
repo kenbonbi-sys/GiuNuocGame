@@ -151,7 +151,7 @@ export function swing(p: LoaPress, e: EvOf<'chem'>, weapon: Weapon, left: boolea
     return
   }
   if (!p.tier(x, z) || !p.may(2, false)) return
-  const long = r >= 2.4, d = DRESS[HERO[e.who]?.skill.look ?? 'vang']
+  const long = r >= 2.4, d = DRESS[(e.who === 'pal' ? 'vang' : HERO[e.who]?.skill.look) ?? 'vang']
   // a spear goes straight, all other steel goes round
   if (long) { p.veil.put('mui', x + Math.sin(face) * (r + 0.7), foot + 0.75, z + Math.cos(face) * (r + 0.7), face, WHITE, 0.8, 0.16, [0.28, r * 0.95, 0.6, 1]); return }
   p.veil.put('chem', x, foot + 1.05, z, face, WHITE, 0.8, 0.26, [Math.max(1.5, r * 0.98), 2.1 * dir, 0.52, 0.22 * dir], 0.14, 0.62)

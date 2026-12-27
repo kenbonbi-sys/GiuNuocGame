@@ -104,7 +104,7 @@ function checkLand(seed: number) {
 /** as much of a world as the grid looks at */
 function mock(seed: number) {
   const { land, wilds } = makeLand(seed), works: Work[] = []
-  const w = alone({ land, s: { wilds, works, mates: [], foes: { n: 0 }, self: { x: 0, z: 60, down: 0 } } } as unknown as World), grid = makeGrid(w)
+  const w = alone({ land, s: { wilds, works, mates: [], lairs: [], foes: { n: 0 }, self: { x: 0, z: 60, down: 0 } } } as unknown as World), grid = makeGrid(w)
   let id = 100
   const build = (kind: WorkKind, x: number, z: number, level: Level = 1, turn: 0 | 1 = 0) => {
     const c = grid.cover(kind, x, z, turn), b: Work = { id: id++, kind, level, x: c.x, z: c.z, turn, hp: WORK[kind].hp[level - 1], maxHp: WORK[kind].hp[level - 1], aim: 0, sinceShot: 9, age: 9, hurtT: 9, ruined: false, t: 0 }

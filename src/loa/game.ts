@@ -454,10 +454,13 @@ export class Game implements Host {
   /** tells the name of a place once, on the way in */
   private at = ''
   private atT = 0
+  private out = false
   private where(dt: number) {
     if ((this.atT -= dt) > 0) return
     this.atT = 0.5
-    const h = this.sim.s.self
+    const h = this.sim.s.self, out = Math.hypot(h.x, h.z) - this.sim.w.lairs.reach()
+    // a step or two to and fro on the border is no news
+    if (this.out ? out < -5 : out > 5) { this.out = !this.out; this.ui.border(this.out) }
     let name = ''
     for (const p of PLACES) if (Math.abs(p.x - h.x) < p.r && Math.abs(p.z - h.z) < p.r) name = p.name
     if (name !== this.at) { const was = this.at; this.at = name; if (name && (was || name !== 'Cổ Loa')) this.ui.place(name) }

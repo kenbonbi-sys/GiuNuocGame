@@ -62,6 +62,9 @@ const HOW: Record<string, How> = {
   xacTan: { db: -9, max: 4, gap: 0.05, loose: 0.1 }, khongTan: { db: 2, max: 1, rank: 6, wet: 2 }, xacDay: { db: -6, max: 3, gap: 0.45, loose: 0.08, rank: 3, wet: 2 }, khongDay: { db: 1, max: 1, rank: 6, wet: 2 },
   buocKhong: { db: 0, max: 3, gap: 0.2, loose: 0.06, rank: 4, wet: 2 }, banhXe: { db: -13, max: 2, gap: 0.5, loose: 0.1 }, nhacXac: { db: -8, max: 2, gap: 0.08, rank: 3 }, dan_nhacXac: { db: -16, take: 'nhacXac', max: 2, gap: 0.2 },
   thieuLua: { db: -3, max: 2, gap: 0.3, rank: 5, wet: 2 }, xu: { db: -13, max: 3, gap: 0.08, loose: 0.001, rank: 2 }, xuNhieu: { db: -8, max: 2, gap: 0.3, loose: 0.002, rank: 4 },
+  // beasts
+  soiTru: { db: -7, max: 1, gap: 2.5, loose: 0.05, rank: 5, wet: 3 }, hoGam: { db: -2, max: 1, gap: 2.5, loose: 0.05, rank: 6, wet: 3 }, heoKeu: { db: -7, max: 1, gap: 1.5, loose: 0.07, rank: 4 }, sauKhe: { db: -6, max: 1, gap: 2, loose: 0.05, rank: 4 },
+  soiNga: { db: -10, max: 2, gap: 0.1, loose: 0.08, rank: 3 }, heoNga: { db: -8, max: 2, gap: 0.1, loose: 0.08, rank: 3 }, hoNga: { db: -4, max: 1, gap: 0.3, loose: 0.04, rank: 5, wet: 2 },
   // the village
   xay: { db: -5, max: 2, gap: 0.06, rank: 4 }, goBua: { db: -13, max: 3, gap: 0.09, loose: 0.07 }, dongCoc: { db: -5, max: 3, gap: 0.06, rank: 4 }, laTre: { db: -9, max: 2, rank: 3 }, datLen: { db: -4, max: 2, gap: 0.1, rank: 4 }, xepDa: { db: -5, max: 2, gap: 0.1, rank: 4 }, buaDe: { db: -8, max: 2, rank: 5 }, bun: { db: -7, max: 2, rank: 3 },
   thoc: { db: -10, max: 3, gap: 0.12, rank: 3 }, gop: { db: -17, max: 2, gap: 0.2 }, chuong: { db: -13, max: 4, rank: 5, wet: 2, loose: 0 }, congNho: { db: -8, max: 3, gap: 0.2, loose: 0, rank: 3, wet: 2 }, bao: { db: -7, take: 'congNho', max: 3, gap: 0.2, loose: 0, rank: 6, wet: 2 },
@@ -88,8 +91,11 @@ TAKES.bau = ['bau1', 'bau2']
 TAKES.tranhNhe = ['tranhNhe5']
 const STRING = [0.7492, 0.8909, 1, 1.1225, 1.3348, 1.4983, 1.6818].map(k => (k * 293.66) / 329.6)
 
+/** what they let be heard when they have seen somebody */
+const CRY: Partial<Record<FoeKind, string>> = { soi: 'soiTru', heo: 'heoKeu', ho: 'hoGam', casau: 'sauKhe' }
 const GUC: Record<FoeKind, string> = {
   bo: 'guc', cung: 'guc', phap: 'guc', ky: 'gucKy', khien: 'gucGiap', xe: 'sapNha', nem: 'sapNha', toaDo: 'gucGiap', oMaNhi: 'gucGiap', thoatHoan: 'gucGiap',
+  soi: 'soiNga', heo: 'heoNga', ho: 'hoNga', casau: 'heoNga',
   xac: 'xacTan', xacKy: 'xacTan', xacGiap: 'xacTan', xacKhong: 'khongTan',
 }
 const WORKED: Record<NodeKind, [blow: string, last: string, rate: number]> = {
@@ -303,6 +309,8 @@ export class Hits {
         else this.heap(e.who === 'foe' ? 'giacVung' : 'vungGuom', e.x, e.z)
         return
       case 'chet': return this.fell(e)
+      case 'thay': { const k = CRY[e.kind]; if (k) this.hit(k, { x: e.x, z: e.z, far: 0.3 }); else this.heap(e.kind.startsWith('xac') ? 'xacDay' : 'thet', e.x, e.z, -4); return }
+      case 'haO': this.hit('hocDuoc', { clear: open }); return
       case 'xacDay':
         if (!e.big) return this.heap('xacDay', e.x, e.z)
         this.hit('khongDay', { x: e.x, z: e.z, far: 0.35 }); this.desk.duck(0.35, 1.4, 1.8)

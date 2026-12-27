@@ -19,6 +19,7 @@ import { spot } from '../../models/world/people.ts'
 import { blade, limb, sheet as sheet0, skin, type Anim, type Paint, type Ring, type SkinOpts } from '../../models/swarm/shape.ts'
 import type { BossKind, FoeKind } from '../core/types.ts'
 import type { FoeModel, V3 } from './types.ts'
+import { BEASTS, BIG } from './beasts.ts'
 
 type Kind = Exclude<FoeKind, BossKind>
 /** ink weight of everything here */
@@ -726,6 +727,7 @@ const make: Record<Kind, { near(g: Geo): void; far(g: Geo): void; fallen(g: Geo)
     fallen: g => { asleep(g, DRESS.xacGiap, -0.5, [0.1, 0, 0], 0, 1.18); g.at([-0.92, 0.09, 0.2], q => { tris(q, [-0.45, 0.04, -0.6, 0.4, 0.04, -0.2, 0.45, 0.04, 0.65, -0.45, 0.04, -0.6, 0.45, 0.04, 0.65, -0.48, 0.04, 0.6], 'datDam'); tris(q, [-0.1, 0.07, -0.2, 0.15, 0.07, 0.1, -0.12, 0.07, 0.3], 'sat') }, [0, 0.2, 0.05]) },
   },
   xacKhong: { height: 5.6, pace: 3.3, draft: 1.4, near: great, far: greatFar, fallen: greatDown },
+  ...BEASTS,
 }
 
 /** his right shoulder, about which the arm turns; none for those who strike with all of themselves */
@@ -741,7 +743,7 @@ const done = new Map<Kind, FoeModel>()
 export function foeModel(k: Kind): FoeModel {
   let m = done.get(k)
   if (!m) {
-    const o = make[k], shape = (f: (g: Geo) => void) => { const g = new Geo(); f(g); return g.build() }, at = shoulder(k)
+    const o = make[k], grow = (BIG as Partial<Record<Kind, number>>)[k] ?? 1, shape = (f: (g: Geo) => void) => { const g = new Geo(); f(g); const q = g.build(); return grow === 1 ? q : q.scale(grow, grow, grow) }, at = shoulder(k)
     let arm: FoeModel['arm'] = null
     if (at) { cut = 'arm'; const geo = shape(o.near); cut = 'body'; geo.translate(-at[0], -at[1], -at[2]); arm = { geo, pivot: at } }
     done.set(k, (m = { arm, geo: shape(o.near), far: shape(o.far), fallen: shape(o.fallen), height: o.height, pace: o.pace, draft: o.draft ?? 0.9 }))

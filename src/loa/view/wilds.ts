@@ -85,8 +85,8 @@ export class Wilds {
 
   *build() {
     for (const k of KINDS) { for (const v of [0, 1, 2]) { const p = this.pools.get(`w${k}-${v}`); if (TALL[k]) p.thin(); yield k + v } if (this.stumps(k)) this.pools.get(`s${k}-0`) }
-    for (const k of new Set([...SOW.map(q => q[0]), 'trai', 'ai', 'thuyenGiac'])) { this.pools.get(`p${k}-0`); yield k }
-    for (const k of ['buiCay', 'lau']) this.pools.get(`p${k}-0`).thin()
+    for (const k of new Set([...SOW.map(q => q[0]), 'trai', 'ai', 'thuyenGiac', 'leuGiac', 'moDat', 'hangThu', 'coBien', 'bepTrai'])) { this.pools.get(`p${k}-0`); yield k }
+    for (const k of ['buiCay', 'lau', 'leuGiac', 'hangThu']) this.pools.get(`p${k}-0`).thin()
     for (const k of [...HERD.map(h => h[0]), 'co']) { this.pools.get(`c${k}-0`); yield k }
   }
   private has = new Map<NodeKind, boolean>()
@@ -207,6 +207,7 @@ export class Wilds {
       if (c > 0.02) q.pool.thin().copy(q.m, 0, i * 1.7, 0, 0, c * 0.85); else q.pool.copy(q.m, 0, i * 1.7)
     }
     this.camps(w, dt, time)
+    this.lairs(w, dt, time, x, z)
     this.fleet(w, dt, time)
     this.animals(w, dt, time, x, z, dist > 52)
     this.pools.end()
@@ -294,11 +295,44 @@ export class Wilds {
     }
   }
 
+  /** what stands at the lairs near by, and the pennants along the border of the territory */
+  private posts: { x: number; y: number; z: number; ok: boolean }[] = []
+  private wide = 0
+  private fallen = new Map<number, number>()
+  private lairs(w: World, dt: number, time: number, x: number, z: number) {
+    const { land } = w
+    for (const L of w.s.lairs) {
+      const over = L.kind === 'trai' && L.left <= 0, was = this.fallen.get(L.id), k = was === undefined ? (over ? 1 : 0) : damp(was, over ? 1 : 0, 3, dt)
+      this.fallen.set(L.id, k)
+      for (let i = 0; i < L.props.length; i++) {
+        const q = L.props[i], y = land.y(q.x, q.z) - 0.06, c = q.what === 'leuGiac' ? Cover.by(q.x, y, q.z, 2.3, 2.8) : q.what === 'hangThu' ? Cover.by(q.x, y, q.z, 2.4, 2.4) : 0, p = this.pools.get(`p${q.what}-0`)
+        // a tent whose people are gone comes down
+        const h = q.s * (1 - 0.78 * k), pool = c > 0.02 ? p.thin() : p
+        pool.put(q.x, y, q.z, q.yaw, q.s * (1 + 0.12 * k), h, q.s * (1 + 0.12 * k), 0, i, 0, c * 0.8, 0.05 * k, 0.1 * k * (i % 2 ? 1 : -1))
+      }
+      if (L.kind !== 'trai' || k > 0.98) continue
+      const y = land.y(L.x, L.z)
+      this.pools.get('pbepTrai-0').put(L.x, y - 0.02, L.z, L.yaw, 1, 1 - k * 0.8, 1, 0, L.x)
+      this.lamps.push({ x: L.x, y: y + 1, z: L.z, r: 10, color: [1, 0.56, 0.22], power: (0.8 + 0.06 * sin(time * 9 + L.x)) * (1 - k) })
+    }
+    if (this.fallen.size > 40) this.fallen.clear()
+    const r = w.lairs.reach()
+    if (r !== this.wide) { this.wide = r; this.posts.length = 0 }
+    if (r < HALF + 20 || Math.abs(hypot(x, z) - r) > 80) return
+    const n = Math.round((TAU * r) / 19), here = Math.round((Math.atan2(x, z) / TAU) * n), pool = this.pools.get('pcoBien-0')
+    for (let i = here - 5; i <= here + 5; i++) {
+      const j = ((i % n) + n) % n
+      let q = this.posts[j]
+      if (!q) { const a = (j / n) * TAU, px = sin(a) * r, pz = cos(a) * r, y = land.y(px, pz); q = this.posts[j] = { x: px, y, z: pz, ok: y > 0.3 && land.slope(px, pz) < 0.6 && !(Math.abs(px) < HALF && Math.abs(pz) < HALF) } }
+      if (q.ok) pool.put(q.x, q.y - 0.05, q.z, 0.5 + sin(j * 2.1) * 0.3, 1, 1, 1, 0, j)
+    }
+  }
+
   private fleet(w: World, dt: number, time: number) {
     const s = w.s, p = this.pools.get('pthuyenGiac-0')
     for (let g = 0; g < 8; g++) {
       // after a rout they wait for those who are still running
-      const go = this.want[g] ? 1 : s.phase === 'chieu' && s.t < 9 && s.foes.n > 0 ? this.come[g] : 0
+      const go = this.want[g] ? 1 : s.phase === 'chieu' && s.t < 9 && w.army.raiders() > 0 ? this.come[g] : 0
       this.come[g] = clamp(this.come[g] + clamp(go - this.come[g], -dt / 6, dt / 2.4))
     }
     for (const b of this.boats) {

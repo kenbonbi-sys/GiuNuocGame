@@ -12,7 +12,7 @@ import { Sight } from '../../render/sight.ts'
 import { weld } from '../../render/weld.ts'
 import { TAU, clamp, smooth, wrapAngle } from '../../core/math.ts'
 import { FOE, STEP } from '../core/data.ts'
-import { DO, FOES, isBoss, isDead, type Body, type BossKind, type FoeKind, type Land, type State, type World } from '../core/types.ts'
+import { DO, FOES, isBeast, isBoss, isDead, type Body, type BossKind, type FoeKind, type Land, type State, type World } from '../core/types.ts'
 import type { BossFigure, BossPose, FoeModel } from '../models/types.ts'
 import { foeModel } from '../models/foes.ts'
 import { makeBoss } from '../models/bosses.ts'
@@ -288,14 +288,14 @@ const XE = SMALL.indexOf('xe'), NEM = SMALL.indexOf('nem')
 const SPEED = col(k => FOE[k].speed), RISE = col(k => (k === 'xacKhong' ? 2.2 : isDead(k) ? 1.35 : 0))
 /** how a blow is thrown: seconds it takes in all, how far he bends into it, how far he steps into it. Archers and sorcerers lean away */
 const BLOW = col(k => (k === 'xe' ? 1.3 : k === 'nem' ? 1.1 : k === 'xacKhong' ? 1.35 : k === 'cung' || k === 'phap' ? 0.7 : k === 'xac' || k === 'xacGiap' ? 0.72 : 0.62))
-const BEND = col(k => (k === 'xe' ? 0 : k === 'nem' ? 0.1 : k === 'xacKhong' ? 0.5 : k === 'cung' || k === 'phap' ? -0.05 : k === 'ky' || k === 'xacKy' ? 0.05 : k === 'xac' || k === 'xacGiap' ? 0.14 : 0.1))
-const REACH = col(k => (k === 'xe' ? 1.1 : k === 'nem' ? -0.3 : k === 'xacKhong' ? 0.8 : k === 'cung' || k === 'phap' ? -0.05 : k === 'ky' || k === 'xacKy' ? 0.3 : 0.12))
+const BEND = col(k => (k === 'xe' ? 0 : k === 'nem' ? 0.1 : k === 'xacKhong' ? 0.5 : k === 'cung' || k === 'phap' ? -0.05 : k === 'ky' || k === 'xacKy' ? 0.05 : k === 'xac' || k === 'xacGiap' ? 0.14 : isBeast(k) ? -0.16 : 0.1))
+const REACH = col(k => (k === 'xe' ? 1.1 : k === 'nem' ? -0.3 : k === 'xacKhong' ? 0.8 : k === 'cung' || k === 'phap' ? -0.05 : k === 'ky' || k === 'xacKy' ? 0.3 : isBeast(k) ? 0.55 : 0.12))
 /** what his arm does: a spear is levelled and driven home, a sabre comes down from above, a staff is raised, the dead claw */
 const ARM = SMALL.map(k => (k === 'bo' || k === 'ky' ? 1 : k === 'khien' ? 2 : k === 'phap' ? 3 : k === 'xac' || k === 'xacKy' || k === 'xacGiap' ? 4 : 0))
 /** how far a spear has to come down to lie level: the rider's nearly does */
 const LEVEL = SMALL.map(k => (k === 'ky' ? 0.36 : 0.84))
 /** the share of the move at which it lands: LAND in sim/army.ts */
-const LAND = col(k => (k === 'xe' ? 0.7 : k === 'nem' ? 0.55 : k === 'xacKhong' ? 0.8 : k === 'cung' || k === 'phap' ? 0.35 : 0.24) ), DEAD = SMALL.map(k => isDead(k)), LONG = SMALL.map(k => k === 'ky' || k === 'xacKy' || k === 'xe' || k === 'nem')
+const LAND = col(k => (k === 'xe' ? 0.7 : k === 'nem' ? 0.55 : k === 'xacKhong' ? 0.8 : k === 'cung' || k === 'phap' ? 0.35 : 0.24) ), DEAD = SMALL.map(k => isDead(k)), LONG = SMALL.map(k => k === 'ky' || k === 'xacKy' || k === 'xe' || k === 'nem' || isBeast(k))
 for (let i = 0; i < K; i++) LAND[i] /= BLOW[i]
 
 /** as many are drawn in full as this, the nearest to where the camera looks; the rest in twenty-odd strokes */
@@ -373,7 +373,7 @@ export class Crowd {
   }
 
   clear() {
-    this.walk.forget(); this.stamp.fill(0); this.idN = 0; this.g.n = 0; this.lieId.fill(-1)
+    this.walk.forget(); this.stamp.fill(0); this.idN = 0; this.g.n = 0; this.left.length = 0; this.lieId.fill(-1)
     for (const all of this.boss.values()) for (const q of all) { q.id = -1; q.body = -1; q.k = 0; q.p.group.visible = false }
   }
 
@@ -381,10 +381,11 @@ export class Crowd {
   sync(w: World, beat: Beat, dt: number, time: number, x: number, z: number, fine: number, night: number) {
     for (let k = 0; k < this.near.length; k++) if (this.near[k]) { this.near[k].begin(); this.far[k].begin(); this.down[k].begin(); this.arms[k]?.begin() }
     this.drawn = 0
+    this.cx = x; this.cz = z
     if (beat.n) this.roll(w.s)
     this.foes(w, beat, dt, time, x, z, fine)
     this.crumble(dt)
-    this.bodies(w)
+    this.bodies(w); this.carrion(dt, w.land)
     this.chiefs(w, beat, dt, night)
     for (let k = 0; k < this.near.length; k++) if (this.near[k]) { this.near[k].end(); this.far[k].end(); this.down[k].end(); this.arms[k]?.end() }
   }
@@ -399,9 +400,28 @@ export class Crowd {
       // the living leave a body, which falls by itself
       if (DEAD[k]) this.part(j, k, 0)
       else if (this.act[j] === DO.rut) this.part(j, k, 1)
+      // out in the country they are left where they fell, and the ground takes them after a while
+      else if (this.den[j] && Math.hypot(this.px[j] - this.cx, this.pz[j] - this.cz) < 70) { this.left.push({ id: ids[i], kind: SMALL[k], x: this.px[j], y: this.py[j], z: this.pz[j], face: this.pf[j], t: 0, by: 0, seed: this.seed[j] }); if (this.left.length > 60) this.left.shift() }
     }
     if (f.n > ids.length) this.ids = new Int32Array(f.cap)
     this.ids.set(f.id.subarray(0, f.n)); this.idN = f.n
+  }
+  private den = new Int32Array(SLOTS)
+  private left: Body[] = []
+  private cx = 0
+  private cz = 0
+  private carrion(dt: number, land: Land) {
+    const all = this.left
+    for (let i = 0; i < all.length; i++) {
+      const b = all[i], k = NO[b.kind], p = this.down[k]
+      b.t += dt
+      if (b.t > 18 || !p) { all.splice(i--, 1); continue }
+      if (b.t < FALL) { this.fall(b, k, b.t); continue }
+      const sink = max(0, b.t - 15) / 3
+      this.bed(b, land, 0)
+      this.lie[13] -= sink * sink * 0.9; this.lieId[0] = -1
+      p.copy(this.lie, 0, b.seed * 9)
+    }
   }
   private px = new Float32Array(SLOTS)
   private py = new Float32Array(SLOTS)
@@ -427,7 +447,7 @@ export class Crowd {
       const k = f.kind[i]
       if (k >= K) continue
       const id = f.id[i], j = id & MASK, fresh = walk.at(j, id, f.x[i], f.y[i], f.z[i], f.face[i], beat)
-      if (fresh) { this.kind[j] = k; this.seed[j] = f.seed[i]; this.full[j] = 0 }
+      if (fresh) { this.kind[j] = k; this.seed[j] = f.seed[i]; this.full[j] = 0; this.den[j] = f.den[i] }
       this.act[j] = f.act[i]
       const x = walk.x, z = walk.z, face = walk.face, speed = late > 0 ? 0 : f.speed[i]
       let y = walk.y

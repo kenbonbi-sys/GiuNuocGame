@@ -14,6 +14,8 @@ import '../../ui/base.css'
 import './ui.css'
 import { WORK } from '../core/data.ts'
 import { HERO } from '../core/heroes.ts'
+import { isDead, type FoeKind } from '../core/types.ts'
+import { LAIR_NAME, TERRITORY } from '../sim/lairs.ts'
 import type { Cost, Ev, Hint, Host, Res, Screen, State, UiPart, WorkKind } from '../core/types.ts'
 import { clamp } from '../../core/math.ts'
 import { layBands } from '../../ui/bands.ts'
@@ -34,6 +36,9 @@ import { Skills } from './skills.ts'
 import { Talk } from './talk.ts'
 import { Stick, Trigger } from './touch.ts'
 import { Tray, lackText } from './tray.ts'
+
+/** what is said when somebody out there has seen him */
+const SEEN: Partial<Record<FoeKind, string>> = { soi: 'Bầy sói đánh hơi thấy ta', heo: 'Lợn rừng nổi giận', ho: 'Cọp! Coi chừng nó vồ', casau: 'Cá sấu dưới bờ', xac: 'Bãi tha ma thức dậy', xacGiap: 'Bãi tha ma thức dậy' }
 
 type Why = Extract<Ev, { t: 'khong' }>['why']
 const WHY: Record<Why, string> = { thieu: 'Chưa đủ đồ', cho: 'Chỗ này không đặt được', cung: 'Rìu này chưa đủ cứng', day: 'Đầy rồi, không thêm được nữa', diem: 'Chưa đủ điểm', hoi: 'Chưa hồi sức xong', xa: 'Xa quá, lại gần bếp lửa', khac: 'Lúc này chưa làm được' }
@@ -132,10 +137,11 @@ export class LoaUi implements UiPart {
     if (this.now === 'choi') return
     // every panel is laid out once, unseen, so that its paper is cut before it is wanted
     const shut = [...play.querySelectorAll<HTMLElement>('[hidden]')]
-    play.style.visibility = 'hidden'; play.hidden = false
+    // drawn, only too faint to be seen: what is invisible is laid out but not painted, and the paint is what takes long
+    play.style.opacity = '.004'; play.style.pointerEvents = 'none'; play.hidden = false; kit.root.classList.add('l-dang-danh')
     for (const n of shut) n.hidden = false
-    this.warming = () => { this.warming = null; for (const n of shut) n.hidden = true; play.hidden = true; play.style.visibility = '' }
-    requestAnimationFrame(() => requestAnimationFrame(() => this.warming?.()))
+    this.warming = () => { this.warming = null; for (const n of shut) n.hidden = true; play.hidden = true; play.style.opacity = play.style.pointerEvents = ''; kit.root.classList.remove('l-dang-danh') }
+    requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => this.warming?.())))
   }
   /** puts everything back out of sight; whoever starts a game sooner does it first */
   private warming: (() => void) | null = null
@@ -238,7 +244,7 @@ export class LoaUi implements UiPart {
     const s = host.s
     if (s !== this.s) this.fresh()
 
-    const fight = s.phase === 'giac' || s.phase === 'dem', plan = !!host.plan(), dawn = s.phase === 'rangDong'
+    const fight = s.phase === 'giac' || s.phase === 'dem' || s.lairs.some(L => L.mad > 0), plan = !!host.plan(), dawn = s.phase === 'rangDong'
     this.hud.update(s, dt)
     this.skills.update(s)
     const talk = this.talk.update(s), busy = this.board.update(s, dt) || talk
@@ -283,6 +289,9 @@ export class LoaUi implements UiPart {
       case 'bossDen': news.boss(e.kind); break
       case 'chet': if (e.kind === 'toaDo' || e.kind === 'oMaNhi' || e.kind === 'thoatHoan') news.ribbon('ha', 'co', `Hạ được ${NAME[e.kind]}`, 2.8, 6); else if (e.kind === 'xacKhong') news.ribbon('haKhong', 'co', 'Xác Khổng Lồ đã ngã', 2, 4); break
       case 'xacDay': if (e.big) news.ribbon('khongLo', 'xacDay', 'Cả đống xác dậy thành một', 2, 4, 12); break
+      case 'thay': { const say = SEEN[e.kind] ?? 'Trại giặc thấy ta rồi'; news.ribbon('thay' + say, isDead(e.kind) ? 'xacDay' : 'giac', say, 1.6, 2, 14); break }
+      case 'haO': news.ribbon('haO', 'co', `Dẹp xong ${LAIR_NAME[e.kind].toLowerCase()}`, 2.4, 5, 1); break
+      case 'xay': if (e.kind === 'loi' && e.level > 1 && TERRITORY[e.level] > TERRITORY[e.level - 1]) news.ribbon('diaBan', 'co', 'Địa bàn mở rộng thêm', 2.4, 14, 5); break
       case 'theo': news.joined(e.hero); break
       case 'ngaTuong': news.ribbon('nga' + e.hero, 'tim', `${HERO[e.hero].name} được cáng về`, 2.2, 5); break
       case 'moKhoa': this.opened.push(e.kind); break
@@ -305,6 +314,7 @@ export class LoaUi implements UiPart {
 
   /** he has come to a place that has a name */
   place(name: string) { this.news.ribbon('noi' + name, 'co', name, 2.6, 6, 40) }
+  border(out: boolean) { this.news.ribbon(out ? 'bienRa' : 'bienVe', out ? 'giac' : 'co', out ? 'Ra khỏi địa bàn' : 'Về tới địa bàn', 1.9, 3, 20) }
   /** something about the friend, on the same ribbon as the news */
   tell(v: string) { this.news.ribbon('ban', 'dan', v, 2.8, 8) }
   /** the page about playing together comes up by itself: something went wrong */

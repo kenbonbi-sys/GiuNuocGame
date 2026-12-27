@@ -511,6 +511,40 @@ const thuyenCap: Recipe = function* () {
   return one(p.done(-20, 0.3))
 }
 
+// ---- the beasts of the country
+
+/** One wolf lifts its head, a second one farther off answers a little higher. */
+const soiTru: Recipe = function* () {
+  const p = new Pot(3.4, LO, 1611), mouth = (): [number, number, number, number, number, number] => [470, 70, 880, 90, 2500, 260]
+  p.sing(0, 2.1, { f: [0, 262, 0.35, 415, 1.3, 392, 2.1, 247], g: [0, 0, 0.2, 0.7, 1.2, 1, 2.1, 0], mouth, tilt: 1.7, drift: 14, vib: { hz: 5, cents: 14, from: 0.6 } })
+  yield
+  p.sing(1.05, 2.1, { f: [0, 311, 0.4, 494, 1.2, 466, 2.1, 294], g: [0, 0, 0.3, 0.3, 1.2, 0.42, 2.1, 0], mouth, tilt: 1.9, drift: 18, vib: { hz: 5.4, cents: 16, from: 0.5 } })
+  p.air(0, 2.2, { f: 1300, q: 0.8, g: [0, 0, 0.4, 0.05, 1.4, 0.07, 2.2, 0] })
+  return one(p.done(-20, 0.4))
+}
+/** Out of the chest and through the teeth. */
+const gam = (seed: number, sec: number, k: number): Recipe => function* () {
+  const p = new Pot(sec + 0.3, LO, seed)
+  p.sing(0, sec, { f: [0, 62 * k, sec * 0.22, 104 * k, sec * 0.6, 88 * k, sec, 52 * k], g: [0, 0, sec * 0.16, 1, sec * 0.55, 0.85, sec, 0], mouth: () => [560, 160, 1050, 220, 2300, 420], tilt: 1.05, rough: 0.85, roughHz: 27, drift: 40 })
+  yield
+  p.mix(new Pot(sec, LO, seed + 1).air(0, sec, { f: [0, 420, sec * 0.3, 900, sec, 380], q: 0.9, g: [0, 0, sec * 0.2, 0.9, sec * 0.6, 0.6, sec, 0] }).chop([0, 30, sec, 21], 0.6), 0.7)
+  p.tone(0, sec, [0, 48 * k, sec * 0.3, 70 * k, sec, 42 * k], [0, 0, sec * 0.2, 0.5, sec, 0], [1, 0.5, 0.25])
+  return one(p.done(-20, 0.2))
+}
+/** three grunts, the last one drawn up into a squeal */
+const heoKeu = pot(1.15, LO, 1631, p => {
+  for (const [t, d, f, g] of [[0, 0.2, 96, 0.9], [0.27, 0.2, 104, 1], [0.55, 0.5, 118, 0.9]]) {
+    p.sing(t, d, { f: [0, f, d * 0.7, f * (d > 0.3 ? 3.1 : 1.15), d, f * (d > 0.3 ? 2.2 : 0.8)], g: [0, 0, 0.03, g, d * 0.7, g * 0.8, d, 0], mouth: () => [420, 120, 1350, 200, 2600, 350], tilt: 1.1, rough: 0.8, roughHz: 34, drift: 60 })
+    p.air(t, d, { f: 900, q: 0.8, g: [0, 0, 0.03, 0.4 * g, d, 0] })
+  }
+})
+const sauKhe = pot(1.5, LO, 1641, p => {
+  p.air(0, 1.3, { f: [0, 1500, 0.4, 2700, 1.3, 1100], q: 0.7, g: [0, 0, 0.12, 0.8, 0.7, 0.6, 1.3, 0] })
+  p.sing(0.05, 1.2, { f: [0, 44, 0.5, 52, 1.2, 38], g: [0, 0, 0.3, 0.9, 1.2, 0], mouth: () => [300, 120, 700, 200, 1900, 400], tilt: 1.2, rough: 0.9, roughHz: 19, drift: 20 })
+})
+const soiNga = (seed: number) => pot(0.42, HI, seed, p => { const k = p.rng.range(0.9, 1.15); p.sing(0, 0.26, { f: [0, 520 * k, 0.05, 690 * k, 0.26, 350 * k], g: [0, 0, 0.02, 0.8, 0.26, 0], mouth: () => [600, 120, 1500, 180, 2700, 300], tilt: 1.5, drift: 50 }); flop(p, 0.2, 900, 0.16, 1.2); thud(p, 0.2, 120, 70, 0.1, 0.6) })
+const heoNga = (seed: number) => pot(0.7, LO, seed, p => { const k = p.rng.range(0.9, 1.1); p.sing(0, 0.4, { f: [0, 210 * k, 0.4, 84 * k], g: [0, 0, 0.02, 0.9, 0.4, 0], mouth: () => [430, 120, 1200, 200, 2500, 350], tilt: 1.15, rough: 0.7, roughHz: 30, drift: 40 }); flop(p, 0.34, 1100, 0.25, 1.8); thud(p, 0.34, 105, 52, 0.18, 1) })
+
 const takes = (name: string, n: number, make: (seed: number) => Recipe, seed: number) => Object.fromEntries(Array.from({ length: n }, (_, i) => [name + i, make(seed + i * 17)]))
 
 /** What is new here, in the order it is likely to be needed. */
@@ -522,7 +556,7 @@ export const LOA: Record<string, Recipe> = {
   ...takes('xacDay', 3, xacDay, 1391), xacXa, ...takes('xacTan', 3, xacTan, 1401), ...takes('nutTre', 3, nutTre, 1411), ...takes('dapChong', 3, dapChong, 1421), hocDuoc, theo,
   ...takes('loatTen', 3, loatTen, 1431), ...takes('muaTen', 3, muaTen, 1441), ...takes('tenCam', 3, tenCam, 1451), reo, thuyenCap, voNgua, nguaHi, ...takes('gucKy', 2, gucKy, 1461), ...takes('gucGiap', 2, gucGiap, 1471),
   ...takes('guomTrung', 3, guomTrung, 1481), guomQuay, ...takes('ducSat', 3, ducSat, 1491), xepDa, ...takes('nutLuy', 3, nutLuy, 1501), sapLuy, ...takes('xeo', 2, xeo, 1511), ...takes('mayDa', 2, mayDa, 1521), ...takes('daRoi', 2, daRoi, 1531),
-  khongDay, ...takes('buocKhong', 2, buocKhong, 1541), khongTan, ...takes('banhXe', 2, banhXe, 1551), bua, thet0: thet(1561, 1), thet1: thet(1562, 0.86), layDa, voiGam, noLon, xuyenHang,
+  khongDay, ...takes('buocKhong', 2, buocKhong, 1541), khongTan, ...takes('banhXe', 2, banhXe, 1551), soiTru, hoGam0: gam(1621, 1.7, 1), hoGam1: gam(1623, 1.4, 1.12), hoNga: gam(1625, 1.1, 0.82), heoKeu, sauKhe, ...takes('soiNga', 2, soiNga, 1651), ...takes('heoNga', 2, heoNga, 1661), bua, thet0: thet(1561, 1), thet1: thet(1562, 0.86), layDa, voiGam, noLon, xuyenHang,
 }
 
 // ---- the whole larder: the old game's sounds that are heard here too, without its sea and its monsters

@@ -49,6 +49,7 @@ Mỗi giai đoạn tự chơi được, đo được, và đưa lên trang đư�
    *Xong khi:* bot chạy thẳng 10 phút qua đồng bằng, núi, sông, biển; không khung hình nào quá 33 ms trên máy này; quay lại đúng cảnh cũ; bộ nhớ đi ngang.
 2. **Địa bàn và quái.** Vùng an toàn quanh lửa nở theo cấp lửa. Mỗi vùng có quái riêng, trại giặc, nấm mộ thức dậy ban đêm. Phá trại thì vùng đó yên một thời gian.
    *Xong khi:* đi 1 phút theo hướng nào cũng gặp chuyện; đứng trong thành không bị quái lang thang.
+   *Đã làm:* mỗi ô 64×64 đơn vị có một ổ hoặc không, luôn cố định (`sim/lairs.ts`). Rừng và núi có sói, cọp; tre và đồng có lợn rừng, trại giặc, bãi tha ma; đầm và bãi có cá sấu. Càng xa Cổ Loa càng đông và khoẻ. Dẹp xong thì được thưởng, vùng đó yên 2 đến 4 ngày. Địa bàn theo cấp lửa: cấp 1 tới bờ sông, rồi 165, 210, 265, 330 đơn vị; có cờ đỏ cắm dọc ranh giới. Trận đánh ở thành không đổi.
 3. **Non nước và danh tướng.** Bản đồ mở dần theo bước chân. Địa danh thật, và mỗi tướng đợi ở quê mình (bảng dưới).
 4. **Đi xa và mở đất.** Ngựa, thuyền; dựng đồn nhỏ ở vùng khác, về nhà nhanh giữa các đồn.
 5. **Chơi chung trên bản đồ lớn.** Hai rồi bốn người, mỗi người một nơi, vẫn chung thành và chung kho.

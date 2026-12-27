@@ -73,7 +73,7 @@ export class Bot {
     if ((this.think -= dt) <= 0) {
       this.think = 0.4 + Math.pow(1 - this.skill, 1.5) * 7
       this.minds()
-      if (s.phase !== 'dem' || !s.foes.n) this.spend()
+      if (s.phase !== 'dem' || !sim.w.army.raiders()) this.spend()
     }
     // a person looks around, reads cards, hesitates: an eighth of the time for a good player, nearly half of it for a beginner
     const dreams = this.clock % 7 < 7 * Math.pow(1 - this.skill, 1.55)
@@ -397,8 +397,8 @@ export class Bot {
 
   private danger() {
     const { s, army } = this.sim.w, me = s.self
-    if (!s.foes.n) return false
-    if (s.phase === 'dem' && s.foes.n) return true
+    if (!army.raiders()) return false
+    if (s.phase === 'dem' && army.raiders()) return true
     return army.nearest(me.x, me.z, 17) >= 0 || army.nearest(0, 0, 46) >= 0
   }
 

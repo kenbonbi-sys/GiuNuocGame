@@ -75,7 +75,7 @@ export class Ears {
     let near = 80, press = 0
     for (let i = 0; i < f.n; i++) {
       const k = f.kind[i], x = f.x[i], z = f.z[i], dx = x - at.x, dz = z - at.z, right = this.side(dx, dz)
-      if (DEAD[k]) dead.add(dx, dz, right, x, z, k === GIANT ? 6 : 1); else living.add(dx, dz, right, x, z, k >= BOSS ? 4 : 1)
+      if (DEAD[k]) dead.add(dx, dz, right, x, z, k === GIANT ? 6 : 1); else if (k < GIANT || k >= BOSS) living.add(dx, dz, right, x, z, k >= BOSS ? 4 : 1) // beasts are no crowd of men
       if (f.speed[i] > 0.4) { if (k === KY || k === XAC_KY) horse.add(dx, dz, right, x, z, 1); else if (k === GIANT) giant.add(dx, dz, right, x, z, 1); else if (k === XE || k === NEM) wheel.add(dx, dz, right, x, z, 1) }
       const home = Math.sqrt(x * x + z * z), d = Math.min(Math.sqrt(dx * dx + dz * dz), home + 8)
       if (d < near) near = d

@@ -13,7 +13,7 @@ import type { LKit } from './kit.ts'
 import { wishDone } from './talk.ts'
 
 const INK = '#1a0c08', GOLD = '#ecc063', SON = '#d8331f', SHELL = '#ebe0c4', JADE = '#6ff0d4', LEAF = '#9be08a'
-const SECTORS = 24, POOL = 40, GIANT = FOES.indexOf('xacKhong')
+const SECTORS = 24, POOL = 40, GIANT = FOES.indexOf('xacKhong'), BOSS = FOES.indexOf('toaDo')
 /** how many of the foes are looked at in one count; the rest are taken to stand like them */
 const LOOK = 160
 /** a general not met yet is felt from here, one with a wish from there */
@@ -115,8 +115,8 @@ export class Marks {
       const step = (this.step = Math.max(1, Math.ceil(f.n / LOOK)))
       for (let i = 0; i < f.n; i++) {
         const k = f.kind[i]
-        if (k >= GIANT && this.big.length < 8) this.big.push(f.id[i])
-        if (i % step) continue
+        if ((k === GIANT || k >= BOSS) && this.big.length < 8) this.big.push(f.id[i])
+        if (i % step || f.den[i]) continue
         const p = host.project(f.x[i], f.y[i] + 1, f.z[i])
         if (p.on || (p.x > 0 && p.x < w && p.y > 0 && p.y < h)) continue
         const j = Math.floor(((Math.atan2(f.z[i] - me.z, f.x[i] - me.x) / TAU + 1) % 1) * SECTORS) % SECTORS
@@ -230,7 +230,7 @@ export class Marks {
     let left = HURT
     if (this.scars.size > 400) this.scars.clear()
     for (let i = 0; i < f.n && left; i++) {
-      if (f.hurtT[i] > 2.6 || f.hp[i] <= 0 || f.hp[i] >= f.maxHp[i] || f.kind[i] >= GIANT) continue
+      if (f.hurtT[i] > 2.6 || f.hp[i] <= 0 || f.hp[i] >= f.maxHp[i] || f.kind[i] === GIANT || f.kind[i] >= BOSS) continue
       if (Math.abs(f.x[i] - x) > 19 || Math.abs(f.z[i] - z) > 15) continue
       const p = host.project(f.x[i], f.y[i] + TALL[f.kind[i]], f.z[i])
       if (!p.on) continue

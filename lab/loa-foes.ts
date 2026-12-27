@@ -12,7 +12,7 @@ import type { BossKind, FoeKind } from '../src/loa/core/types.ts'
 
 type Kind = Exclude<FoeKind, BossKind>
 type Lod = 'geo' | 'far' | 'fallen'
-const LIVING: Kind[] = ['bo', 'cung', 'ky', 'khien', 'xe', 'nem', 'phap'], DEAD: Kind[] = ['xac', 'xacKy', 'xacGiap', 'xacKhong'], KINDS = [...LIVING, ...DEAD]
+const LIVING: Kind[] = ['bo', 'cung', 'ky', 'khien', 'xe', 'nem', 'phap'], DEAD: Kind[] = ['xac', 'xacKy', 'xacGiap', 'xacKhong'], BEAST: Kind[] = ['soi', 'heo', 'ho', 'casau'], KINDS = [...LIVING, ...DEAD]
 const L = lab()
 const all = new Batches<`${Kind} ${Lod}`>(L.stage.scene, k => { const [a, b] = k.split(' ') as [Kind, Lod]; return foeModel(a)[b] }, 1)
 
@@ -57,7 +57,7 @@ const X = -18.7, Z = 13.1
 /** Every kind in a row: whole, light, fallen, one behind the other. */
 function parade(kinds: Kind[] = KINDS, yaw = 0, walk = true) {
   clear()
-  const wide = (k: Kind) => (k === 'xe' || k === 'nem' ? 4 : k === 'xacKhong' ? 5.5 : k.endsWith('ky') || k === 'xacKy' ? 3.4 : 2.2)
+  const wide = (k: Kind) => (k === 'xe' || k === 'nem' ? 4 : k === 'xacKhong' ? 5.5 : BEAST.includes(k) ? 3.6 : k.endsWith('ky') || k === 'xacKy' ? 3.4 : 2.2)
   let x = -kinds.reduce((a, k) => a + wide(k), 0) / 2
   for (const k of kinds) {
     x += wide(k) / 2

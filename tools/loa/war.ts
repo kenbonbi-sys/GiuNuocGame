@@ -28,7 +28,7 @@ function world(seed = 3): { w: World; t: Tally; step(): void; add(kind: WorkKind
   const mates = HEROES.map(id => ({ id, state: 'xa', hp: 200, maxHp: 200, x: 0, y: 0, z: 0, face: 0, speed: 0, order: 'theo' }) as unknown as Mate)
   const s = {
     seed, phase: 'giac', day: 5, endless: false, t: 0, left: 1e9, length: 1e9, time: 0, stock: Object.fromEntries(RES.map(r => [r, 0])), room: 1e9,
-    self: { x: 0, y: 0, z: 8, face: 0, speed: 0, hp: SELF.hp, maxHp: SELF.hp, down: 0, dash: 0, load: [] }, mates, folk: [], wilds: made.wilds, works: [], foes, chiefs: [], bodies: [],
+    self: { x: 0, y: 0, z: 8, face: 0, speed: 0, hp: SELF.hp, maxHp: SELF.hp, down: 0, dash: 0, load: [] }, mates, folk: [], wilds: made.wilds, lairs: [], dens: {}, works: [], foes, chiefs: [], bodies: [],
     killed: 0, report: { killed: 0, coins: 0, rose: 0 }, marks: {}, toCome: 0,
   } as unknown as State
   const w = alone({ s, land: made.land, rng: new Rng(seed), input: {}, say: (e: Ev) => { t.evs.push(e) } } as unknown as World)

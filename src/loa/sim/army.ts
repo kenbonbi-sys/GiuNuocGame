@@ -6,11 +6,11 @@
  */
 import { BOSS_ACT, FOE, MAX_FOES, NODE, WORK } from '../core/data.ts'
 import { CELL, DO, FOES, HALF, HEROES, N, WATER, isBoss, isDead } from '../core/types.ts'
-import type { Army, Body, BossKind, Chief, Dead, FoeKind, Foes, HitKind, NodeKind, Work, WorkKind, World } from '../core/types.ts'
+import type { Army, Body, BossKind, Chief, Dead, FoeKind, Foes, HitKind, Lair, NodeKind, Work, WorkKind, World } from '../core/types.ts'
 import { TAU, wrapAngle } from '../../core/math.ts'
 import { isOut } from './roam.ts'
 
-const CUNG = 1, KY = 2, XE = 4, NEM = 5, PHAP = 6, XAC = 7, XACKY = 8, XACKHONG = 10, BOSS = 11
+const CUNG = 1, KY = 2, XE = 4, NEM = 5, PHAP = 6, XAC = 7, XACKY = 8, XACKHONG = 10, SOI = 11, HEO = 12, HO = 13, CASAU = 14, BOSS = 15
 const col = (f: (k: FoeKind) => number) => Float32Array.from(FOES, f)
 const RADIUS = col(k => FOE[k].r), MASS = col(k => FOE[k].mass), SPEED = col(k => FOE[k].speed), DMG = col(k => FOE[k].dmg), GAP = col(k => FOE[k].gap)
 const REACH = col(k => FOE[k].reach), SIEGE = col(k => FOE[k].siege), KEEP = col(k => 1 - FOE[k].armor)
@@ -54,7 +54,7 @@ export function newFoes(cap = MAX_FOES): Foes {
   const F = () => new Float32Array(cap)
   return {
     n: 0, cap, id: new Int32Array(cap), kind: new Uint8Array(cap), act: new Uint8Array(cap),
-    x: F(), y: F(), z: F(), face: F(), speed: F(), hp: F(), maxHp: F(), age: F(), hurtT: F(), hitT: F(), slow: F(), burn: F(), seed: F(),
+    x: F(), y: F(), z: F(), face: F(), speed: F(), hp: F(), maxHp: F(), age: F(), hurtT: F(), hitT: F(), slow: F(), burn: F(), seed: F(), den: new Int32Array(cap),
   }
 }
 
@@ -98,8 +98,11 @@ export function makeArmy(w: World): Ranks {
   /** seconds without getting on; near enough to anything to think more often; dies with the dawn; seconds of running away; for sorcerers and engines: seconds to their next thought of that kind */
   const jam = F(), hot = B(), doom = B(), run = F(), brew = F()
   const spike = F(), mark = I()
+  /** for those of a lair: how much harder they strike than their kind */
+  const might = F()
+  let roaming = 0
   const cols = [f.id, f.kind, f.act, f.x, f.y, f.z, f.face, f.speed, f.hp, f.maxHp, f.age, f.hurtT, f.hitT, f.slow, f.burn, f.seed,
-    vx, vz, kx, kz, hx, hz, gox, goz, goal, cd, struck, full, stunT, haste, lureT, lureX, lureZ, jam, hot, doom, run, brew, spike, mark]
+    vx, vz, kx, kz, hx, hz, gox, goz, goal, cd, struck, full, stunT, haste, lureT, lureX, lureZ, jam, hot, doom, run, brew, spike, mark, might, f.den]
 
   const slot = new Int32Array(SLOTS).fill(-1)
   let nextId = 1, fallen = 0, tick = 0
@@ -181,9 +184,24 @@ export function makeArmy(w: World): Ranks {
     return best
   }
 
+  /** out in the country there are no cells: whoever has most of them round him, of the few there are */
+  const thickFar = (x: number, z: number, from: number, r: number, out: Crowd) => {
+    let best = -1, bs = 0
+    for (let i = 0; i < f.n; i++) {
+      const d = Math.hypot(f.x[i] - x, f.z[i] - z)
+      if (!(f.hp[i] > 0) || d < from || d > r) continue
+      let v = 0
+      for (let j = 0; j < f.n; j++) if (f.hp[j] > 0 && (f.x[j] - f.x[i]) ** 2 + (f.z[j] - f.z[i]) ** 2 < 9) v++
+      if (v > bs) { bs = v; best = i }
+    }
+    if (best < 0) return false
+    out.n = bs; out.x = f.x[best]; out.z = f.z[best]; out.vx = vx[best]; out.vz = vz[best]
+    return true
+  }
   const thick = (x: number, z: number, from: number, r: number, out: Crowd) => {
     if (dirty) sort()
     out.n = 0
+    if (Math.abs(x) > HALF - 2 || Math.abs(z) > HALF - 2) return thickFar(x, z, from, r, out)
     if (!f.n || x + r < minX || x - r > maxX || z + r < minZ || z - r > maxZ) return false
     let best = -1, bs = 0
     const x0 = Math.max(1, at(Math.max(x - r, minX))), x1 = Math.min(N - 2, at(Math.min(x + r, maxX))), z0 = Math.max(1, at(Math.max(z - r, minZ))), z1 = Math.min(N - 2, at(Math.min(z + r, maxZ)))
@@ -397,7 +415,9 @@ export function makeArmy(w: World): Ranks {
       xpN += info.xp
       if (d < xpD) { xpD = d; xpX = x; xpZ = z }
       if (info.drop) { coin = info.drop * luck; purse += coin }
-      if (!isDead(kind)) { body = true; w.dead.fall(kind, x, z, f.face[i]) }
+      // out in the country nobody carries them home: what they were worth is paid on the spot
+      if (f.den[i]) { const n = info.drop ? 0 : info.coin; if (n) { coin = n * luck; purse += coin } w.lairs.fell(f.den[i]) }
+      else if (!isDead(kind)) { body = true; w.dead.fall(kind, x, z, f.face[i]) }
     }
     if (k >= BOSS) unchief(f.id[i])
     if (cN.n >= LOG) return
@@ -422,6 +442,7 @@ export function makeArmy(w: World): Ranks {
     if (!alive(i) || !(dmg > 0)) return false
     const k = f.kind[i], d = after(dmg, kind, k)
     f.hurtT[i] = 0
+    if (f.den[i]) anger(i)
     if (dx || dz) { const p = (1 + Math.min(1.6, d / 30)) / MASS[k]; kx[i] += dx * p * 1.5; kz[i] += dz * p * 1.5 }
     noteHit(kind, f.x[i], f.y[i] + 0.9 + RADIUS[k], f.z[i], d, 0, crit, f.id[i], mine, dx, dz)
     return wound(i, d, mine)
@@ -444,6 +465,7 @@ export function makeArmy(w: World): Ranks {
     if (qk === 'lua') f.burn[i] = Math.max(f.burn[i], 2.5)
     if (!loud) { hurt(i, dmg, qk, qm, dx / d, dz / d); return }
     f.hurtT[i] = 0
+    if (f.den[i]) anger(i)
     if (qd > 0) wound(i, after(dmg, qk, f.kind[i]), qm)
   }
   const blast: Army['blast'] = (x, z, r, dmg, kind, mine, push = 0, stunFor = 0) => {
@@ -497,6 +519,25 @@ export function makeArmy(w: World): Ranks {
     }
   }
 
+  let nextWild = 1 << 24
+  const settleIn: Army['settleIn'] = (den, kind, x, z, by, seed, face, late) => {
+    if (f.n >= cap - 60) return
+    do nextWild++; while (slot[nextWild & MASK] >= 0)
+    const k = FOES.indexOf(kind), i = f.n++
+    for (const c of cols) c[i] = 0
+    f.id[i] = nextWild; slot[nextWild & MASK] = i
+    f.kind[i] = k; f.act[i] = RISE[k] ? DO.day : DO.di; f.den[i] = den; roaming++
+    f.x[i] = x; f.z[i] = z; f.y[i] = Math.max(w.land.y(x, z), WATER - 0.9); f.face[i] = face
+    f.hp[i] = f.maxHp[i] = Math.round(FOE[kind].hp * by); might[i] = by < 1 ? by : 1 + (by - 1) * 0.6
+    f.hurtT[i] = f.hitT[i] = 9; f.seed[i] = seed; cd[i] = seed * 0.6; brew[i] = 1 + seed * 2
+    // the dead do not all get up at once
+    if (RISE[k]) f.age[i] = -0.35 * late
+    hx[i] = Math.sin(face); hz[i] = Math.cos(face)
+    dirty = true
+  }
+  const moveOut: Army['moveOut'] = den => { for (let i = 0; i < f.n; i++) if (f.den[i] === den && f.hp[i] > 0) { f.hp[i] = 0; fallen++ } }
+  const anger = (i: number) => { const L = w.lairs.of(f.den[i]); if (L) { L.mad = Math.max(L.mad, 7); L.tired = 0 } }
+
   /** For the machine of a friend, where nobody thinks and the rows only show what is told: takes one in under the number he has at home. */
   const adopt = (id: number, k: number, x: number, z: number) => {
     if (f.n >= cap || slot[id & MASK] >= 0) return -1
@@ -518,6 +559,7 @@ export function makeArmy(w: World): Ranks {
     for (let i = 0; i < n;) {
       if (f.hp[i] > 0) { i++; continue }
       slot[f.id[i] & MASK] = -1
+      if (f.den[i]) roaming--
       if (i !== --n) {
         for (const c of cols) c[i] = c[n]
         if (f.hp[i] > 0) slot[f.id[i] & MASK] = i
@@ -530,6 +572,8 @@ export function makeArmy(w: World): Ranks {
     for (let i = 0; i < f.n; i++) {
       if (!(f.hp[i] > 0)) continue
       const dead = f.kind[i] >= XAC && f.kind[i] <= XACKHONG
+      // those who live here stay; only what walks at night burns with the rest
+      if (f.den[i] && !dead) continue
       if (how === 'chay' && dead) { doom[i] = 1; f.burn[i] = 9; goal[i] = 0; continue }
       if (dead) continue
       f.act[i] = DO.rut; goal[i] = 0; struck[i] = 0; lureT[i] = 0; run[i] = how === 'chay' ? RUN - 4 : 0.01
@@ -722,7 +766,7 @@ export function makeArmy(w: World): Ranks {
     w.say({ t: 'chem', who: 'foe', x: f.x[i], y: f.y[i] + 1, z: f.z[i], face: f.face[i], r: REACH[f.kind[i]] })
   }
   const land = (i: number) => {
-    const g = goal[i], k = f.kind[i], x = f.x[i], z = f.z[i], r = RADIUS[k], dmg = DMG[k] * (full[i] ? 2 : 1)
+    const g = goal[i], k = f.kind[i], x = f.x[i], z = f.z[i], r = RADIUS[k], dmg = DMG[k] * (full[i] ? 2 : 1) * (might[i] || 1)
     full[i] = 0
     if (!g) return
     const m = g < NHA ? g - 1 : -1, b = g >= NHA ? works[g - NHA] : undefined
@@ -907,6 +951,86 @@ export function makeArmy(w: World): Ranks {
     w.say({ t: 'xacDay', x: b.x, y: b.y, z: b.z, big: false })
   }
 
+  // ---------------------------------------------------------------- those who live out there
+
+  /** from how near they take notice of a man; how far from home they follow him */
+  const NOTICE = col(k => (k === 'soi' ? 17 : k === 'ho' ? 15 : k === 'heo' ? 9 : k === 'casau' ? 8 : k === 'cung' ? 17 : k === 'xac' || k === 'xacGiap' ? 22 : 15))
+  const LEASH = col(k => (k === 'soi' ? 46 : k === 'ho' ? 40 : k === 'heo' ? 26 : k === 'casau' ? 16 : isDead(k) ? 44 : 34))
+  const spotP = { x: 0, z: 0 }
+  /** what it wants, thought over a few times a second; returns nothing, but sets its goal, its way (hx, hz) and in `haste` whether it charges */
+  const wits = (i: number, L: Lair) => {
+    const k = f.kind[i], x = f.x[i], z = f.z[i], r = RADIUS[k], home = Math.hypot(L.x - x, L.z - z), m = manNear(x, z), md = manD - r, was = goal[i]
+    goal[i] = 0; lazy[i] = 0
+    if (lureT[i] > 0) { if (m >= 0 && md < REACH[k] * 0.9) goal[i] = m + 1; else head(i, lureX[i] - x, lureZ[i] - z); return }
+    const mx = m >= 0 ? menX[m] : 0, mz = m >= 0 ? menZ[m] : 0
+    // Cổ Loa itself nobody enters, and its territory only in anger
+    const safe = m < 0 || (Math.abs(mx) < HALF + 2 && Math.abs(mz) < HALF + 2) || (f.hurtT[i] > 5 && Math.hypot(mx, mz) < w.lairs.reach())
+    if (!safe && L.tired <= 0 && md < NOTICE[k] && L.mad <= 0) { L.mad = 5; w.say({ t: 'thay', kind: FOES[k], x, y: f.y[i], z, n: L.left }) }
+    if (!safe && L.mad > 0 && md < 44 && home < LEASH[k]) {
+      if (md < NOTICE[k] * 1.4) L.mad = Math.max(L.mad, 3)
+      const dx = mx - x, dz = mz - z, d = Math.hypot(dx, dz) || 1
+      if (k === CUNG ? md < REACH[k] * (was === m + 1 ? 1 : 0.85) : md < REACH[k]) { goal[i] = m + 1; return }
+      // each has its own way of coming on
+      if (k === HEO && brew[i] <= 0 && md > 3 && md < 12) { brew[i] = 5; haste[i] = 1.3; full[i] = 1; hx[i] = dx / d; hz[i] = dz / d; return }
+      if (k === HO && brew[i] <= 0 && md > 3 && md < 8.5) { brew[i] = 4.5; full[i] = 1; cd[i] = 0.1; kx[i] += (dx / d) * md * 5.6; kz[i] += (dz / d) * md * 5.6; f.hitT[i] = 0; return }
+      if (haste[i] > 0 && k === HEO) return
+      // wolves come round from both sides, and spring back after a bite
+      const side = (f.seed[i] * 16) & 1 ? 1 : -1, q = k === SOI ? (f.hitT[i] < 0.9 ? 2.4 : md < 9 && md > 2.5 ? 0.75 : 0) * side : jam[i] > 0.3 ? 1.4 * side : 0
+      head(i, dx - dz * q, dz + dx * q)
+      return
+    }
+    if (L.mad > 0 && home >= LEASH[k]) { L.mad = 0; L.tired = 5 }
+    if (home > 9) { head(i, L.x - x, L.z - z); return }
+    // at home: a few steps, and a long look round
+    if (L.mad <= 0 && f.hurtT[i] > 6) f.hp[i] = Math.min(f.maxHp[i], f.hp[i] + f.maxHp[i] * 0.02)
+    const t = s.time / (4 + 3 * f.seed[i]) + f.seed[i] * 20, n = Math.floor(t)
+    if (t - n > 0.38) { lazy[i] = 2; return }
+    const a = n * 2.4 + f.seed[i] * 40, d = 2.5 + ((n * 0.618 + f.seed[i]) % 1) * 4.5
+    lazy[i] = 1; head(i, L.x + Math.sin(a) * d - x, L.z + Math.cos(a) * d - z)
+  }
+  /** 1 strolls, 2 stands */
+  const lazy = B()
+  const prowl = (i: number, dt: number) => {
+    const k = f.kind[i], seed = f.seed[i], L = w.lairs.of(f.den[i]), x = f.x[i], z = f.z[i], r = RADIUS[k]
+    if (!L) { vanish(i); return }
+    const rising = f.age[i] < RISE[k], numb = stunT[i] > 0
+    let v = SPEED[k] * (0.9 + 0.2 * ((seed * 7.31) % 1))
+    if (rising || numb) { f.act[i] = rising ? DO.day : DO.choang; v = 0; struck[i] = 0 }
+    else {
+      if (((f.id[i] + tick) & 3) === 0) wits(i, L)
+      const g = goal[i]
+      if (g) {
+        v = 0; f.act[i] = k === CUNG ? DO.ban : DO.danh
+        if (!up[g - 1]) goal[i] = 0
+        else if (cd[i] <= 0) { cd[i] = GAP[k] * (0.9 + 0.2 * seed); f.hitT[i] = 0; struck[i] = 1 }
+      } else { f.act[i] = DO.di; if (lazy[i]) v *= lazy[i] === 1 ? 0.3 : 0 }
+      if (struck[i] && f.hitT[i] >= LAND[k]) { struck[i] = 0; land(i) }
+    }
+    const y0 = w.land.y(x, z)
+    if (v > 0) v *= (y0 < WATER - 0.15 && k !== CASAU ? 0.7 : 1) * (f.slow[i] > 0 ? 0.45 : 1) * (haste[i] > 0 ? (k === HEO ? 2.3 : 1.35) : 1) * (doom[i] ? 0.4 : 1)
+    const ease = Math.min(1, dt * 6), q = Math.max(0, 1 - 6 * dt), j = rank[i]
+    vx[i] += (hx[i] * v - vx[i]) * ease; vz[i] += (hz[i] * v - vz[i]) * ease
+    let px = gx[j], pz = gz[j]
+    const pl = px * px + pz * pz
+    if (pl > 0.04) { const u = 0.2 / Math.sqrt(pl); px *= u; pz *= u }
+    const mx = (vx[i] + kx[i]) * dt + px, mz = (vz[i] + kz[i]) * dt + pz
+    kx[i] *= q; kz[i] *= q
+    if (Math.abs(kx[i]) + Math.abs(kz[i]) < 0.05) kx[i] = kz[i] = 0
+    spotP.x = x; spotP.z = z
+    if (mx * mx + mz * mz > 1e-7) w.grid.walk(spotP, mx, mz, Math.min(0.7, r))
+    let nx = spotP.x, nz = spotP.z
+    // the bank of the Red River is as far as they go
+    if (Math.abs(nx) < HALF && Math.abs(nz) < HALF) { nx = x; nz = z }
+    f.x[i] = nx; f.z[i] = nz
+    const y = w.land.y(nx, nz), slip = Math.min(1, dt * 6)
+    f.y[i] += (Math.max(y, WATER - (k === CASAU ? 0.35 : 0.9)) - f.y[i]) * Math.min(1, dt * 14)
+    gox[i] += ((nx - x) / dt - gox[i]) * slip; goz[i] += ((nz - z) / dt - goz[i]) * slip
+    f.speed[i] = Math.hypot(gox[i], goz[i])
+    if (v > 0.5 && f.speed[i] < v * 0.3) { jam[i] += dt; if (jam[i] > 1.2) { const a = seed * 40 + tick * 0.01; hx[i] = Math.sin(a); hz[i] = Math.cos(a); jam[i] = 0.4 } } else jam[i] = Math.max(0, jam[i] - dt * 2)
+    const g = goal[i], want = g ? Math.atan2(menX[g - 1] - nx, menZ[g - 1] - nz) : f.speed[i] > 0.25 ? Math.atan2(hx[i], hz[i]) : f.face[i]
+    f.face[i] = wrapAngle(f.face[i] + wrapAngle(want - f.face[i]) * Math.min(1, dt * 7))
+  }
+
   const step = (dt: number) => {
     tick++
     if (!told) tell() // somebody runs without fire.ts
@@ -930,6 +1054,7 @@ export function makeArmy(w: World): Ranks {
         if (wound(i, doom[i] ? (f.maxHp[i] * dt * (1 + seed)) / ASH : BURN * dt * (dry ? 1.5 * diet : 1), false)) continue
       }
       if (run[i] > 0 && (run[i] += dt) > RUN * (0.8 + 0.2 * seed)) { vanish(i); continue }
+      if (f.den[i]) { prowl(i, dt); continue }
 
       // what now?
       const fled = f.act[i] === DO.rut, rising = f.age[i] < RISE[k], numb = stunT[i] > 0 || rising
@@ -1039,7 +1164,8 @@ export function makeArmy(w: World): Ranks {
   s.chiefs.length = 0
 
   return {
-    start, list, spike, mark,
+    start, list, spike, mark, settleIn, moveOut,
+    raiders() { if (!roaming) return f.n; let n = 0; for (let i = 0; i < f.n; i++) if (!f.den[i]) n++; return n },
     spawn, step, hurt, blast, lance, nearest, each, rout, shove, stun, sear, thick, ours, burst, finish, adopt, lose, tidy,
     count(x, z, r) { cnt = 0; each(x, z, r, countOne); return cnt },
     row(id) { const i = slot[id & MASK]; return i >= 0 && i < f.n && f.id[i] === id && f.hp[i] > 0 ? i : -1 },

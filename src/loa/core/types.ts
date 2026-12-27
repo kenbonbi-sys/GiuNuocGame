@@ -113,11 +113,14 @@ export interface Work {
 export type FoeKind =
   | 'bo' /* foot soldier */ | 'cung' /* archer */ | 'ky' /* horseman */ | 'khien' /* heavy shield */ | 'xe' /* ram crew */ | 'nem' /* stone thrower */ | 'phap' /* sorcerer: raises bodies early */
   | 'xac' /* walking dead */ | 'xacKy' /* dead rider */ | 'xacGiap' /* dead in armour */ | 'xacKhong' /* the great one, made of a heap */
+  | 'soi' /* wolf */ | 'heo' /* wild boar */ | 'ho' /* tiger */ | 'casau' /* crocodile */
   | 'toaDo' | 'oMaNhi' | 'thoatHoan'
 /** order of the numbers in Foes.kind */
-export const FOES: FoeKind[] = ['bo', 'cung', 'ky', 'khien', 'xe', 'nem', 'phap', 'xac', 'xacKy', 'xacGiap', 'xacKhong', 'toaDo', 'oMaNhi', 'thoatHoan']
+export const FOES: FoeKind[] = ['bo', 'cung', 'ky', 'khien', 'xe', 'nem', 'phap', 'xac', 'xacKy', 'xacGiap', 'xacKhong', 'soi', 'heo', 'ho', 'casau', 'toaDo', 'oMaNhi', 'thoatHoan']
 export const isDead = (k: FoeKind) => k.startsWith('xac')
 export const isBoss = (k: FoeKind): k is BossKind => k === 'toaDo' || k === 'oMaNhi' || k === 'thoatHoan'
+export type BeastKind = 'soi' | 'heo' | 'ho' | 'casau'
+export const isBeast = (k: FoeKind): k is BeastKind => k === 'soi' || k === 'heo' || k === 'ho' || k === 'casau'
 export type BossKind = 'toaDo' | 'oMaNhi' | 'thoatHoan'
 
 /** What a foe is doing: walking, striking what stands before it, shooting, stunned, rising out of the ground, running away. */
@@ -137,6 +140,33 @@ export interface Foes {
   slow: Float32Array; burn: Float32Array
   /** 0..1, its own for life */
   seed: Float32Array
+  /** the lair it belongs to, 0 for the invaders and those they leave behind */
+  den: Int32Array
+}
+
+export type LairKind = BeastKind | 'trai' /* camp of the Nguyên */ | 'mo' /* old battlefield, wakes at night */
+/** One place where somebody lives out in the country, see sim/lairs.ts. */
+export interface Lair {
+  id: number; kind: LairKind; x: number; z: number; yaw: number
+  /** 1..9, the farther from Cổ Loa the harder */
+  level: number
+  most: number; left: number
+  /** seconds for which they are after somebody; for which they have had enough of it; they are up and about */
+  mad: number; tired: number; awake: boolean
+  /** what stands there: nobody walks through it. `r`: how wide */
+  props: { what: 'leuGiac' | 'moDat' | 'hangThu' | 'cayDo'; x: number; z: number; yaw: number; s: number; r: number }[]
+}
+export interface Lairs {
+  /** how far the territory reaches from the fire */
+  reach(): number
+  of(id: number): Lair | undefined
+  /** one of theirs was felled */
+  fell(id: number): void
+  /** what was done to those near by is written down, for a save */
+  note(): void
+  /** all of them go: after a jump, or when friends come */
+  clear(): void
+  step(dt: number): void
 }
 
 /** What a general of the enemy is up to, beside his row in the columns. `act` is a key of BOSS_ACT in data.ts or ''. */
@@ -313,6 +343,10 @@ export interface State {
   /** what was taken out in the country, by the number of the thing: how much is left, and the day it was last touched */
   cut: Record<number, [number, number]>
   works: Work[]
+  /** what was done to lairs, by number: how many are left, and the day */
+  dens: Record<number, [number, number]>
+  /** those near by just now */
+  lairs: Lair[]
   foes: Foes
   chiefs: Chief[]
   bodies: Body[]
@@ -363,6 +397,8 @@ export type Ev = (
   | { t: 'thuyen'; gate: number; x: number; z: number; yaw: number }               // boats touch the shore
   | { t: 'dot'; n: number; gate: number }                                          // a body of men sets off
   | { t: 'bossDen'; kind: BossKind; x: number; y: number; z: number } | { t: 'bossDon'; kind: BossKind; act: string; x: number; y: number; z: number; r: number; dx: number; dz: number }
+  | { t: 'thay'; kind: FoeKind; x: number; y: number; z: number; n: number }          // those of a lair have seen somebody
+  | { t: 'haO'; kind: LairKind; x: number; y: number; z: number; coins: number }     // a lair is empty
   | { t: 'tuVa'; early: number }                                                   // the horn: come and try
   | { t: 'pha'; phase: Phase; day: number }
   | { t: 'khong'; why: 'thieu' | 'cho' | 'cung' | 'day' | 'diem' | 'hoi' | 'xa' | 'khac' } // refused: too poor, bad place, tool too soft, full, no points, not ready, too far, other
@@ -444,6 +480,12 @@ export interface Grid {
 }
 
 export interface Army {
+  /** how many of the enemy proper are on the field; `s.foes.n` counts beasts and camps too */
+  raiders(): number
+  /** one of a lair: harder by `k`, `seed` 0..1 its own */
+  settleIn(den: number, kind: FoeKind, x: number, z: number, k: number, seed: number, face: number, late: number): void
+  /** all of a lair are gone without a trace */
+  moveOut(den: number): void
   /** bring n foes of a kind in round a point */
   spawn(kind: FoeKind, n: number, x: number, z: number, spread: number): void
   step(dt: number): void
@@ -563,7 +605,7 @@ export interface World {
   land: Land
   rng: Rng
   input: Input
-  grid: Grid; army: Army; fire: Fire; dead: Dead; town: Town; band: Band; me: Me; days: Days
+  grid: Grid; army: Army; fire: Fire; dead: Dead; town: Town; band: Band; me: Me; days: Days; lairs: Lairs
   say(e: Ev): void
 }
 

@@ -391,7 +391,7 @@ export function wildStump(kind: NodeKind): BufferGeometry | null {
 
 // ------------------------------------------------------------------ the rest of the land
 
-export type Prop = 'thuyenGiac' | 'ai' | 'trai' | 'xeXac' | 'bia' | 'coc' | 'nam' | 'hoa' | 'lau' | 'sen' | 'buiCay' | 'cayDo' | 'daRong' | 'diaPhuong' | 'cocMoc' | 'thungTen'
+export type Prop = 'thuyenGiac' | 'ai' | 'trai' | 'xeXac' | 'bia' | 'coc' | 'nam' | 'hoa' | 'lau' | 'sen' | 'buiCay' | 'cayDo' | 'daRong' | 'diaPhuong' | 'cocMoc' | 'thungTen' | 'leuGiac' | 'moDat' | 'hangThu' | 'coBien' | 'bepTrai'
 interface Made { g: Geo; height: number; lamps?: V3[] }
 
 /** A fire over a heap of logs or in a bowl; `r` its width. It is drawn by fx/blaze.ts, here are only its coals. */
@@ -675,7 +675,75 @@ function thungTen(): Made {
   return { g, height: 1.45 }
 }
 
+/** Felt tent of the steppe: a drum with a low cone on it, blue bands, a flap turned back over a dark door. */
+function leuGiac(): Made {
+  const g = new Geo(), n = 12, R = 2.1, ring = (r: number, y: number) => Array.from({ length: n }, (_, i): V3 => polar(r * (1 + (i % 2) * 0.015), (i / n) * TAU + TAU / n / 2, y))
+  loft(g, [ring(R, 0), ring(R * 1.04, 0.7), ring(R, 1.4)], 'vai', { open: true }); loft(g, [ring(R * 1.1, 1.34), ring(R * 0.9, 1.66)], 'lam', { open: true }); loft(g, [ring(R * 0.9, 1.66), ring(R * 0.62, 2.1), ring(0.34, 2.62)], 'longTrang', { open: true })
+  for (const [y, h, c] of [[1.2, 0.17, 'lam'], [0.3, 0.1, 'lamSam']] as [number, number, PalName][]) loft(g, [ring(R * 1.055, y), ring(R * 1.055, y + h)], c, { open: true })
+  // ropes over the roof, and the ring of the smoke hole
+  for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; rod(g, polar(0.36, a, 2.63), polar(R * 1.13, a, 1.36), 0.035, 0.035, 4, 'dai', { cap: false }); rod(g, polar(R * 1.13, a, 1.36), polar(R * 1.5, a, 0.03), 0.03, 0.03, 3, 'dai', { cap: false }); rod(g, polar(R * 1.5, a, 0), polar(R * 1.56, a, 0.26), 0.05, 0.04, 4, 'goSam') }
+  g.lathe([[0.3, 2.55], [0.42, 2.62], [0.38, 2.74], [0.2, 2.76]], 8, 'goSam', { flat: true }); g.lathe([[0.3, 2.68], [0.001, 2.7]], 8, 'muc', { flat: true })
+  g.box(1.0, 1.22, 0.12, 'muc', { p: [0, 0.61, R * 0.99] }); for (const s of [1, -1]) g.box(0.12, 1.3, 0.16, 'goSam', { p: [s * 0.54, 0.65, R * 1.0] }); g.box(1.24, 0.14, 0.18, 'goSam', { p: [0, 1.32, R * 1.0] })
+  g.tris([-0.5, 1.25, R * 1.06, -0.5, 0.05, R * 1.06, -1.05, 0.05, R * 1.16, -0.5, 1.25, R * 1.06, -1.05, 0.05, R * 1.16, -0.95, 0.95, R * 1.12], 'lam')
+  // a horse tail on a pole says whose it is
+  rod(g, [1.6, 0, 1.75], [1.6, 3.9, 1.75], 0.06, 0.045, 5, 'goSam'); g.lathe([[0.001, 3.86], [0.16, 3.9], [0.12, 4.02], [0.001, 4.3]], 6, 'thep', { p: [1.6, 0, 1.75], flat: true })
+  const wave: Sway = (_x, y) => { const k = Math.max(0, 3.9 - y); return [0.16 * k, 0, 0.12 * k, y * 2] }
+  for (let i = 0; i < 5; i++) { const p = polar(0.09, i * 1.26); blade(g, [[1.6 + p[0], 3.86, 1.75 + p[2]], [1.6 + p[0] * 2.6, 3.4, 1.75 + p[2] * 2.6], [1.6 + p[0] * 2, 2.8 - (i % 2) * 0.2, 1.75 + p[2] * 2]], t => [0.06, 0.1, 0.02][Math.round(t * 2)], 'longSam', { anim: wave }) }
+  return { g, height: 4.3 }
+}
+
+/** The fire of a camp, a cauldron over it on three spears, logs to sit on. */
+function bepTrai(): Made {
+  const g = new Geo()
+  annulusAt(g, 0.75, 0.03, 'muc', {}, 9); for (let i = 0; i < 9; i++) pebble(g, polar(0.8, i * 0.7, 0.1), 0.19, [1, 0.8, 0.9], i % 2 ? 'da' : 'daSam', i)
+  for (let i = 0; i < 5; i++) rod(g, polar(0.6, i * 1.26 + 0.3, 0.07), polar(0.05, i * 1.26, 0.36), 0.085, 0.07, 4, 'goSam', { cap: false })
+  flames(g, [0, 0.16, 0], 0.5)
+  for (let i = 0; i < 3; i++) { const a = i * 2.094 + 0.5; rod(g, polar(1.05, a, 0), polar(0.1, a + 3.14, 2.05), 0.04, 0.035, 4, 'goSam', { cap: false }); spike(g, polar(0.1, a + 3.14, 2.05), unit([-Math.sin(a) * 1.15, 2.05, -Math.cos(a) * 1.15]), 0.06, 0.34, 4, 'thep') }
+  rod(g, [0, 1.75, 0], [0, 1.42, 0], 0.02, 0.02, 3, 'sat', { cap: false }); g.lathe([[0.001, 0.86], [0.3, 0.92], [0.42, 1.12], [0.38, 1.36], [0.46, 1.42]], 8, 'sat', { flat: true })
+  for (const a of [0.9, 3.0, 5.1]) g.at(polar(1.9, a, 0.2), () => rod(g, [-0.75, 0, 0], [0.75, 0, 0], 0.21, 0.2, 6, 'moc'), [0, a, 0])
+  return { g, height: 2.3 }
+}
+
+/** An old soldier's grave: a long mound going over to grass, a leaning stone, a broken spear. */
+function moDat(): Made {
+  const g = new Geo(), n = 9, ring = (k: number, y: number, i0: number) => Array.from({ length: n }, (_, i): V3 => { const a = (i / n) * TAU, w = 1 + 0.08 * Math.sin(i * 2.7 + i0); return [Math.sin(a) * 0.85 * k * w, y, Math.cos(a) * 1.5 * k * w] })
+  loft(g, [ring(1, -0.06, 0), ring(0.86, 0.3, 1), ring(0.52, 0.52, 2), ring(0.02, 0.58, 3)], 'datSam', { open: true }); loft(g, [ring(0.6, 0.5, 2), ring(0.4, 0.6, 1), ring(0.02, 0.64, 3)], 'coSam', { open: true })
+  g.at([0.06, 0, -1.62], () => { g.box(0.62, 1.05, 0.16, 'da', { p: [0, 0.45, 0] }); g.box(0.44, 0.14, 0.18, 'daSam', { p: [0, 1.0, 0] }); for (let i = 0; i < 3; i++) g.box(0.05, 0.16, 0.02, 'muc', { p: [0, 0.78 - i * 0.22, 0.085] }) }, [-0.14, 0.1, 0.12])
+  rod(g, [0.62, -0.05, 0.3], [0.86, 1.25, 0.1], 0.035, 0.03, 4, 'goSam'); g.tris([0.8, 1.2, 0.08, 0.92, 1.22, 0.08, 0.96, 1.36, 0.2], 'mocSam')
+  g.lathe([[0.001, 0.62], [0.2, 0.6], [0.25, 0.48], [0.24, 0.42]], 7, 'sat', { p: [-0.55, -0.3, 0.75], r: [0.4, 0, 0.5], flat: true })
+  for (let i = 0; i < 4; i++) pebble(g, [Math.sin(i * 1.9) * 0.95, 0.04, Math.cos(i * 1.9) * 1.55], 0.13, [1.1, 0.7, 0.9], i % 2 ? 'da' : 'daSam', i)
+  return { g, height: 1.4 }
+}
+
+/** Where a beast has its lair: great stones leaning together over a dark hole, and before it what is left of its meals. */
+function hangThu(): Made {
+  const g = new Geo(), rng = new Rng(877), paint = (c: V3): PalName => (c[1] < 0.2 ? 'daSam' : 'da')
+  rock(g, rng, [-1.5, 0.5, -0.5], [1.15, 1.5, 1.35], 12, paint); rock(g, rng, [1.5, 0.45, -0.5], [1.1, 1.35, 1.3], 12, paint); rock(g, rng, [0, 1.75, -0.75], [1.95, 0.75, 1.35], 12, paint); rock(g, rng, [0, 0.7, -1.9], [1.7, 1.3, 0.8], 10, paint)
+  g.box(1.5, 1.4, 0.1, 'muc', { p: [0, 0.6, -0.7] })
+  const bone = (x: number, z: number, a: number, l: number) => g.at([x, 0.07, z], () => { rod(g, [-l, 0, 0], [l, 0, 0], 0.05, 0.05, 4, 'longTrang'); for (const s of [1, -1]) for (const q of [0.06, -0.06]) bead(g, [s * l, 0, q], 0.075, 'longTrang') }, [0, a, 0])
+  bone(0.7, 1.3, 0.5, 0.36); bone(-0.6, 1.0, 2.1, 0.3); bone(-1.1, 1.7, 0.1, 0.26); bone(0.2, 2.0, 1.2, 0.3)
+  // a ribcage and a skull with horns
+  g.at([-0.2, 0, 1.6], () => { rod(g, [0, 0.3, -0.5], [0, 0.34, 0.45], 0.05, 0.04, 4, 'longTrang'); for (let i = 0; i < 4; i++) for (const s of [1, -1]) blade(g, [[0, 0.33, -0.36 + i * 0.24], [s * 0.3, 0.26, -0.33 + i * 0.24], [s * 0.28, 0.02, -0.28 + i * 0.24]], t => [0.035, 0.04, 0.02][Math.round(t * 2)], 'longTrang') }, [0, 0.7, 0])
+  g.at([1.25, 0.14, 1.5], () => { g.lathe([[0.001, -0.16], [0.16, -0.08], [0.18, 0.06], [0.001, 0.18]], 6, 'longTrang', { flat: true }); rod(g, [0, 0, 0.1], [0, -0.06, 0.38], 0.11, 0.06, 5, 'longTrang'); for (const s of [1, -1]) spike(g, [s * 0.12, 0.08, 0], [s, 0.7, -0.2], 0.05, 0.4, 4, 'longTrang') }, [0, -0.6, 0])
+  mossRun(g, (t, d) => [lerp(-1.4, 1.4, t), 2.44 - d * 0.7 - Math.abs(t - 0.5) * 0.8, 0.1 + d * 0.5 - 0.3], 9, 0.4, 5)
+  return { g, height: 2.6 }
+}
+
+/** Marks how far the peace of the fire reaches: a bamboo pole with a red pennant, stones at its foot. */
+function coBien(): Made {
+  const g = new Geo()
+  bamboo_(g, [0, 0, 0], [0.06, 3.5, 0]); for (let i = 0; i < 5; i++) pebble(g, polar(0.27, i * 1.26, 0.07), 0.15, [1.1, 0.8, 0.9], i % 2 ? 'da' : 'daSam', i)
+  // three-cornered, saw-toothed along its edge, as the banners on the wall
+  const fly: Sway = (x, y) => { const k = Math.max(0, x - 0.05); return [0, 0.12 * k, 0.3 * k, -x * 2.6 + y] }, t: number[] = [], e: number[] = [], N = 6
+  const at = (u: number, v: number): V3 => [0.06 + u * 1.5, 3.4 - v * 1.05 * (1 - u) - u * 0.42, 0.04 * Math.sin(u * 5)]
+  for (let i = 0; i < N; i++) { const a = i / N, b = (i + 1) / N; t.push(...at(a, 0), ...at(a, 1), ...at(b, 1), ...at(a, 0), ...at(b, 1), ...at(b, 0)); const p = at(a, 1), q = at(b, 1); e.push(...p, ...add(mix(p, q, 0.5), [0.02, -0.17, 0]), ...q) }
+  g.tris(t, 'son', { anim: fly }); g.tris(e, 'vang', { anim: fly })
+  return { g, height: 3.6 }
+}
+const bamboo_ = (g: Geo, a: V3, b: V3) => { rod(g, a, b, 0.07, 0.05, 6, 'tre'); for (let i = 1; i < 6; i++) { const p = mix(a, b, i / 6); rod(g, p, add(p, [0, 0.06, 0]), 0.085, 0.085, 6, 'treNon', { cap: false }) } }
+
 const PROP: Record<Prop, () => Made> = {
+  leuGiac, moDat, hangThu, coBien, bepTrai,
   thuyenGiac, ai, trai, xeXac, bia, coc, nam, buiCay, cayDo, daRong, diaPhuong, cocMoc, thungTen,
   hoa: () => ({ g: hoaDong(), height: 0.8 }), lau: () => ({ g: lau(), height: 3.1 }), sen: () => ({ g: sen(), height: 1.1 }),
 }

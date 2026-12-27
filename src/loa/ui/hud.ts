@@ -18,6 +18,7 @@ const RES_SAYS: Record<Res, string> = {
 }
 export const FOE_SAYS: Record<FoeKind, string> = {
   bo: 'Đông, yếu, đi thẳng vào cổng.', cung: 'Đứng xa bắn tới.', ky: 'Rất nhanh, sợ bãi chông.', khien: 'Khiên dày, đi chậm.', xe: 'Húc sập cổng và lũy.', nem: 'Ném đá từ rất xa.', phap: 'Gọi xác dậy giữa ban ngày.',
+  soi: 'Đi bầy, cắn rồi lùi.', heo: 'Lao thẳng, tránh sang bên.', ho: 'Rình xa, vồ một cú đau.', casau: 'Nằm im bên bờ nước.',
   xac: 'Chậm, nhưng không biết sợ.', xacKy: 'Vẫn chạy nhanh như lúc sống.', xacGiap: 'Giáp còn nguyên, đánh lâu mới ngã.', xacKhong: 'Cả đống xác dậy thành một.',
   toaDo: 'Tướng giặc. Quay đao và lao tới.', oMaNhi: 'Tướng thủy quân. Gọi mưa tên.', thoatHoan: 'Cầm đầu đại quân.',
 }
@@ -273,12 +274,12 @@ export class Hud {
     if (this.dusk.n.hidden === dusk) this.dusk.n.hidden = !dusk
     if (this.way.hidden !== !(day || phase === 'giac')) this.way.hidden = !this.way.hidden
     if (day) this.right(s.forecast.title)
-    else if (phase === 'giac') { const n = s.toCome + s.foes.n; this.right(n ? `Còn ${n} tên` : 'Hết giặc rồi') }
+    else if (phase === 'giac') { const n = s.toCome + this.kit.host.w.army.raiders(); this.right(n ? `Còn ${n} tên` : 'Hết giặc rồi') }
     else if (dusk) {
       const n = s.bodies.length
       this.right(n ? `Còn ${n} xác nằm lại` : 'Gom sạch rồi')
       this.dusk.load(String(s.self.load.length)); this.dusk.coins('+' + Math.round(s.report.coins))
-    } else if (phase === 'dem') this.right(s.report.quiet ? 'Đêm nay yên' : s.foes.n ? `Còn ${s.foes.n} xác sống` : 'Lặng im')
+    } else if (phase === 'dem') this.right(s.report.quiet ? 'Đêm nay yên' : this.kit.host.w.army.raiders() ? `Còn ${this.kit.host.w.army.raiders()} xác sống` : 'Lặng im')
     else this.right(phase === 'rangDong' ? 'Trời sáng rồi' : phase === 'thang' ? 'Giặc lui hết rồi' : '')
 
     // a new list of pictures only when it is another list

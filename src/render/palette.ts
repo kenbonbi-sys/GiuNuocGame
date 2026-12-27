@@ -106,6 +106,14 @@ export const PAL = {
   xacVai:    { d: '#4c5650', m: 'vai', rough: 0.95, n: '#2c3a36' },
   xanhLa:    { d: '#2f7a4c', m: 'vai', rough: 0.8, n: '#1c5334' },
   tim:       { d: '#6b4a8c', m: 'vai', rough: 0.8, n: '#46306a' },
+  // beasts of the country: fur, and the hide of the crocodile
+  longXam:   { d: '#837c72', m: 'rom', rough: 0.85, n: '#5a5f66' },
+  longSam:   { d: '#453f3a', m: 'rom', rough: 0.85, n: '#262a30' },
+  longNau:   { d: '#5a4330', m: 'rom', rough: 0.9, n: '#33241a' },
+  longCam:   { d: '#c8752c', m: 'rom', rough: 0.8, n: '#a0541c' },
+  longTrang: { d: '#e2d5b8', m: 'rom', rough: 0.85, n: '#cfc3a6' },
+  sauVo:     { d: '#5f6a3c', m: 'vay', rough: 0.5, n: '#3d4a34' },
+  sauSam:    { d: '#424a2c', m: 'vay', rough: 0.55, n: '#262f20' },
   // light
   mat:       { d: '#d8321f', m: 'gom', rough: 0.2, n: '#ff4a2a', ed: 0.35, en: 1 },
   matXanh:   { d: '#2fae9b', m: 'gom', rough: 0.2, n: '#7dffe0', ed: 0.35, en: 1 },

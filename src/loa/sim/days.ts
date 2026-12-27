@@ -194,11 +194,11 @@ export function makeDays(w: World): Days {
     let waiting = false
     for (const p of parties) if (p.sent < p.n) { waiting = true; if (s.t >= p.t) land(p, dt) }
     // nobody on the field and the next ones far off: they do not let us wait for long
-    if (waiting && s.foes.n === 0 && s.t > 4) {
+    if (waiting && w.army.raiders() === 0 && s.t > 4) {
       const next = Math.min(...parties.filter(p => p.sent < p.n).map(p => p.t))
       if (next - s.t > 4) for (const p of parties) if (p.sent < p.n) p.t -= next - s.t - 4
     }
-    if (!waiting && s.foes.n === 0) { if ((calm += dt) >= BREATH) dusk(); return }
+    if (!waiting && w.army.raiders() === 0) { if ((calm += dt) >= BREATH) dusk(); return }
     calm = 0
     if (s.left > 0) return
     if (s.chiefs.length && holds < HOLDS) { holds++; s.left += HOLD; s.length += HOLD; return }
@@ -261,7 +261,7 @@ export function makeDays(w: World): Days {
         case 'dem':
           if (s.left <= 0) { dawn(); break }
           if (s.report.quiet) break
-          if (s.foes.n === 0 && (risers(w) === 0 || s.t > 32)) { if ((calm += dt) >= BREATH) dawn() } else calm = 0
+          if (w.army.raiders() === 0 && (risers(w) === 0 || s.t > 32)) { if ((calm += dt) >= BREATH) dawn() } else calm = 0
           break
         case 'rangDong': if (s.left <= 0) onward()
       }

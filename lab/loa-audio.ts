@@ -145,6 +145,7 @@ const HITS: HitKind[] = ['dam', 'riu', 'no', 'noThan', 'sung', 'phao', 'da', 'lu
 const NODES: NodeKind[] = ['canh', 'cuoi', 'tranh', 'luaMa', 'tre', 'cay', 'lim', 'da', 'dong', 'sat'], SKILLS = [...SELF_SKILLS, ...HEROES.map(h => HERO[h].skill)]
 const p3 = (spread = 40) => ({ x: r(-spread, spread), y: 1, z: r(-spread, spread) })
 const MAKE: Record<Ev['t'], () => Ev> = {
+  thay: () => ({ t: 'thay', kind: any(['soi', 'heo', 'ho', 'casau', 'bo', 'xac'] as const), ...p3(), n: 3 }), haO: () => ({ t: 'haO', kind: 'soi', ...p3(), coins: 20 }),
   ban: () => ({ t: 'ban', kind: any(SHOTS), ...p3(), tx: r(-40, 40), ty: 0, tz: r(-40, 40), dur: r(0.2, 1.4), mine: Math.random() < 0.1 }), phunLua: () => ({ t: 'phunLua', ...p3(6), dx: 1, dz: 0, r: 8 }),
   trung: () => ({ t: 'trung', kind: any(HITS), ...p3(), dmg: 20, r: any([0, 3]), crit: Math.random() < 0.2, foe: 1, mine: Math.random() < 0.15 }), chem: () => ({ t: 'chem', who: any(['self', 'foe', 'leLoi'] as const), ...p3(16), face: 0, r: 2 }),
   chet: () => ({ t: 'chet', kind: any(FOES), ...p3(), mine: false, body: true }), xacDay: () => ({ t: 'xacDay', ...p3(), big: Math.random() < 0.05 }), xacGom: () => ({ t: 'xacGom', ...p3(), by: any([1, 2, 3] as const) }), xacThieu: () => ({ t: 'xacThieu', n: 5, coins: 14, ...p3(20) }),

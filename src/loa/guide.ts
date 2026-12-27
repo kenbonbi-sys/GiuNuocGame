@@ -151,7 +151,7 @@ export class Guide {
 
       // the first fight, dusk and night
       {
-        id: 'danh', when: () => this.s.phase === 'giac' && this.s.foes.n > 0 && this.near(26) >= 0, done: () => this.felled >= 3 || (this.s.phase === 'sang' && this.s.day > 1),
+        id: 'danh', when: () => this.s.phase === 'giac' && this.w.army.raiders() > 0 && this.near(26) >= 0, done: () => this.felled >= 3 || (this.s.phase === 'sang' && this.s.day > 1),
         say: t => (this.follow(), { text: t ? 'Tới gần giặc là tự đánh' : 'Trỏ vào giặc, giữ chuột trái để đánh', at: this.spot, up: 2.6 }),
       },
       { id: 'lan', when: () => fight() && this.s.self.hp < this.s.self.maxHp * 0.75 && this.near(5) >= 0, done: () => this.rolled, life: 9, say: () => ({ text: 'Bị vây thì lăn ra ngoài', key: 'Space' }) },
@@ -164,7 +164,7 @@ export class Guide {
         say: () => ({ text: 'Đưa xác vào lửa đổi lấy tiền', key: 'E', at: this.s.works.find(b => b.kind === 'thieu' && !b.ruined) ?? this.fire, up: 3 }),
       },
       { id: 'gomHet', when: () => this.s.phase === 'chieu' && this.s.report.gathered > 0 && this.body() !== null, done: () => false, life: 8, say: () => ({ text: 'Đêm xuống, xác còn sót sẽ đứng dậy', at: this.body(), up: 1.2 }) },
-      { id: 'dem', when: () => this.s.phase === 'dem' && this.s.foes.n > 0, done: () => false, life: 7, say: () => ({ text: 'Xác dậy rồi! Về gần lửa mà đánh', at: this.fire, up: 5 }) },
+      { id: 'dem', when: () => this.s.phase === 'dem' && this.w.army.raiders() > 0, done: () => false, life: 7, say: () => ({ text: 'Xác dậy rồi! Về gần lửa mà đánh', at: this.fire, up: 5 }) },
 
       // later, when it first matters
       { id: 'nhaDai', when: () => morning() && this.s.day > 1, done: () => heart(this.s) > 1, life: 14, say: () => ({ text: 'Nâng lửa thiêng lên Nhà dài để mở chòi nỏ', key: 'E', at: this.fire, up: 5 }) },

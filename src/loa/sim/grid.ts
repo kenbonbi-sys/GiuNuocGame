@@ -351,9 +351,9 @@ export function makeGrid(w: World): Ways {
       if (!clearOf(r)) { put_.x = ox; put_.z = oz }
       let pushed = false
       // trunks and boulders are round: past them on the side he is on
-      const past = (t: Wild) => {
-        if (t.left <= 0) return
-        const R = r + NODE[t.kind].solid * 0.8, ex = put_.x - t.x, ez = put_.z - t.z, d = Math.hypot(ex, ez)
+      const past = (t: Wild) => { if (t.left > 0) round(t, NODE[t.kind].solid * 0.8) }
+      const round = (t: { x: number; z: number }, wide: number) => {
+        const R = r + wide, ex = put_.x - t.x, ez = put_.z - t.z, d = Math.hypot(ex, ez)
         if (d >= R) return
         pushed = true
         if (d < 0.01) { put_.x += R * 0.3; return }
@@ -368,6 +368,7 @@ export function makeGrid(w: World): Ways {
       const i0 = cx(put_.x), j0 = cz(put_.z)
       for (let j = Math.max(0, j0 - 1); j <= Math.min(N - 1, j0 + 1); j++) for (let i = Math.max(0, i0 - 1); i <= Math.min(N - 1, i0 + 1); i++) for (let q = head[j * N + i]; q >= 0; q = next[q]) past(wilds![q])
       if (Math.abs(ox) > HALF - 4 || Math.abs(oz) > HALF - 4) for (const t of trunks) if (Math.abs(t.x - ox) < 4 && Math.abs(t.z - oz) < 4) past(t)
+      for (const L of w.s.lairs) if (Math.abs(L.x - ox) < 16 && Math.abs(L.z - oz) < 16) for (const q of L.props) if (q.what !== 'moDat') round(q, q.r)
       // whatever pushed, it never pushes into a wall or into the river
       if (pushed && !clearOf(r)) continue
       if (fence[cz(put_.z) * N + cx(put_.x)] || (!land.open(put_.x, put_.z) && land.open(ox, oz))) continue

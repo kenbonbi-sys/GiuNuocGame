@@ -1,4 +1,5 @@
 /** The town: goods, prices, what is built and what falls, tools and weapons, the market, the wild that grows back, and the villagers. */
+import { atWar, danger, gathering, haunted, quiet } from '../core/life.ts'
 import { TROOP } from '../core/troops.ts'
 import { clamp, damp, wrapAngle } from '../../core/math.ts'
 import { FOLK_BLOW, LEVEL_NEEDS, NODE, PRICE, ROOM, ROOM_KHO, SELL, TOOL_COST, WEAPON, WORK, WORK_ORDER, heart } from '../core/data.ts'
@@ -38,6 +39,8 @@ export function cellLine(cx0: number, cz0: number, cx1: number, cz1: number): nu
 
 /** what it takes to make it whole again */
 export function repairPrice(w: World, b: Work): Cost {
+  // a handful of sticks and a ring of stones: the fire can always be lit again
+  if (b.kind === 'loi' && b.ruined) return { ...WORK.loi.cost[0] }
   const full = w.town.price(b.kind, b.level), k = REBUILD * (b.ruined ? 1 : 1 - b.hp / b.maxHp), out: Cost = {}
   let most: Res | null = null
   for (const r of RES) {
@@ -166,6 +169,8 @@ export function makeTown(w: World): Town {
   const cannotRaise = (b: Work) => {
     const next = b.level + 1
     if (b.ruined || !WORK[b.kind].cost[next - 1]) return 'khac' as const
+    // one step at a time: first they have to be beaten who came for the last one
+    if (b.kind === 'loi' && s.life?.trial) return 'khac' as const
     return b.kind !== 'loi' && heart(s) < LEVEL_NEEDS[next as Level] ? 'khac' as const : null
   }
   const lift = (b: Work) => {
@@ -225,6 +230,7 @@ export function makeTown(w: World): Town {
       if (why) return refuse(why)
       if (!pay(price(b.kind, (b.level + 1) as Level))) return refuse('thieu')
       lift(b); count()
+      if (b.kind === 'loi') w.days.raised?.(b.level)
       return true
     },
 
@@ -251,6 +257,7 @@ export function makeTown(w: World): Town {
       }
       if (!pay(repairPrice(w, b))) return refuse('thieu')
       const was = b.ruined
+      if (was && b.kind === 'loi') b.level = Math.max(1, b.level - 1) as Level
       b.ruined = false; b.maxHp = b.hp = hpOf(b.kind, b.level)
       if (was) { b.age = 0; b.hurtT = 9; b.sinceShot = 9; b.t = 0; w.grid.put(b); aside(b); sayBuilt(b); count() }
       else w.say({ t: 'sua', x: b.x, y: w.land.y(b.x, b.z), z: b.z })
@@ -318,6 +325,8 @@ export function makeTown(w: World): Town {
       w.say({ t: 'sapNha', id: b.id, kind: b.kind, level: b.level, x: b.x, y, z: b.z })
       if (b.kind === 'loi') {
         b.ruined = true
+        // in a living world it is not the end: they rob the place and go, and somebody lights it again
+        if (w.days.fireOut?.()) { b.t = 0; w.grid.clear(b); count(); return true }
         s.phase = 'thua'; s.t = 0; s.left = s.length = Infinity
         w.say({ t: 'pha', phase: 'thua', day: s.day })
         return true
@@ -712,7 +721,7 @@ function makeFolk(w: World, town: Town) {
   }
   /** a body nobody has set out for, near him and not too near to the enemy */
   const chooseBody = (f: Folk, m: Mind, r: number) => {
-    const war = s.phase === 'giac'
+    const war = atWar(s)
     let best: Body | null = null, bs = Infinity
     // the shortest errand first, there and on to the pyre: the afternoon is short
     const p = nearest(f, 'thieu')
@@ -741,14 +750,13 @@ function makeFolk(w: World, town: Town) {
     if (best) start(f, m, 'sua', best.id)
     return !!best
   }
-  const late = () => s.phase === 'giac' && (!s.toCome || s.t > s.length * 0.5)
+  const late = () => atWar(s) && (!s.toCome || (!s.life && s.t > s.length * 0.5))
   /** the next thing to do; false = nothing */
   const choose = (f: Folk, m: Mind) => {
-    const p = s.phase
-    if (p === 'chieu') return chooseBody(f, m, Infinity) || chooseWild(f)
-    if (p === 'giac') return (late() && chooseBody(f, m, FAR_BODY * 1.5)) || chooseMend(f, m, 0.97)
-    if (p === 'dem') return chooseMend(f, m, 0.97)
-    if (p !== 'sang' && p !== 'rangDong') return false
+    if (gathering(s)) return chooseBody(f, m, Infinity) || chooseWild(f)
+    if (atWar(s)) return (late() && chooseBody(f, m, FAR_BODY * 1.5)) || chooseMend(f, m, 0.97)
+    if (haunted(s)) return chooseMend(f, m, 0.97)
+    if (!quiet(s) && s.phase !== 'rangDong') return false
     // By day one in three mends what is badly hurt, one in three brings in whoever still lies there from yesterday, the others fetch.
     let n = 0, k = 0
     for (const o of s.folk) if (o.target >= 0 || o.carry === 'xac') { if (o.job === 'sua') n++; else if (o.job === 'xac') k++ }
@@ -790,9 +798,9 @@ function makeFolk(w: World, town: Town) {
       m.calm = m.fear ? 0 : m.calm + 0.35
       if (m.fear && f.state !== 'tron') { letFall(f, m); f.target = -1; f.state = 'tron'; f.t = 0 }
       // the drum has gone: whoever is out for goods comes in
-      else if ((s.phase === 'giac' || s.phase === 'dem') && (f.job === 'gom' || f.job === 'ruong') && (f.state === 'di' || f.state === 'lam')) { if (f.load) { f.state = 've'; f.target = -1; f.t = 0 } else rest(f, m) }
+      else if (danger(s) && (f.job === 'gom' || f.job === 'ruong') && (f.state === 'di' || f.state === 'lam')) { if (f.load) { f.state = 've'; f.target = -1; f.t = 0 } else rest(f, m) }
       // bodies come first in the afternoon
-      else if (s.phase === 'chieu' && s.bodies.length && f.job !== 'xac' && (f.state === 'di' || f.state === 'lam')) { if (f.load) { f.state = 've'; f.target = -1; f.t = 0 } else chooseBody(f, m, Infinity) }
+      else if (gathering(s) && s.bodies.length && f.job !== 'xac' && (f.state === 'di' || f.state === 'lam')) { if (f.load) { f.state = 've'; f.target = -1; f.t = 0 } else chooseBody(f, m, Infinity) }
     }
     // nobody spends his life on one errand
     if (m.busy > 100 && f.state !== 'tron') { letFall(f, m); if (f.target >= 0) give(f, m); else rest(f, m) }

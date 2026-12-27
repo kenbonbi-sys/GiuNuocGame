@@ -37,6 +37,8 @@ export class Far extends Sim {
   constructor(text: string, time: number, send: (m: Row) => void) {
     super(1, text)
     this.send = send
+    // as it was told, not as a save would be taken up again
+    { const kept = (JSON.parse(text) as { s: State }).s; if (kept.life) { this.w.s.life = kept.life; this.w.s.forecast = kept.forecast } }
     const { w } = this, { s } = w, army = w.army as Ranks
     s.time = time
     const ask = (c: Asked) => (...a: unknown[]) => { this.ask(c, a); return true }

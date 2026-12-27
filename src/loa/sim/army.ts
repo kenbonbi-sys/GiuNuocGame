@@ -7,6 +7,7 @@
 import { BOSS_ACT, FOE, NODE, ROWS, WORK } from '../core/data.ts'
 import { CELL, DO, FOES, HALF, HEROES, N, WATER, isBoss, isDead } from '../core/types.ts'
 import type { Army, Body, BossKind, Chief, Dead, FoeKind, Foes, HitKind, Lair, NodeKind, Work, WorkKind, World } from '../core/types.ts'
+import { WORTH, bounty } from '../core/life.ts'
 import { MOST_TROOPS, type Troop } from '../core/troops.ts'
 import { TAU, wrapAngle } from '../../core/math.ts'
 import { isOut } from './roam.ts'
@@ -304,6 +305,7 @@ export function makeArmy(w: World): Ranks {
   const PAL = HEROES.length + 1, LINH = PAL + 3, MEN = LINH + MOST_TROOPS, up = new Uint8Array(MEN), menX = new Float32Array(MEN), menZ = new Float32Array(MEN), menV = new Float32Array(MEN), menF = new Float32Array(MEN)
   const live = new Int32Array(MEN), pain = new Float32Array(MEN), painX = new Float32Array(MEN), painZ = new Float32Array(MEN)
   let nLive = 0, diet = 1, luck = 1
+  const worthXp = s.life ? WORTH.xp : 1
   // soldiers are many: whoever looks for one asks the few squares round him. `from` the first of a square, `then` the next in it
   const LOT = 16, LOTS = (HALF * 2) / LOT, from = new Int16Array(LOTS * LOTS), then = new Int16Array(MEN), host = new Int32Array(MOST_TROOPS)
   let nHost = 0, hostX0 = 0, hostX1 = 0, hostZ0 = 0, hostZ1 = 0
@@ -486,9 +488,9 @@ export function makeArmy(w: World): Ranks {
       s.killed++; s.report.killed++
       xpN += info.xp
       if (d < xpD) { xpD = d; xpX = x; xpZ = z }
-      if (info.drop) { coin = info.drop * luck; purse += coin }
+      if (info.drop) { coin = info.drop * luck * bounty(s); purse += coin }
       // out in the country nobody carries them home: what they were worth is paid on the spot
-      if (f.den[i]) { const n = info.drop ? 0 : info.coin; if (n) { coin = n * luck; purse += coin } w.lairs.fell(f.den[i]) }
+      if (f.den[i]) { const n = info.drop ? 0 : info.coin; if (n) { coin = n * luck * bounty(s); purse += coin } w.lairs.fell(f.den[i]) }
       else if (!isDead(kind)) { body = true; w.dead.fall(kind, x, z, f.face[i]) }
     }
     if (k >= BOSS) unchief(f.id[i])
@@ -646,8 +648,8 @@ export function makeArmy(w: World): Ranks {
       const dead = f.kind[i] >= XAC && f.kind[i] <= XACKHONG
       // those who live here stay; only what walks at night burns with the rest
       if (f.den[i] && !dead) continue
-      if (how === 'chay' && dead) { doom[i] = 1; f.burn[i] = 9; goal[i] = 0; continue }
-      if (dead) continue
+      if (how !== 'rut' && dead) { doom[i] = 1; f.burn[i] = 9; goal[i] = 0; continue }
+      if (dead || how === 'xac') continue
       f.act[i] = DO.rut; goal[i] = 0; struck[i] = 0; lureT[i] = 0; run[i] = how === 'chay' ? RUN - 4 : 0.01
       if (f.kind[i] >= BOSS) { const c = chiefOf(f.id[i]); if (c) c.act = '' }
     }
@@ -668,7 +670,7 @@ export function makeArmy(w: World): Ranks {
       debts.length = 0
       look() // what has fallen no longer stands in the way
     }
-    if (xpN) { const n = xpN; xpN = 0; xpD = 1e9; for (let i = 0; i < w.crew.length; i++) if (!w.crew[i].self.gone) w.as(i, () => w.me.xp(n, xpX, xpZ)); w.band.xp(n, xpX, xpZ) }
+    if (xpN) { const n = xpN * worthXp; xpN = 0; xpD = 1e9; for (let i = 0; i < w.crew.length; i++) if (!w.crew[i].self.gone) w.as(i, () => w.me.xp(n, xpX, xpZ)); w.band.xp(n, xpX, xpZ) }
     if (purse >= 1) { const n = Math.floor(purse); purse -= n; w.town.gain('tien', n); s.report.coins += n }
     sweep()
   }

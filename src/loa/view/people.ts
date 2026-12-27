@@ -1,4 +1,5 @@
 /** Our own: the chieftain, the generals, the villagers, and what all of them carry. */
+import { atWar } from '../core/life.ts'
 import * as THREE from 'three'
 import { Geo } from '../../render/geo.ts'
 import { pal } from '../../render/palette.ts'
@@ -147,7 +148,7 @@ export class People {
     h.x = q.x; h.y = q.y; h.z = q.z; h.face = q.face; h.speed = late ? 0 : m.speed; h.hp = m.hp; h.maxHp = m.maxHp; h.down = m.down; h.dash = m.dash; h.dashCd = m.dashCd
     h.weapon = m.weapon; h.sinceShot = m.sinceShot + late; h.hurtT = m.hurtT + late; h.tool = m.tool; h.wade = max(0, WATER - m.y); h.gather = m.work
     // weapon in hand while anybody is about who means us harm
-    h.alert = s.phase === 'giac' || s.foes.n > 0
+    h.alert = atWar(s) || s.foes.n > 0
     h.onFoot = !s.marks.ngua; h.ride = m.mount ?? ''
     if (m.mount === 'thuyen') {
       // it lifts its bow when it goes fast, and leans to the waves

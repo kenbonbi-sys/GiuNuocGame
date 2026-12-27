@@ -2,6 +2,7 @@
  * Keeps the country round whoever has left Cổ Loa: what grows on the pieces near him joins the wild things of the game and
  * leaves them again behind his back. Only what he has changed is remembered, by the number of the thing.
  */
+import { age } from '../core/life.ts'
 import { NODE } from '../core/data.ts'
 import { HALF, type State, type Wild, type World } from '../core/types.ts'
 import { OUT_ID, PIECE } from './world.ts'
@@ -18,7 +19,7 @@ export function makeRoam(w: World): Roam {
   const { s } = w, here = new Map<number, Wild[]>(), key = (i: number, j: number) => (i + 512) * 1024 + j + 512
   let pi = 1e9, pj = 1e9, queue: [number, number][] = [], fresh = false
 
-  const remember = (list: Wild[]) => { for (const n of list) if (n.left < n.max) s.cut[n.id] = [n.left, n.left > 0 ? s.day : s.day - NODE[n.kind].back + n.back]; else delete s.cut[n.id] }
+  const remember = (list: Wild[]) => { for (const n of list) if (n.left < n.max) s.cut[n.id] = [n.left, n.left > 0 ? age(s) : age(s) - NODE[n.kind].back + n.back]; else delete s.cut[n.id] }
   const bring = (i: number, j: number) => {
     const k = key(i, j)
     if (here.has(k)) return
@@ -27,7 +28,7 @@ export function makeRoam(w: World): Roam {
     for (const n of list) {
       const c = s.cut[n.id]
       if (!c) continue
-      const days = s.day - c[1], back = NODE[n.kind].back
+      const days = age(s) - c[1], back = NODE[n.kind].back
       if (days >= back) { delete s.cut[n.id]; continue }
       n.left = c[0]; if (!n.left) n.back = back - days
     }

@@ -110,6 +110,8 @@ export class LoaFx implements FxApi {
       case 'dot': { const g = this.w?.land.gates.find(q => q.id === e.gate); if (g) home.march(p, g.x, g.z, g.yaw, e.n); return }
       case 'tuVa': return home.horn(p)
       case 'pha': return turn(p, e)
+      case 'tran': if (e.what === 'thoat') return; return turn(p, { t: 'pha', phase: e.what === 'den' ? 'giac' : e.what === 'mat' ? 'thua' : 'thang', day: 0 })
+      case 'tin': case 'thue': return
       // the number by the bar tells it; the world has shown the kill already
       case 'kn': return
       // said, refused, unlocked: words and buttons speak of these, the world stays still

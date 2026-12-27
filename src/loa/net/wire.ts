@@ -58,7 +58,7 @@ export const SHAPES = {
 export type Part = keyof typeof SHAPES
 
 /** single numbers and small things of the state; compared as text */
-export const LOOSE = ['phase', 'day', 'endless', 'length', 'stock', 'room', 'seats', 'toCome', 'killed', 'report', 'forecast', 'open', 'marks'] as const
+export const LOOSE = ['phase', 'day', 'endless', 'length', 'stock', 'room', 'seats', 'toCome', 'killed', 'report', 'life', 'forecast', 'open', 'marks'] as const
 
 // ------------------------------------------------------------------ the enemy: fourteen bytes a man
 

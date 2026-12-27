@@ -283,7 +283,7 @@ export function makeTroops(w: World): Troops {
     if (Math.hypot(mx, mz) > 0.6 * dt) { trail.a = wrapAngle(trail.a + wrapAngle(Math.atan2(mx, mz) - trail.a) * (1 - Math.exp(-3 * dt))); trail.x = me.x; trail.z = me.z }
     leads.clear(); place.clear()
     let athome = 0
-    const war = f.n > 0 && s.phase !== 'rangDong' && s.phase !== 'thang' && s.phase !== 'thua'
+    const war = f.n > 0 && (s.phase !== 'rangDong' || !!s.life) && s.phase !== 'thang' && s.phase !== 'thua'
 
     for (let n = 0; n < list.length; n++) {
       const t = list[n], d = minds[n], i = TROOP[t.of], m = might(t.of)

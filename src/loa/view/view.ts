@@ -1,4 +1,5 @@
 /** Turns the state of Loa Thành into the picture. Reads the state every frame and never changes it. */
+import { DAY, grown } from '../core/life.ts'
 import * as THREE from 'three'
 import { Rig, Stage, type Lamp } from '../../render/stage.ts'
 import { LITE, MAX_LIGHTS, U } from '../../render/uber.ts'
@@ -213,7 +214,7 @@ export class View implements ViewApi {
     const run = (from: number, to: number, r: number) => { f.set(r, to, from, 0.35); v = lerp(from, to, smooth(6, 60, r)); if (r > 420) f.set(500, to, to, 0.35) }
     if (this.shot === 'tua') { f.set(500, 0, 0, 0.35); dusk = 0.12 }
     else if (s.phase === 'dem') { run(0, 1, frontAt(s.t)); dusk = 0.9 * (1 - smooth(0, 5, s.t)) }
-    else if (s.phase === 'rangDong') { run(1, 0, frontAt((s.t * 4.2) / LENGTH.rangDong)); dusk = 0.6 }
+    else if (s.phase === 'rangDong') { run(1, 0, frontAt((s.t * 4.2) / (s.life ? DAY.rangDong : LENGTH.rangDong))); dusk = 0.6 }
     // the fire is out: darkness goes out from where it stood
     else if (s.phase === 'thua') { if (this.before > 0.5) { f.set(500, 1, 1, 0.35); v = 1 } else run(0, 1, frontAt(s.t * 0.6)); dusk = 0.5; storm = 0.7 }
     else {
@@ -225,7 +226,7 @@ export class View implements ViewApi {
       else if (s.phase === 'thang') dusk = 0.3
     }
     this.night = v
-    if (s.phase === 'dem' && this.shot !== 'tua') storm = s.report.quiet ? 0 : clamp((s.day - 3) * 0.13, 0, s.day >= DAYS ? 1 : 0.75)
+    if (s.phase === 'dem' && this.shot !== 'tua') storm = s.report.quiet ? 0 : clamp((grown(s) - 3) * 0.13, 0, s.day >= DAYS && !s.life ? 1 : 0.75)
     stage.dusk.value = damp(stage.dusk.value, dusk, 1.6, dt)
     stage.storm.value = damp(stage.storm.value, storm, 0.7, dt)
     stage.vignette.value = 0.2 + v * 0.32

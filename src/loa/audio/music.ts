@@ -4,6 +4,7 @@
  * beats the drums that call people to the wall, strikes the gong of the evening and wakes the flute at dawn. Where the
  * recordings will not come he plays everything himself.
  */
+import { atWar, coming, danger, grown, haunted } from '../core/life.ts'
 import { clamp, damp } from '../../core/math.ts'
 import type { EnemyKind, GameState } from '../../core/types.ts'
 import type { Desk } from '../../audio/desk.ts'
@@ -131,12 +132,14 @@ export class Music {
 
   update(dt: number, w: World, title: boolean, end: '' | 'thang' | 'thua') {
     const { s } = w, { ears, old } = this, foes = s.foes.n, fire = s.works.find(b => b.kind === 'loi')
-    const fight = !title && (s.phase === 'giac' || s.phase === 'dem')
+    const fight = !title && danger(s)
+    // in a living world the tune goes by what happens and not by the hour alone
+    const hour: Phase = !s.life || s.phase === 'thua' ? s.phase : atWar(s) ? 'giac' : haunted(s) ? 'dem' : s.phase === 'sang' ? 'sang' : 'chieu'
     const goal = fight ? clamp(0.62 * (1 - Math.exp(-ears.press * 0.9)) + 0.5 * (fire && !fire.ruined ? 1 - fire.hp / fire.maxHp : 0) + 0.12 * Math.min(1, foes / 300) + 0.18 * (1 - ears.calm) + (s.chiefs.length ? 0.15 : 0)) : 0
     this.heat = damp(this.heat, goal, goal > this.heat ? 0.8 : 0.14, dt)
 
     // the conductor of the old game keeps the hours
-    old.phase = end || OLD_PHASE[s.phase]; old.night = Math.min(5, 1 + s.day / 2); old.dayLeft = s.phase === 'sang' ? s.left : Infinity
+    old.phase = end || OLD_PHASE[hour]; old.night = Math.min(5, 1 + grown(s) / 2); old.dayLeft = hour === 'sang' ? coming(s) : Infinity
     old.drumHp = fire ? Math.max(0, fire.hp) : 1; old.drumMax = fire ? fire.maxHp : 1
     const houses = Math.min(14, s.works.length), many = fight ? Math.min(24, Math.ceil(foes / 6)) : 0
     while (old.buildings.length < houses) old.buildings.push(old)
@@ -151,11 +154,11 @@ export class Music {
     let want: Piece | '' = '', open = 1
     if (title) want = 'mo'
     else if (end) want = end
-    else switch (s.phase) {
+    else switch (hour) {
       case 'sang':
         want = 'sang'
         // a man alone by a heap of branches: the tune is thin and far. It fills as the houses do, and makes way for the drums
-        open = s.left < 10.3 ? 0.12 : 0.42 + 0.58 * clamp(s.works.length / 16 + (heart(s) - 1) * 0.12)
+        open = coming(s) < 10.3 ? 0.12 : 0.42 + 0.58 * clamp(s.works.length / 16 + (heart(s) - 1) * 0.12)
         break
       case 'giac': want = s.chiefs.length ? 'tuong' : 'giac'; open = s.chiefs.length ? 1 : clamp(0.4 + this.heat * 1.5); break
       case 'chieu': want = s.t > 6 ? 'chieu' : ''; break

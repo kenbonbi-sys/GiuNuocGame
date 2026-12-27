@@ -6,6 +6,8 @@
 import type { Rng } from '../../core/math.ts'
 import type { Troop, TroopId } from './troops.ts'
 import type { Might } from '../sim/troops.ts'
+import type { Life, Preset } from './life.ts'
+import type { WorldInfo } from '../worlds.ts'
 
 // ------------------------------------------------------------------ the land
 
@@ -347,6 +349,8 @@ export interface Report { day: number; killed: number; gathered: number; rose: n
 
 export interface State {
   seed: number
+  /** a living world, see core/life.ts; left out in the ten days of the story */
+  life?: Life
   phase: Phase
   /** 1, 2, 3...; ten to win, then without end */
   day: number; endless: boolean
@@ -435,6 +439,9 @@ export type Ev = (
   | { t: 'linhMoi'; of: TroopId; x: number; y: number; z: number }                   // one of ours has learnt his trade
   | { t: 'linhNga'; of: TroopId; x: number; y: number; z: number; face: number }     // one of ours has fallen
   | { t: 'linhChua'; x: number; y: number; z: number }                               // somebody's wound was dressed
+  | { t: 'tin'; what: 'tin' | 'tuyen' | 'up'; n: number; sure: boolean; title: string; gates: number[]; left: number; boss: BossKind | null } // news of the enemy: a rumour, a declaration, an ambush
+  | { t: 'tran'; what: 'den' | 'thang' | 'thoat' | 'mat'; n: number; title: string; gates: number[]; ambush: boolean; boss: BossKind | null; killed: number; coins: number } // a raid is here; beaten; turned back; the fire is out
+  | { t: 'thue'; n: number; folk: number }                                          // taxes of a beat
   | { t: 'tuVa'; early: number }                                                   // the horn: come and try
   | { t: 'pha'; phase: Phase; day: number }
   | { t: 'khong'; why: 'thieu' | 'cho' | 'cung' | 'day' | 'diem' | 'hoi' | 'xa' | 'khac' | 'bo' /* no shore here */ | 'ngua' /* he has no horse yet */ | 'giac' /* the enemy is too near */ } // refused: too poor, bad place, tool too soft, full, no points, not ready, too far, other
@@ -551,7 +558,8 @@ export interface Army {
   /** draw everyone within r toward a point for some seconds */
   lure(x: number, z: number, r: number, sec: number): void
   /** everybody runs for the boats (end of the invasion), or burns (dawn) */
-  rout(how: 'rut' | 'chay'): void
+  /** 'rut' the living run, 'chay' and the dead burn, 'xac' only the dead burn */
+  rout(how: 'rut' | 'chay' | 'xac'): void
 }
 
 /** Shots of towers, of the chieftain and the generals, traps, burning ground. */
@@ -645,6 +653,10 @@ export interface Days {
   forecast(day: number): Forecast
   horn: Commands['horn']; next: Commands['next']
   goEndless(): void
+  /** the fire has gone out: true when that is not the end */
+  fireOut?(): boolean
+  /** the fire was raised to that level */
+  raised?(level: number): void
   step(dt: number): void
 }
 
@@ -690,7 +702,16 @@ export interface Host {
   screen: Screen
   show(s: Screen): void
   start(): void
-  saved(): { day: number } | null
+  /** the worlds that were made; `turn` counts up when the list has changed. 'truyen' is the ten days */
+  readonly worlds: {
+    turn: number
+    all(): readonly WorldInfo[]; story(): { day: number } | null
+    make(name: string, kind: Preset | 'truyen'): void; enter(id: string): void; drop(id: string): void
+    /** the one being played, null in the ten days or as a guest */
+    here(): WorldInfo | null
+  }
+  /** what would be gone on with: the last world, or the ten days */
+  saved(): { day: number; name?: string } | null
   resume(): void
   /** the same day again from its morning */
   retry(): void

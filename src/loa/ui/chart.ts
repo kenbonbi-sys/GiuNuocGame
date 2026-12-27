@@ -3,6 +3,9 @@
  * paper with nothing but the outline that everybody has heard of. On it: the places he knows, the generals who wait at home,
  * where he stands and where he means to go. From here the post-horses set off.
  */
+import { danger } from '../core/life.ts'
+import { onTheWay } from '../sim/life.ts'
+import { at as place } from '../core/viet.ts'
 import { clamp, damp } from '../../core/math.ts'
 import { el, press, text } from '../../ui/dom.ts'
 import { DAY, canvas, ctx, mat, seal, sheet, type Ctx } from '../../ui/paint.ts'
@@ -27,6 +30,9 @@ const TONE: Record<string, [number, number, number]> = { dong: [172, 184, 112], 
 
 type Mark = { what: 'nha' | 'noi' | 'tuong' | 'don'; id?: number; name: string; x: number; z: number; hero?: HeroId; px: number; py: number }
 const WHY: Record<string, string> = { chung: 'Chơi chung thì ở trong Cổ Loa', nga: 'Gượng dậy đã', giac: 'Giặc gần quá, không lên ngựa được', day: 'Đang ở đây rồi', la: 'Chưa tới đó lần nào, phải đi bộ', xa: 'Ngựa chờ ở lửa Cổ Loa và ở các trạm' }
+
+/** where they set out: beyond the pass of Lạng Sơn, or from the sea before the mouth of the Bạch Đằng */
+const START = { ai: place(106.76, 21.98), song: place(107.25, 20.72) }
 
 export class Chart implements UiPart {
   readonly el: HTMLElement
@@ -223,10 +229,18 @@ export class Chart implements UiPart {
       g.fillStyle = '#e9b440'; g.strokeStyle = '#2a1c12'; g.lineWidth = 2; g.lineJoin = 'round'; g.beginPath(); g.moveTo(x - 11, y + 8); g.lineTo(x - 11, y - 2); g.lineTo(x - 5, y - 2); g.lineTo(x - 5, y - 9); g.lineTo(x - 8, y - 9); g.lineTo(x, y - 17); g.lineTo(x + 8, y - 9); g.lineTo(x + 5, y - 9); g.lineTo(x + 5, y - 2); g.lineTo(x + 11, y - 2); g.lineTo(x + 11, y + 8); g.closePath(); g.fill(); g.stroke()
       g.fillStyle = DAY.son; g.beginPath(); g.moveTo(x - 8, y - 9); g.lineTo(x, y - 17); g.lineTo(x + 8, y - 9); g.closePath(); g.fill(); g.stroke()
     }
-    { const x = X(0), y = Y(0); marks.push({ what: 'nha', name: 'Cổ Loa', x: 0, z: 0, px: x, py: y }); const hot = s.phase === 'giac' || s.phase === 'dem'
+    { const x = X(0), y = Y(0); marks.push({ what: 'nha', name: 'Cổ Loa', x: 0, z: 0, px: x, py: y }); const hot = danger(s)
       if (hot) { const q = (this.time * 0.8) % 1; g.globalAlpha = 1 - q; g.lineWidth = 3; g.strokeStyle = DAY.son; g.beginPath(); g.arc(x, y, 14 + q * 26, 0, 7); g.stroke(); g.globalAlpha = 1 }
       g.fillStyle = DAY.son; g.strokeStyle = '#2a1c12'; g.lineWidth = 2; g.beginPath(); for (let i = 0; i < 24; i++) { const a = (i / 24) * 6.283, r = i % 2 ? 10 : 15; g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r) } g.closePath(); g.fill(); g.stroke()
       g.fillStyle = '#ffd27a'; g.beginPath(); g.arc(x, y, 5.4, 0, 7); g.fill(); label('Cổ Loa', x, y + 26, 17); hold(x, y, 15, 15) }
+    // those who have declared themselves, on their way from where they set out
+    { const r = s.life?.raid
+      if (r && r.stage === 'tuyen') {
+        const o = START[r.from], u = onTheWay(r, s.time), x0 = X(o[0]), y0 = Y(o[1]), x1 = X(0), y1 = Y(0), x = x0 + (x1 - x0) * u * 0.93, y = y0 + (y1 - y0) * u * 0.93, left = Math.max(0, r.at - s.time)
+        g.setLineDash([9, 7]); g.lineDashOffset = -this.time * 14; g.lineWidth = 3.4; g.strokeStyle = 'rgba(38,58,98,.85)'; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); g.setLineDash([])
+        g.fillStyle = '#2b4f8c'; g.strokeStyle = '#1c1512'; g.lineWidth = 2.2; g.beginPath(); g.moveTo(x, y + 13); g.lineTo(x, y - 17); g.stroke(); g.beginPath(); g.moveTo(x, y - 18); g.lineTo(x + 21, y - 11); g.lineTo(x, y - 3); g.closePath(); g.fill(); g.stroke()
+        label(`${r.title}, ${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`, x, y + 30, 15, '#22406f'); hold(x, y, 16, 16)
+      } }
     for (const m of s.mates) {
       if (m.state !== 'xa' && m.state !== 'gap') continue
       let x = X(m.x), y = Y(m.z); const R = k > 0.16 ? 19 : 14

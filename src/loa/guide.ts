@@ -3,6 +3,7 @@
  * thing to thing in the order in which one needs them; whatever is already done is passed over in silence. Later a line
  * the first time something new matters. What was said is kept in the marks of the game (`g.<id>`), so nothing is said twice.
  */
+import { age, atWar, coming, danger, gathering, haunted, quiet } from './core/life.ts'
 import { TOOL_COST, WEAPON, WORK, heart } from './core/data.ts'
 import { HERO } from './core/heroes.ts'
 import type { Cost, Ev, HeroId, Hint, Near, NodeKind, Plan, Res, World, WorkKind } from './core/types.ts'
@@ -79,7 +80,7 @@ export class Guide {
   /** The ground before the fire on the side they come from: a good place for the first wall. */
   private way() {
     if (this.front) return this.front
-    const { land, grid } = this.w, g = land.gates.find(q => q.id === this.s.forecast.gates[0]) ?? land.gates[0]
+    const { land, grid } = this.w, g = land.gates.find(q => q.id === (this.s.forecast.gates[0] ?? this.s.life?.raid?.gates[0])) ?? land.gates[0]
     const l = Math.hypot(g.x, g.z) || 1, a = Math.atan2(g.x / l, g.z / l)
     let best = { x: (g.x / l) * 17, z: (g.z / l) * 17, dx: g.x / l, dz: g.z / l }, top = -1
     for (const r of [17, 15, 19, 21]) for (const t of [0, 0.25, -0.25, 0.5, -0.5]) {
@@ -127,8 +128,9 @@ export class Guide {
 
   private steps: Step[] = this.make()
   private make(): Step[] {
-    const morning = () => this.s.phase === 'sang', first = () => morning() && this.s.day === 1
-    const fight = () => this.s.phase === 'giac' || this.s.phase === 'dem'
+    const morning = () => quiet(this.s), first = () => morning() && age(this.s) === 1 && !(this.s.life && this.s.life.count > 1)
+    const later = () => morning() && (this.s.life ? this.s.life.count > 1 : this.s.day > 1)
+    const fight = () => danger(this.s)
     return [
       // the first day, one thing after the other
       {
@@ -151,30 +153,30 @@ export class Guide {
 
       // the first fight, dusk and night
       {
-        id: 'danh', when: () => this.s.phase === 'giac' && this.w.army.raiders() > 0 && this.near(26) >= 0, done: () => this.felled >= 3 || (this.s.phase === 'sang' && this.s.day > 1),
+        id: 'danh', when: () => atWar(this.s) && this.w.army.raiders() > 0 && this.near(26) >= 0, done: () => this.felled >= 3 || later(),
         say: t => (this.follow(), { text: t ? 'Tới gần giặc là tự đánh' : 'Trỏ vào giặc, giữ chuột trái để đánh', at: this.spot, up: 2.6 }),
       },
       { id: 'lan', when: () => fight() && this.s.self.hp < this.s.self.maxHp * 0.75 && this.near(5) >= 0, done: () => this.rolled, life: 9, say: () => ({ text: 'Bị vây thì lăn ra ngoài', key: 'Space' }) },
       {
-        id: 'xac', when: () => this.s.phase === 'chieu' && this.body() !== null, done: () => this.s.self.load.length > 0 || this.s.report.gathered > 0,
+        id: 'xac', when: () => gathering(this.s) && this.body() !== null, done: () => this.s.self.load.length > 0 || this.s.report.gathered > 0,
         say: () => ({ text: 'Vác xác giặc về lửa trước khi trời tối', key: 'E', at: this.body(), up: 1.2 }),
       },
       {
         id: 'thieu', when: () => this.s.self.load.length > 0, done: () => this.s.report.coins > 0,
         say: () => ({ text: 'Đưa xác vào lửa đổi lấy tiền', key: 'E', at: this.s.works.find(b => b.kind === 'thieu' && !b.ruined) ?? this.fire, up: 3 }),
       },
-      { id: 'gomHet', when: () => this.s.phase === 'chieu' && this.s.report.gathered > 0 && this.body() !== null, done: () => false, life: 8, say: () => ({ text: 'Đêm xuống, xác còn sót sẽ đứng dậy', at: this.body(), up: 1.2 }) },
-      { id: 'dem', when: () => this.s.phase === 'dem' && this.w.army.raiders() > 0, done: () => false, life: 7, say: () => ({ text: 'Xác dậy rồi! Về gần lửa mà đánh', at: this.fire, up: 5 }) },
+      { id: 'gomHet', when: () => gathering(this.s) && this.s.report.gathered > 0 && this.body() !== null, done: () => false, life: 8, say: () => ({ text: 'Đêm xuống, xác còn sót sẽ đứng dậy', at: this.body(), up: 1.2 }) },
+      { id: 'dem', when: () => haunted(this.s) && this.w.army.raiders() > 0, done: () => false, life: 7, say: () => ({ text: 'Xác dậy rồi! Về gần lửa mà đánh', at: this.fire, up: 5 }) },
 
       // later, when it first matters
-      { id: 'nhaDai', when: () => morning() && this.s.day > 1, done: () => heart(this.s) > 1, life: 14, say: () => ({ text: 'Nâng lửa thiêng lên Nhà dài để mở chòi nỏ', key: 'E', at: this.fire, up: 5 }) },
+      { id: 'nhaDai', when: later, done: () => heart(this.s) > 1, life: 14, say: () => ({ text: 'Nâng lửa thiêng lên Nhà dài để mở chòi nỏ', key: 'E', at: this.fire, up: 5 }) },
       {
-        id: 'ban', when: () => morning() && this.s.day > 1 && this.friend() !== null, done: () => this.s.mates.some(m => m.state !== 'xa'), life: 14,
+        id: 'ban', when: () => later() && this.friend() !== null, done: () => this.s.mates.some(m => m.state !== 'xa'), life: 14,
         say: () => { const f = this.friend(); return { text: f ? `${HERO[f.id].name} đang chờ bên đống lửa đằng kia` : 'Có người đang chờ bên đống lửa đằng kia', at: f, up: 4 } },
       },
-      { id: 'sua', when: () => morning() && this.s.day > 1 && this.hurt() !== null, done: () => false, life: 9, say: () => ({ text: 'Lũy hỏng thì lại gần, giữ phím để sửa', key: 'E', at: this.hurt(), up: 3 }) },
+      { id: 'sua', when: () => later() && this.hurt() !== null, done: () => false, life: 9, say: () => ({ text: 'Lũy hỏng thì lại gần, giữ phím để sửa', key: 'E', at: this.hurt(), up: 3 }) },
       { id: 'chieu', when: () => fight() && this.s.self.keys[0] !== '' && this.near(14) >= 0, done: () => this.cast, life: 9, say: t => ({ text: t ? 'Kéo nút chiêu về chỗ giặc đông rồi thả' : 'Trỏ vào chỗ giặc đông rồi tung chiêu', key: 'Q' }) },
-      { id: 've', when: () => morning() && this.s.left < 16 && this.distance(this.fire) > 45, done: () => false, life: 8, say: () => ({ text: 'Giặc sắp tới, về thành thôi', at: this.fire, up: 6 }) },
+      { id: 've', when: () => morning() && coming(this.s) < (this.s.life ? 40 : 16) && this.distance(this.fire) > 45, done: () => false, life: 8, say: () => ({ text: 'Giặc sắp tới, về thành thôi', at: this.fire, up: 6 }) },
       { id: 'tuong', when: () => fight() && this.s.chiefs.length > 0, done: () => false, life: 8, say: () => ({ text: 'Tướng giặc vung tay thì tránh khỏi vòng đỏ', key: 'Space' }) },
     ]
   }
@@ -218,9 +220,9 @@ export class Guide {
     if ((this.lookT -= dt) > 0) return
     this.lookT = 0.15
     const { s } = this, m = s.marks
-    this.lying = s.phase === 'chieu' ? this.w.dead.near(s.self.x, s.self.z, 200) : null
-    const same = this.hour === s.phase
-    this.hour = s.phase
+    this.lying = gathering(s) ? this.w.dead.near(s.self.x, s.self.z, 200) : null
+    const hour = s.life ? (danger(s) ? 'giac' : 'sang') : s.phase, same = this.hour === hour
+    this.hour = hour
     let next: Step | null = null
     for (const p of this.steps) {
       if (m['g.' + p.id]) continue

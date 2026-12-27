@@ -3,6 +3,7 @@
  * Shots leave at once and hurt when they arrive. Whatever lasts for a while (burning ground, stakes, a wave, elephants, a
  * rallying cry) is a `Field`; the list of them is open to the page, which can draw each thing where it really is.
  */
+import { quiet } from '../core/life.ts'
 import { FOE, WORK } from '../core/data.ts'
 import { CELL, FOES, HALF, N, WATER } from '../core/types.ts'
 import type { Fire, HeroId, HitKind, Mate, Self, ShotKind, Skill, Work, World } from '../core/types.ts'
@@ -258,7 +259,7 @@ export function makeFire(w: World): Guns {
   /** the middle of a pit is a corner of the table, so it is the four cells round that corner. t: 0 full, above 0 burning, below 0 burnt out until morning */
   const pit = (b: Work, dt: number) => {
     if (b.t > 0) { b.t -= dt; if (b.t <= 0) b.t = -1; return }
-    if (b.t < 0) { if (s.phase === 'sang') b.t = 0; return }
+    if (b.t < 0) { if (quiet(s)) b.t = 0; return }
     const A = ranks(), c = Math.round((b.z + HALF) / CELL) * N + Math.round((b.x + HALF) / CELL)
     if (c < N + 1 || c + 1 >= N * N || A.start[c + 1] - A.start[c - 1] + A.start[c - N + 1] - A.start[c - N - 1] < PIT.need) return
     const i = b.level - 1, I = WORK.hoDau, r = I.blast![i]

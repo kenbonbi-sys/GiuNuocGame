@@ -2,6 +2,7 @@
  * The chieftain: walks, works with his own hands, carries the fallen, fights, falls and gets up, learns. What E would do is
  * decided here too, and so are the numbers of the whole village (`stat`), because they come from what he has learnt.
  */
+import { danger } from '../core/life.ts'
 import { BOAT_COST, CHOP, FOE, HORSE_COST, NEXT_XP, NODE, RES_NAME, RIDE, SELF, TOOL_NAME, WEAPON, WORK, heart } from '../core/data.ts'
 import { HERO } from '../core/heroes.ts'
 import { SELF_SKILLS, SELF_TREE } from '../core/self.ts'
@@ -185,7 +186,7 @@ export function makeMe(w: World): Me {
     if (who) { const m = w.band.mate(who); return tell('tuong', m.state === 'xa' ? `Gặp ${HERO[who].name}` : `Trò chuyện với ${HERO[who].name}`, m.x, m.z, -1, false, who) }
 
     // the first fire goes before everything as soon as there is enough for it
-    const cold = heart(s) === 0 && Math.max(Math.abs(me.x), Math.abs(me.z)) <= HEARTH + SELF.reach
+    const cold = heart(s) === 0 && !s.works.some(b => b.kind === 'loi') && Math.max(Math.abs(me.x), Math.abs(me.z)) <= HEARTH + SELF.reach
     const lack = cold ? w.town.lack(w.town.price('loi', 1)) : null
     if (cold && !lack) return tell('nhom', 'Nhóm lửa', 0, 0, -1)
 
@@ -213,7 +214,7 @@ export function makeMe(w: World): Me {
     const l = house(wall)
     if (l) return tell('nha', `Xem ${low(WORK[l.kind].name)}`, l.x, l.z, l.id)
     if (b) return tell('xac', 'Vai đã nặng, đem xác về lửa', b.x, b.z, b.id, true)
-    if (s.phase === 'giac' || s.phase === 'dem') return null
+    if (danger(s)) return null
     if (bank && heart(s) > 1) { const need = w.town.lack(BOAT_COST); return tell('dongThuyen', need ? `Đóng thuyền: thiếu ${listed(need)}` : `Đóng thuyền: ${listed(BOAT_COST)}`, bank.x, bank.z, -1, !!need) }
     const own = general(true)
     if (own) { const m = w.band.mate(own); return tell('tuong', `Trò chuyện với ${HERO[own].name}`, m.x, m.z, -1, false, own) }

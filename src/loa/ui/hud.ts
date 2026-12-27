@@ -3,6 +3,7 @@
  * the enemy. Nothing is shown before it means something: a good never owned has no place, and until the first fire burns
  * the medallion hangs there alone.
  */
+import { atWar, coming, danger, gathering, haunted } from '../core/life.ts'
 import { FOE, PHASE_NAME, RES_NAME } from '../core/data.ts'
 import { clamp } from '../../core/math.ts'
 import { FOES, RES, isBoss, isDead, type BossKind, type Ev, type FoeKind, type Gate, type Phase, type Res, type State, type Work } from '../core/types.ts'
@@ -116,7 +117,7 @@ export class Hud {
     const fire = el('div', 'l-lua', l, icon('lua_')), bar = el('div', 'l-thanh', fire)
     el('i', 'sau', bar); el('i', '', bar)
     this.fire = { n: fire, bar: cssNum(bar, '--v', 0.004), num: text(el('b', 'fd', fire)) as (v: number) => void, low: flag(fire, 'yeu'), work: null }
-    tips.add(l, () => { const s = this.s; return !s ? null : s.phase === 'giac' || s.phase === 'dem' ? ['Lửa thiêng', 'Lửa tắt là mất thành. Đứng cạnh, bấm E để nhen lại.'] : [PHASE_NAME[s.phase], SAYS[s.phase]] })
+    tips.add(l, () => { const s = this.s; return !s ? null : danger(s) ? ['Lửa thiêng', 'Lửa tắt là mất thành. Đứng cạnh, bấm E để nhen lại.'] : [PHASE_NAME[s.phase], SAYS[s.phase]] })
 
     this.face = el('div', 'l-mat', b)
     skins.add(this.face, dial(0.37))
@@ -238,18 +239,19 @@ export class Hud {
     // the counting of thousands and whatever else may wait goes four times a second
     if ((this.tick -= dt) <= 0) { this.tick = 0.25; this.slow(s) }
 
-    const fight = s.phase === 'giac' || s.phase === 'dem', night = s.phase === 'dem', h = this.fire.work
+    const L = s.life, eta = coming(s), fight = danger(s), night = s.phase === 'dem', h = this.fire.work
     this.bare(!h && s.day === 1); this.fight(fight)
     this.tab(`${night ? 'Đêm' : 'Ngày'} ${s.day}`)
-    const free = !isFinite(s.left)
+    const free = L ? !isFinite(eta) : !isFinite(s.left)
     this.held(free)
-    this.ring(free ? '100 100' : `${(clamp(s.left / (s.length || 1)) * 100).toFixed(1)} 100`)
-    const c = free ? '' : clock(s.left)
+    // in a living world the ring is the day that goes by, and as soon as they are known to come, the time until then
+    this.ring(L ? `${(clamp(free ? s.left / (s.length || 1) : eta / Math.max(60, L.raid?.word ?? 60)) * 100).toFixed(1)} 100` : free ? '100 100' : `${(clamp(s.left / (s.length || 1)) * 100).toFixed(1)} 100`)
+    const c = free ? '' : clock(L ? eta : s.left)
     this.num(c); this.long(c.length > 2)
-    this.urgent(s.phase === 'sang' && s.left < 10)
-    this.left(fight ? 'Lửa thiêng' : s.phase === 'chieu' ? 'Chiều, gom xác' : PHASE_NAME[s.phase])
+    this.urgent(L ? eta < 20 : s.phase === 'sang' && s.left < 10)
+    this.left(fight ? 'Lửa thiêng' : L ? (night ? 'Đêm yên' : PHASE_NAME[s.phase]) : s.phase === 'chieu' ? 'Chiều, gom xác' : PHASE_NAME[s.phase])
     if (h) { this.fire.bar(clamp(h.hp / h.maxHp)); this.fire.num(Math.max(0, Math.ceil(h.hp))); this.fire.low(h.hp < h.maxHp * 0.35) }
-    const at = s.phase === 'sang' || s.phase === 'rangDong' ? 0 : s.phase === 'giac' ? 1 : s.phase === 'chieu' ? 2 : 3
+    const at = L ? (atWar(s) ? 1 : night ? 3 : gathering(s) ? 2 : 0) : s.phase === 'sang' || s.phase === 'rangDong' ? 0 : s.phase === 'giac' ? 1 : s.phase === 'chieu' ? 2 : 3
     for (let i = 0; i < 4; i++) this.steps[i](i === at)
     this.guests(s)
     this.watch(s)
@@ -280,7 +282,8 @@ export class Hud {
 
   /** The right wing: by morning who comes, by day who is left, at dusk what still lies there, by night who walks. */
   private guests(s: State) {
-    const { phase } = s, day = phase === 'sang', dusk = phase === 'chieu'
+    // in a living world: a fight, the dead, news of the enemy, bodies, and mostly nothing at all
+    const phase = !s.life ? s.phase : atWar(s) ? 'giac' : haunted(s) ? 'dem' : s.forecast.title ? 'sang' : gathering(s) ? 'chieu' : 'yen', day = phase === 'sang', dusk = phase === 'chieu'
     if (this.dusk.n.hidden === dusk) this.dusk.n.hidden = !dusk
     if (this.way.hidden !== !(day || phase === 'giac')) this.way.hidden = !this.way.hidden
     if (day) this.right(s.forecast.title)
@@ -290,11 +293,11 @@ export class Hud {
       this.right(n ? `Còn ${n} xác nằm lại` : 'Gom sạch rồi')
       this.dusk.load(String(s.self.load.length)); this.dusk.coins('+' + Math.round(s.report.coins))
     } else if (phase === 'dem') this.right(s.report.quiet ? 'Đêm nay yên' : this.kit.host.w.army.raiders() ? `Còn ${this.kit.host.w.army.raiders()} xác sống` : 'Lặng im')
-    else this.right(phase === 'rangDong' ? 'Trời sáng rồi' : phase === 'thang' ? 'Giặc lui hết rồi' : '')
+    else this.right(phase === 'yen' ? 'Yên bình' : phase === 'rangDong' ? 'Trời sáng rồi' : phase === 'thang' ? 'Giặc lui hết rồi' : '')
 
     // a new list of pictures only when it is another list
-    let sig = phase
-    if (day) sig += s.day + s.forecast.title
+    let sig: string = phase
+    if (day) sig += s.day + s.forecast.title + (s.life ? s.forecast.foes.map(q => q.n).join() + s.forecast.gates.join() : '')
     else for (let i = 0; i < this.count.length; i++) if (this.count[i]) sig += i + ':' + this.count[i] + ' '
     if (sig === this.shown) return
     this.shown = sig

@@ -6,6 +6,7 @@
  * Those of a lair stand in the same columns as the invaders, marked by `Foes.den`, so that every weapon knows them; how they
  * think is in army.ts. Nothing here touches the dice of the game: the days at home go on as if nobody lived out here.
  */
+import { age } from '../core/life.ts'
 import { Rng } from '../../core/math.ts'
 import { heart } from '../core/data.ts'
 import { settled } from './roads.ts'
@@ -95,7 +96,7 @@ export function makeLairs(w: World): Lairs & { quiet(r: number): void } {
       w.army.settleIn(L.id, kind, x, z, share(L), rng.next(), rng.range(-3.1, 3.1), k)
     })
   }
-  const store = (L: Lair) => { if (L.left < L.most) s.dens[L.id] = [L.left, L.left ? s.day : (s.dens[L.id]?.[1] ?? s.day)]; else delete s.dens[L.id] }
+  const store = (L: Lair) => { if (L.left < L.most) s.dens[L.id] = [L.left, L.left ? age(s) : (s.dens[L.id]?.[1] ?? age(s))]; else delete s.dens[L.id] }
   const leave = (L: Lair) => { store(L); w.army.moveOut(L.id); near.delete(L.id); s.lairs = [...near.values()] }
 
   const asked = new Set<number>()
@@ -124,7 +125,7 @@ export function makeLairs(w: World): Lairs & { quiet(r: number): void } {
       const was = s.dens[q.id]
       let left = q.most
       if (was) {
-        const days = s.day - was[1]
+        const days = age(s) - was[1]
         if (days >= (was[0] ? 1 : BACK[q.kind])) delete s.dens[q.id]; else left = was[0]
       }
       const L: Lair = { ...q, left, mad: 0, tired: 0, awake: false, props: furnish(w, q) }
@@ -152,7 +153,7 @@ export function makeLairs(w: World): Lairs & { quiet(r: number): void } {
       if (!L || !L.left) return
       L.left--; L.mad = 8
       if (L.left) return
-      s.dens[L.id] = [0, s.day]; L.awake = false
+      s.dens[L.id] = [0, age(s)]; L.awake = false
       prize(L)
     },
     note() { for (const L of near.values()) store(L) },

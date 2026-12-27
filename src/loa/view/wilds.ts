@@ -2,6 +2,7 @@
  * All that stands on the land and was not built: what can be gathered and what is left of it, bushes and stones and
  * flowers, the camps of those who are not with us yet, the boats that bring the enemy, and the animals of the village.
  */
+import { quiet } from '../core/life.ts'
 import * as THREE from 'three'
 import type { Lamp } from '../../render/stage.ts'
 import { LITE } from '../../render/uber.ts'
@@ -189,7 +190,7 @@ export class Wilds {
 
   on(e: { t: string; gate?: number; phase?: string }) {
     if (e.t === 'thuyen') this.want[e.gate!] = 1
-    else if (e.t === 'pha' && e.phase !== 'giac') this.want.fill(0)
+    else if (e.t === 'tran' || (e.t === 'pha' && e.phase !== 'giac' && !this.alive)) this.want.fill(0)
   }
 
   // ---------------------------------------------------------------- every frame
@@ -347,8 +348,11 @@ export class Wilds {
     }
   }
 
+  /** a living world: its boats go when the fight is over, whatever the hour */
+  private alive = false
   private fleet(w: World, dt: number, time: number) {
     const s = w.s, p = this.pools.get('pthuyenGiac-0')
+    this.alive = !!s.life
     for (let g = 0; g < 8; g++) {
       // after a rout they wait for those who are still running
       const go = this.want[g] ? 1 : s.phase === 'chieu' && s.t < 9 && w.army.raiders() > 0 ? this.come[g] : 0
@@ -365,7 +369,7 @@ export class Wilds {
   }
 
   private animals(w: World, dt: number, time: number, cx: number, cz: number, high: boolean) {
-    const s = w.s, out = s.phase === 'sang' || s.phase === 'thang' || s.phase === 'rangDong'
+    const s = w.s, out = s.life ? quiet(s) && s.phase !== 'dem' : s.phase === 'sang' || s.phase === 'thang' || s.phase === 'rangDong'
     for (const b of this.herd) {
       b.seen = damp(b.seen, out && b.home ? 1 : 0, 3, dt)
       if (b.seen < 0.02) continue
@@ -386,7 +390,7 @@ export class Wilds {
       this.pools.get(`c${b.k}-0`).put(b.x, b.y, b.z, b.face, b.seen, b.seen, b.seen, 0, b.phase, STILL)
     }
     // a skein of egrets, by day only; each time it crosses where one happens to look
-    const f = this.flock, day = out || s.phase === 'giac'
+    const f = this.flock, day = out || (s.life ? s.phase === 'sang' : s.phase === 'giac')
     f.t += dt * 0.021
     if (f.t > 1.5) { f.t = 0; f.x = cx; f.z = cz - 14 + this.rng.range(-14, 8); f.way = this.rng.sign() }
     // not when the camera itself flies lower than they do

@@ -10,6 +10,7 @@
  * R while something is in the hand (turn), N (horse and boat), K and T (skill tree, generals), V (weapon), Z X C (followers), G (horn), and E or
  * Enter while a board, a talk or the dawn is open. Walking, E otherwise, Q R F, Space and the mouse belong to the page.
  */
+import { PRESET, coming, danger, quiet } from '../core/life.ts'
 import '../../ui/base.css'
 import './ui.css'
 import { WORK } from '../core/data.ts'
@@ -214,10 +215,18 @@ export class LoaUi implements UiPart {
   private blow() {
     const s = this.s, { host } = this.kit
     if (!s) return
+    if (s.life) {
+      // nobody calls them by a slip of the hand: twice, unless they are on the way already
+      if (!isFinite(coming(s)) && this.dared <= 0) { this.dared = 3; this.refuse('Bấm lần nữa để gọi giặc tới'); return }
+      this.dared = 0
+      if (host.cmd.horn()) replay(this.horn.n, 'nhan')
+      return
+    }
     if (s.phase === 'chieu') { if (!host.cmd.next() && s.phase === 'chieu') this.refuse(`Còn ${s.bodies.length} xác. Bấm lần nữa nếu để mặc.`) }
     else if (host.cmd.horn()) replay(this.horn.n, 'nhan')
   }
 
+  private dared = 0
   private yen!: { n: HTMLButtonElement; art: string }
   private mount() { if (this.kit.host.cmd.mount()) replay(this.yen.n, 'nhan'); else replay(this.yen.n, 'lac') }
   /** what carries him, or could */
@@ -249,7 +258,7 @@ export class LoaUi implements UiPart {
     const s = (this.s = this.kit.host.s)
     if (s.phase === 'sang') this.greet(s.day)
   }
-  private greet(day: number) { this.news.chapter(`Ngày ${day}`, day === 1 ? 'Tay trắng' : 'Dựng thành') }
+  private greet(day: number) { const s = this.kit.host.s; if (s.life) { if (s.time < 5) this.news.chapter(PRESET[s.life.preset].name, 'Tay trắng'); return } this.news.chapter(`Ngày ${day}`, day === 1 ? 'Tay trắng' : 'Dựng thành') }
 
   update(dt: number) {
     const { kit } = this, { host } = kit
@@ -262,7 +271,8 @@ export class LoaUi implements UiPart {
     const s = host.s
     if (s !== this.s) this.fresh()
 
-    const fight = s.phase === 'giac' || s.phase === 'dem' || s.lairs.some(L => L.mad > 0), plan = !!host.plan(), dawn = s.phase === 'rangDong'
+    const fight = danger(s) || s.lairs.some(L => L.mad > 0), plan = !!host.plan(), dawn = s.phase === 'rangDong' && !s.life
+    if (this.dared > 0) this.dared -= dt
     this.hud.update(s, dt)
     this.skills.update(s)
     const talk = this.talk.update(s), busy = this.board.update(s, dt) || talk
@@ -283,11 +293,11 @@ export class LoaUi implements UiPart {
   }
 
   private seal(s: State, away: boolean) {
-    const q = this.horn, what = away ? '' : s.phase === 'sang' && (s.marks.firstDay || (s.self.tool > 0 && s.open.length > 1)) ? 'tuVa' : s.phase === 'chieu' ? 'trang' : ''
+    const q = this.horn, what = away ? '' : s.life ? (quiet(s) && s.marks.firstDay && s.works.some(b => b.kind === 'loi' && !b.ruined) && s.life.raid && s.life.raid.at - s.time > 50 ? 'tuVa' : '') : s.phase === 'sang' && (s.marks.firstDay || (s.self.tool > 0 && s.open.length > 1)) ? 'tuVa' : s.phase === 'chieu' ? 'trang' : ''
     if (q.n.hidden !== !what) q.n.hidden = !what
     if (!what) return
     if (q.what !== what) { q.what = what; q.art.innerHTML = icon(what as IconName); q.say(what === 'tuVa' ? 'Thổi\ntù và' : 'Vào\nđêm'); q.n.setAttribute('aria-label', what === 'tuVa' ? 'Thổi tù và' : 'Vào đêm') }
-    q.hurry(s.left < 10)
+    q.hurry(coming(s) < 10)
   }
 
   on(e: Ev) {
@@ -295,7 +305,21 @@ export class LoaUi implements UiPart {
     this.hud.on(e); this.skills.on(e); this.tray.on(e); this.marks.on(e); this.talk.on(e); this.words.on(e)
     this.screens.on(e)
     switch (e.t) {
+      case 'tin': {
+        const where = e.gates.map(id => this.gate(id)).join(' và '), min = Math.max(1, Math.round(e.left / 60))
+        if (e.what === 'tin') news.ribbon('tin', 'ngua', `Người đưa tin: phía ${where} có khói lạ`, 4, 20, 2)
+        else if (e.what === 'up') { news.chapter('Báo động', 'Giặc đánh úp'); news.ribbon('up', 'giac', `Chừng ${e.n} tên từ ${where}`, 3, 10, 2) }
+        else { news.chapter('Người đưa tin', 'Giặc tuyên chiến'); news.ribbon('tuyen', 'ngua', `${e.title}, ${e.sure ? '' : 'chừng '}${e.n} tên từ ${where}, ${min} phút nữa tới`, 5, 25, 2) }
+        break
+      }
+      case 'tran':
+        if (e.what === 'den') { news.chapter(e.title, 'Giặc tới'); if (Math.hypot(s.self.x, s.self.z) > 170) news.ribbon('veNgay', 'giac', this.kit.touch ? 'Giặc đánh Cổ Loa. Mở bản đồ để phi ngựa về' : 'Giặc đánh Cổ Loa. Bấm M để phi ngựa về', 5, 12, 4) }
+        else if (e.what === 'mat') { news.chapter('Thất trận', 'Lửa tắt rồi'); news.ribbon('mat', 'lua_', 'Giặc cướp một phần kho rồi đi. Nhóm lại lửa là dựng tiếp', 5, 20, 2) }
+        else { news.chapter(e.title, e.what === 'thang' ? 'Giặc tan rồi' : 'Giặc rút rồi'); if (e.killed) news.ribbon('thang', 'co', `Hạ ${e.killed} tên`, 3, 12, 2) }
+        break
+      case 'thue': if (e.n > 0) news.ribbon('thue', 'tien', `Thuế và chợ góp ${e.n} tiền`, 2.6, 12, 30); break
       case 'pha':
+        if (s.life) { if (e.phase === 'dem' && s.life.dead > 0) news.chapter('Đêm xuống', 'Xác dậy'); break }
         if (e.phase === 'sang') this.greet(e.day)
         else if (e.phase === 'giac') { news.chapter(`Ngày ${e.day}`, 'Giặc tới'); if (Math.hypot(s.self.x, s.self.z) > 170) news.ribbon('veNgay', 'giac', this.kit.touch ? 'Giặc đánh Cổ Loa. Mở bản đồ để phi ngựa về' : 'Giặc đánh Cổ Loa. Bấm M để phi ngựa về', 5, 20, 5) }
         else if (e.phase === 'chieu') news.chapter(`Chiều ngày ${e.day}`, s.bodies.length ? 'Gom xác' : 'Yên rồi')

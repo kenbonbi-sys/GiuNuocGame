@@ -2,6 +2,7 @@
  * What is written into the world: on one canvas the health of those who matter, numbers and goods that fly up, arrows at the
  * rim toward what the camera does not see; and two slips of paper, "E: ..." over what is at hand and the words of a general.
  */
+import { danger, quiet } from '../core/life.ts'
 import { TROOP } from '../core/troops.ts'
 import { FOE, NODE, RES_NAME, WORK } from '../core/data.ts'
 import { HERO } from '../core/heroes.ts'
@@ -112,7 +113,7 @@ export class Marks {
     this.cnt.fill(0); this.sx.fill(0); this.sz.fill(0)
     for (const q of this.ways) q.n = 0
     this.big.length = 0
-    if (s.phase === 'giac' || s.phase === 'dem') {
+    if (danger(s)) {
       const step = (this.step = Math.max(1, Math.ceil(f.n / LOOK)))
       for (let i = 0; i < f.n; i++) {
         const k = f.kind[i]
@@ -141,7 +142,7 @@ export class Marks {
     // Of those not met yet only the nearest, and nobody before the first fire burns: one thing after the other.
     this.people.length = 0
     let near: HeroId | null = null, nd = NEAR
-    if (s.phase === 'sang' || s.phase === 'chieu') for (const m of s.mates) {
+    if (s.life ? quiet(s) : s.phase === 'sang' || s.phase === 'chieu') for (const m of s.mates) {
       if (m.state !== 'xa' && m.state !== 'gap') continue
       const d = Math.hypot(m.x - me.x, m.z - me.z)
       if (m.state === 'xa') { if (d < nd && s.open.length > 1) { nd = d; near = m.id } continue }
@@ -154,7 +155,7 @@ export class Marks {
   update(s: State, dt: number) {
     this.clear()
     this.time += dt; this.quiet -= dt; this.nd = 0
-    this.fighting = s.phase === 'giac' || s.phase === 'dem'
+    this.fighting = danger(s)
     if ((this.tick -= dt) <= 0) { this.tick = 0.25; this.count(s) }
     const { host, u } = this.kit, g = this.g, { land } = host.w, me = s.self
     g.setTransform(this.k, 0, 0, this.k, 0, 0)
@@ -397,7 +398,7 @@ export class Prompt {
     let q = hide ? null : this.kit.host.near()
     if (told && q?.kind === 'nhom' && q.no) q = null
     // in a fight nobody wants to look at houses; E would still open them
-    if (q?.kind === 'nha' && (s.phase === 'giac' || s.phase === 'dem')) q = null
+    if (q?.kind === 'nha' && danger(s)) q = null
     this.on(!!q)
     if (this.thumb.hidden === !!q) this.thumb.hidden = !q
     if (!q) return
@@ -447,7 +448,7 @@ export class Site {
 
   /** true while it is shown */
   update(s: State, hide: boolean): boolean {
-    const g = this.goal ?? (s.works.some(b => b.kind === 'loi') ? null : { name: 'Bếp lửa', cost: WORK.loi.cost[0] }), show = !hide && !!g && s.phase === 'sang'
+    const g = this.goal ?? (s.works.some(b => b.kind === 'loi') ? null : { name: 'Bếp lửa', cost: WORK.loi.cost[0] }), show = !hide && !!g && quiet(s)
     this.on(show)
     if (!show) return false
     this.lay(g)

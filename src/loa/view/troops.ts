@@ -89,6 +89,7 @@ export class Men {
     }
     this.fallen(dt)
     this.yard(w, time, late)
+    this.courier(w, beat, dt)
     this.pools.end()
   }
   private draw(of: TroopId, full: boolean, x: number, y: number, z: number, yaw: number, sx: number, sy: number, flash: number, phase: number, pitch: number, roll: number, gone = 0) {
@@ -107,6 +108,18 @@ export class Men {
       const v = clamp((b.t - LIE) / FADE)
       this.pools.get(`d-${b.of}`).put(b.x, b.y - v * v * 0.5, b.z, b.face, 1, 1, 1, 0, b.x, STILL, v * 0.9)
     }
+  }
+
+  /** Whoever brings the news: white coat, red flag, a horse that has run all the way. */
+  private courier(w: World, beat: Beat, dt: number) {
+    const r = w.s.life?.rider, i = MOST_TROOPS + 1, q = this.walk
+    if (!r) { q.id[i] = -1; return }
+    q.at(i, 1, r.x, r.y, r.z, r.face, beat)
+    if (!Sight.reaches(q.x, q.y, q.z, 5)) return
+    const run = clamp(r.speed / 7), phase = q.stride(i, run * 9.5 * (0.6 + 0.05 * r.speed), dt), bob = 0.09 * sin(phase - 1.2) * run
+    this.pools.get('ngua-1').put(q.x, q.y, q.z, q.face, 1, 1, 1, 0, phase, STILL)
+    REST(); if (run < 0.2 && !r.news) { J.x = -1.9; J.lift = 0.15 }
+    this.draw('tranQuocToan', true, q.x, q.y + PERCH + bob, q.z, q.face, 1, 1, 0, 0, 0.05 + 0.14 * run, 0)
   }
 
   /** The first in the line of each camp, at the straw man. */

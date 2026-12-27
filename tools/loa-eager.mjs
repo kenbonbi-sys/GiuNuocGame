@@ -16,7 +16,7 @@ for (const what of ['Bắt đầu', 'Chơi cùng bạn']) {
     const at = await p.evaluate(w => { const e = [...document.querySelectorAll('button')].find(e => e.offsetParent && e.textContent.includes(w)), r = e?.getBoundingClientRect(); return r && [r.x + r.width / 2, r.y + r.height / 2] }, what)
     ok(`button "${what}" is there`, at, `${(up / 1000).toFixed(1)} s`); await p.mouse.click(...at)
     if (what === 'Bắt đầu') {
-      await sleep(300); ok('he is told to wait', await p.evaluate(`!document.getElementById('boot').classList.contains('done')`)); await p.screenshot({ path: '.shots/loa/gan/cho.jpg', type: 'jpeg' })
+      await sleep(300); await p.evaluate(`[...document.querySelectorAll('button')].find(e => e.offsetParent && e.textContent.includes('Dựng nước')).click()`); await sleep(300); ok('he is told to wait', await p.evaluate(`!document.getElementById('boot').classList.contains('done')`)); await p.screenshot({ path: '.shots/loa/gan/cho.jpg', type: 'jpeg' })
       await p.waitForFunction(`window.__ready && loa.screen === 'choi'`, { timeout: 60000 }); ok('he is in', true, `${((Date.now() - t - up) / 1000).toFixed(1)} s after the press`)
       const run = () => p.evaluate(`new Promise(r => { const d = []; let last = performance.now(), t0 = last; const f = t => { d.push(t - last); last = t; t - t0 < 5000 ? requestAnimationFrame(f) : r(d.slice(3).filter(v => v > 40).map(Math.round)) }; requestAnimationFrame(f) })`)
       console.log('      late frames in his first five seconds', JSON.stringify(await run()))

@@ -1,5 +1,6 @@
 /** The fallen: where they lie, who has them on the shoulder, what the pyre pays, and which of them get up at night. */
 import { EARLY, FOE, HEAP, HOST, MAX_BODIES, MAX_FOES, WORK } from '../core/data.ts'
+import { bounty } from '../core/life.ts'
 import { HALF, isDead, type Body, type Dead, type FoeKind, type Work, type World } from '../core/types.ts'
 
 /** bodies that lie closer than this to one of them get up as one */
@@ -148,7 +149,7 @@ export function makeDead(w: World): Dead & { rise(b: Body): boolean; again(): vo
         remove(b); unload(id)
       }
       if (!n) return 0
-      owed += worth * (level ? PYRE[level - 1] : BARE) * w.best('tien', 1) * (1 + EARLY * s.report.early)
+      owed += worth * (level ? PYRE[level - 1] : BARE) * w.best('tien', 1) * (1 + EARLY * s.report.early) * bounty(s)
       const coins = Math.floor(owed + 1e-6)
       owed -= coins
       if (coins) w.town.gain('tien', coins)

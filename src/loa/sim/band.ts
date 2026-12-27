@@ -1,4 +1,5 @@
 /** The generals: met at their camps, won over by a deed, then beside the chieftain, at a post or at the village's work. */
+import { gathering, grown, quiet } from '../core/life.ts'
 import { clamp, damp, wrapAngle } from '../../core/math.ts'
 import { makeWalk } from './walk.ts'
 import { FOE, FOLLOW, NEXT_XP_MATE, QUIET_XP, SEATS, SEATS_KHACH, TRAIN, WORK } from '../core/data.ts'
@@ -447,7 +448,7 @@ export function makeBand(w: World): Band {
   }
   /** At dusk everybody carries. True while he is at it. */
   function haul(m: Mate, d: Mind, dt: number): boolean {
-    const dusk = s.phase === 'chieu'
+    const dusk = gathering(s)
     // at nightfall everything is put down by force
     if (d.load.length && d.load[0].by !== 3) d.load.length = 0
     if (!d.load.length && (!dusk || !s.bodies.length)) { d.want = null; return false }
@@ -505,7 +506,7 @@ export function makeBand(w: World): Band {
   }
   /** From one building to the next, a while at each. When there is fighting he stays by the fire. */
   function toil(m: Mate, d: Mind, dt: number) {
-    if (s.phase !== 'sang' && s.phase !== 'chieu') return hold(m, d, homeX(d.i), homeZ(d.i), dt)
+    if (s.life ? !quiet(s) : s.phase !== 'sang' && s.phase !== 'chieu') return hold(m, d, homeX(d.i), homeZ(d.i), dt)
     d.stay -= dt
     if (d.stay <= 0) {
       d.stay = w.rng.range(9, 16); d.sx = homeX(d.i); d.sz = homeZ(d.i); d.going = true
@@ -545,7 +546,7 @@ export function makeBand(w: World): Band {
       m.speed = 12
       return
     }
-    const over = s.phase === 'rangDong' || s.phase === 'thang' || s.phase === 'thua'
+    const over = (s.phase === 'rangDong' && !s.life) || s.phase === 'thang' || s.phase === 'thua'
     // whoever rides along rides on
     if (foes.n > 0 && !over && !(m.order === 'theo' && chief(m).mount === 'ngua' && Math.hypot(chief(m).x - m.x, chief(m).z - m.z) > 3)) {
       // hands full: only somebody very close makes him put the load down
@@ -638,19 +639,22 @@ export function makeBand(w: World): Band {
     }
   }
 
+  /** an invasion was lived through */
+  function survived() {
+    for (const m of mates) if (m.state === 'gap' && HERO[m.id].wish.t === 'giu') toward(m, 1)
+    const m = anyone()
+    if (m) speak(m, one(HERO[m.id].say.thang))
+  }
   function on(e: Ev) {
+    if (e.t === 'tran') { if (e.what === 'thang' || e.what === 'thoat') survived(); return }
     if (e.t === 'pha') {
       const held = phase === 'giac' && (e.phase === 'chieu' || e.phase === 'dem' || e.phase === 'thang' || e.phase === 'rangDong')
       phase = e.phase
-      if (held) {
-        for (const m of mates) if (m.state === 'gap' && HERO[m.id].wish.t === 'giu') toward(m, 1)
-        const m = anyone()
-        if (m) speak(m, one(HERO[m.id].say.thang))
-      }
+      if (held) survived()
       if (e.phase === 'dem') {
         chat = 6
         // a night without a single one rising is a lesson for everybody
-        if (s.report.quiet) for (const m of mates) if (m.state === 'theo') earn(m, minds[at[m.id]], QUIET_XP * s.day / 2)
+        if (s.report.quiet) for (const m of mates) if (m.state === 'theo') earn(m, minds[at[m.id]], QUIET_XP * grown(s) / 2)
       }
       return
     }

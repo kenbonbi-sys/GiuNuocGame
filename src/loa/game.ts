@@ -1,5 +1,7 @@
 /** Ties the rules, the picture, the sound and the interface of Loa Thành together, and is the interface's host. */
-import { STEP, WORK } from './core/data.ts'
+import { atWar } from './core/life.ts'
+import { HomeShelf, newId, type WorldInfo, type WorldStore } from './worlds.ts'
+import { STEP, WORK, heart } from './core/data.ts'
 import { CELL, HEROES, N, RES, isBoss, type Commands, type Ev, type HeroId, type Host, type Level, type Near, type Plan, type Screen, type Settings, type State, type WorkKind, type World } from './core/types.ts'
 import { clamp, damp } from '../core/math.ts'
 import { Sim } from './sim/sim.ts'
@@ -19,7 +21,7 @@ import { PLACES } from './core/viet.ts'
 import { sampleCity } from './city.ts'
 import { Drill } from './drill.ts'
 
-interface Saved { day: number; text: string }
+interface Saved { day: number; text: string; at?: number }
 type Turn = 0 | 1 | 2 | 3
 
 /** rules worked out in one frame at most; whatever is still owed after that is let go, so a slow machine plays slower and never gets stuck */
@@ -111,6 +113,8 @@ export class Game implements Host {
     this.show('mo')
     this.view.setShot('tua', true)
     addEventListener('resize', () => this.view.resize())
+    void this.look()
+    addEventListener('pagehide', () => this.put())
     document.addEventListener('visibilitychange', () => { if (document.hidden && this.now === 'choi' && !this.coop.together) this.show('dung') })
   }
 
@@ -132,8 +136,8 @@ export class Game implements Host {
   private feel(on: boolean) { this.touching = on; this.settle(); this.guide.setTouch(on) }
   private touching = false
 
-  private play(sim: Sim) {
-    this.sim = sim
+  private play(sim: Sim, world: WorldInfo | null = null) {
+    this.sim = sim; this.world = world
     this.settle()
     this.view.reset(sim.w)
     this.input.drop()
@@ -142,7 +146,7 @@ export class Game implements Host {
     this.forget()
     this.view.setShot('choi', true)
     this.show('choi')
-    if (!(sim instanceof Far)) this.keep()
+    if (world) this.put(); else if (!(sim instanceof Far)) this.keep()
     this.coop.table(sim)
     if (sim instanceof Far && (sim.s.phase === 'thua' || sim.s.phase === 'thang')) { this.view.setShot(sim.s.phase); this.end = sim.s.phase; this.endT = 1 }
     this.behind()
@@ -163,8 +167,51 @@ export class Game implements Host {
   }
 
   private read(): Saved | null { return store.get<Saved>('ban-luu') }
-  saved() { const v = this.read(); return v ? { day: v.day } : null }
-  resume() { if (this.later(() => this.resume())) return; const v = this.read(); if (v) this.restore(v) }
+  /** the ten days lie beside the worlds; whichever was played last comes first */
+  saved() { const v = this.read(), q = this.list[0]; return q && !(v && (v.at ?? 0) > q.at) ? { day: q.day, name: q.name } : v ? { day: v.day } : null }
+  resume() {
+    if (this.later(() => this.resume())) return
+    const q = this.saved()
+    if (q?.name !== undefined) this.worlds.enter(this.list[0].id); else { const v = this.read(); if (v) this.restore(v) }
+  }
+
+  // ---- worlds
+
+  private shelf: WorldStore = new HomeShelf()
+  private list: WorldInfo[] = []
+  private world: WorldInfo | null = null
+  /** seconds until it is put away again */
+  private putT = 0
+  readonly worlds: Host['worlds'] = {
+    turn: 0,
+    all: () => this.list, story: () => { const v = this.read(); return v ? { day: v.day } : null }, here: () => this.world,
+    make: (name, kind) => {
+      if (kind === 'truyen') { this.start(); return }
+      if (this.later(() => this.worlds.make(name, kind))) return
+      const sim = new Sim(Math.floor(Math.random() * 1e6) + 1, undefined, kind)
+      this.play(sim, { id: newId(), name, preset: kind, fire: 0, day: 1, hours: 0, at: Date.now() })
+    },
+    enter: id => {
+      if (this.later(() => this.worlds.enter(id))) return
+      if (id === 'truyen') { const v = this.read(); if (v) this.restore(v); return }
+      const info = this.list.find(q => q.id === id)
+      if (!info) return
+      this.shelf.load(id).then(t => {
+        try { if (!t) throw new Error('nothing on the shelf'); this.play(new Sim(1, t), info) } catch (err) { console.warn(err); this.worlds.drop(id) }
+      })
+    },
+    drop: id => { if (id === 'truyen') { store.drop('ban-luu'); this.worlds.turn++ } else this.shelf.drop(id).then(() => this.look()) },
+  }
+  private look() { return this.shelf.list().then(v => { this.list = v; this.worlds.turn++ }) }
+  /** Puts the world away as it is. Not in the middle of a fight, nor while the dead walk: what is on the field is not kept. `now`: they have just been sighted and nobody is ashore yet; whoever leaves in the fight finds himself there again. */
+  private put(now = false) {
+    const { s } = this.sim, w = this.world
+    if (!w || !s.life || this.sim instanceof Far || (atWar(s) && !now) || s.phase === 'thua' || this.sim.w.army.raiders() > 0) return
+    this.putT = 60
+    Object.assign(w, { fire: heart(s), day: s.day, hours: s.time / 3600, at: Date.now() })
+    this.shelf.save({ ...w }, this.sim.save()).then(ok => { if (!ok) console.warn('the shelf is full'); this.look() })
+  }
+
   retry() { if (this.sim instanceof Far) this.coop.beg(); else if (this.morning) this.restore(this.morning) }
   private restore(v: Saved) {
     let sim: Sim
@@ -174,15 +221,15 @@ export class Game implements Host {
   /** Remember this morning. The very first one is not worth a save slot. */
   private keep() {
     const { s } = this.sim
-    if (s.phase !== 'sang') return
-    this.morning = { day: s.day, text: this.sim.save() }
+    if (s.phase !== 'sang' || s.life) return
+    this.morning = { day: s.day, text: this.sim.save(), at: Date.now() }
     if (s.day > 1) store.set('ban-luu', this.morning)
   }
 
   goEndless() { this.sim.w.days.goEndless(); this.view.setShot('choi'); this.show('choi') }
-  toTitle() { this.coop.table(null); this.title() }
+  toTitle() { this.put(); this.coop.table(null); this.title() }
   private title() {
-    this.sim = sampleCity()
+    this.sim = sampleCity(); this.world = null
     this.settle()
     this.view.reset(this.sim.w)
     this.guide.stop(); this.input.drop(); this.ui.hint(null)
@@ -416,10 +463,12 @@ export class Game implements Host {
         // the other one has decided to go on
         if (this.now === 'thang' || this.now === 'thua' || this.endT > 0) { this.endT = -1; this.view.setShot('choi'); this.show('choi') }
       }
+      else if (this.sim.s.life && (e.phase === 'dem' || e.phase === 'chieu' || e.phase === 'rangDong')) return
       else if (e.phase === 'giac' || e.phase === 'dem') { this.house.id = -1; this.guest = null }
       else if (e.phase === 'thang') { this.plans = null; this.view.setShot('thang'); this.end = 'thang'; this.endT = 1.6; if (!far) store.drop('ban-luu') }
       else if (e.phase === 'thua') { this.plans = null; this.house.id = -1; this.guest = null; this.view.setShot('thua'); this.end = 'thua'; this.endT = 3.6; this.slow = both ? 0 : 1.4 }
-    } else if (both) return
+    } else if (e.t === 'tran' && e.what === 'den') { this.house.id = -1; this.guest = null; this.put(true) } else if (e.t === 'tran') this.putT = 4
+    else if (both) return
     else if (e.t === 'chet') { if (isBoss(e.kind)) this.slow = 1.6; else if (e.mine) this.hold(0.045) }
     else if (e.t === 'trung') { if (e.mine && (e.crit || e.kind === 'sung' || e.kind === 'noThan')) this.hold(0.035) }
     else if (e.t === 'bossDen') this.slow = Math.max(this.slow, 1.5)
@@ -445,6 +494,7 @@ export class Game implements Host {
     // a letter has put another game on the table: that one is drawn from the next frame on
     if (this.sim !== sim) return
     if (this.endT > 0 && (this.endT -= dt) <= 0) this.show(this.end)
+    if (this.world && this.now === 'choi' && (this.putT -= dt) <= 0) { this.putT = 5; this.put() }
     if (this.now === 'choi') { this.boards(); this.aimPlan(); this.guide.update(dt); this.where(dt) }
 
     view.plan = this.plans; view.opened = this.house.id; view.talking = this.guest

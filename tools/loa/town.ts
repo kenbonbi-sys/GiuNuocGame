@@ -69,6 +69,7 @@ function world(of = seed) {
   const nearest = (x: number, z: number, r: number) => { let b = -1, bd = r; foes.forEach((f, i) => { const d = Math.hypot(f.x - x, f.z - z); if (d <= bd) { bd = d; b = i } }); return b }
   w.army = { nearest, count: (x: number, z: number, r: number) => foes.filter(f => Math.hypot(f.x - x, f.z - z) <= r).length, each() {}, row: () => -1 } as unknown as World['army']
   w.me = { stat: (k: Stat, base: number) => base * (stats[k] ?? 1), xp() {} } as unknown as World['me']
+  w.days = {} as unknown as World['days']
   w.grid = makeGrid(w); w.dead = makeDead(w); w.town = makeTown(w)
   const pace = { sum: 0, peak: 0, n: 0 }
   const run = (sec: number, each?: () => void) => {

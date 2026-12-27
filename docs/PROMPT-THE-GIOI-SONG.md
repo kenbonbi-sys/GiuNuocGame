@@ -72,7 +72,7 @@ Hiện nay phần lớn tiền đến từ xác giặc, mà giặc tới mỗi n
 
 ### 3.5 Mất thành
 
-Trong thế giới nhiều người dựng nhiều buổi, "lửa tắt là hết ván" quá nặng. Mặc định: lửa tắt thì giặc lấy một phần kho, vài nhà sập, thế giới lùi về bình yên một lúc, ai nhóm lại lửa thì dựng tiếp. Luật "lửa tắt là hết" vẫn có trong kiểu thế giới Một mất một còn.
+**Đã chốt với chủ dự án:** không bao giờ thua hẳn. Một thế giới chỉ mất khi chính người chơi xóa nó. Lửa tắt thì giặc lấy một phần kho, vài nhà sập, lửa lùi một bậc, rồi yên một lúc. Dù bị chiếm hết, sập hết, kho trống, vẫn luôn nhóm lại lửa bằng ít củi và đá nhặt tay để làm lại từ đầu trong chính thế giới đó. Lửa chưa nhóm lại thì giặc không tới.
 
 ## 4. Các thời kỳ
 
@@ -107,7 +107,6 @@ Trong thế giới nhiều người dựng nhiều buổi, "lửa tắt là hế
 | Lập quốc | Tay trắng, giặc theo mức thường. Mặc định |
 | Thái bình | Giặc thưa và nhỏ, chủ yếu xây và đi |
 | Biên ải | Giặc dày, nhiều trận bất ngờ, thưởng cao |
-| Một mất một còn | Lửa tắt là mất thế giới |
 | Mười ngày giữ thành | Đúng luật hiện nay, giữ lại nguyên vẹn |
 
 ## 6. Kiến trúc
@@ -194,6 +193,8 @@ Mỗi giai đoạn tự chơi được và đưa lên trang được.
 
 1. **Nhịp sống mới.** Đồng hồ liên tục, bộ điều phối giặc, người đưa tin, thu nhập lúc yên. Chơi một mình, lưu trên máy.
    *Xong khi:* bot chơi 20 thế giới, mỗi thế giới 5 giờ trong game; sức giặc không có xu hướng tăng theo thời gian; mọi đại chiến đều báo trước ít nhất 8 phút; thu nhập đạt mục 3.4; kiểu Mười ngày giữ thành ra kết quả y như bây giờ.
+   *Đã làm:* đồng hồ, bộ điều phối và người đưa tin nằm ở `core/life.ts` (số), `sim/director.ts` (rút trận từ hạt giống), `sim/life.ts` (vòng đời trận, thuế, lửa tắt). Ba câu hỏi *đang có trận, xác có dậy không, có xác phải gom không* là hàm trong `core/life.ts`, thay cho việc đọc `s.phase`. Mỗi 8 phút là một nhịp: thu thuế, lúa chín, cây mọc, nhà tự vá. Khi chưa có thời kỳ lịch sử (giai đoạn 4) thì **bậc lửa thiêng là thời kỳ**: từ bậc 3, nâng lửa là giặc kéo đại quân tới sau 10 phút, đánh lui rồi mới nâng tiếp được. Danh sách thế giới và màn tạo mới đã có, lưu trên máy qua giao diện `WorldStore` trong `worlds.ts`.
+   *Chưa làm:* ra chặn đoàn quân giữa đường (mới thấy trên bản đồ); yên 3 phút khi có người mới vào (để giai đoạn 3).
 2. **Danh sách thế giới trên Supabase.** Tạo, chọn, đổi, lưu tự động, chơi tiếp ở máy khác.
    *Xong khi:* hai trình duyệt khác nhau mở cùng một thế giới đúng chỗ đã dừng; người ngoài không đọc được thế giới không phải của mình (có bài thử RLS); rút mạng giữa chừng không mất quá 60 giây.
 3. **Cả nhóm cùng dựng.** Bốn người, cả nước, vào ra tự do, chuyển chủ phiên.
@@ -212,7 +213,7 @@ Người lạ ghép ngẫu nhiên, đánh nhau giữa các thế giới, mua bá
 Chưa trả lời thì tôi làm theo mặc định.
 
 1. **Khi không ai ở trong thì sao?** *Mặc định:* thế giới ngủ, không ai bị đánh lúc vắng. Muốn giặc đánh cả lúc vắng người thì cần giai đoạn 6.
-2. **Lửa tắt thì sao?** *Mặc định:* mất một phần rồi dựng lại, trừ kiểu Một mất một còn.
+2. **Lửa tắt thì sao?** *Đã chốt:* không bao giờ mất thế giới, luôn dựng lại được.
 3. **Có đi tới thời hiện đại không?** *Mặc định:* để sau cùng, làm chắc các thời kỳ cổ trước.
 
 ## Rủi ro

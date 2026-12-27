@@ -2,6 +2,7 @@
  * What is built: houses and engines, ramparts put together out of posts and arms, gates that open for friends, ruins, and
  * the pale image of what the hand is about to put down. Also the lamps of all of it, for the night.
  */
+import { gathering } from '../core/life.ts'
 import type * as THREE from 'three'
 import type { Lamp } from '../../render/stage.ts'
 import { clamp, damp, smooth } from '../../core/math.ts'
@@ -144,7 +145,7 @@ export class Works {
     const p = this.pools
     p.begin()
     this.late = later(w.s)
-    this.heat = damp(this.heat, w.s.phase === 'chieu' ? 0.5 : 0.3, 0.25, dt)
+    this.heat = damp(this.heat, gathering(w.s) ? 0.5 : 0.3, 0.25, dt)
     if ((this.look -= dt) <= 0) { this.look = 0.15; for (const q of this.seen) if (q.b.kind === 'cong' && !q.b.ruined) q.want = this.friends(w, q.b) ? 1 : 0 }
     for (let i = 0; i < this.seen.length; i++) { const q = this.seen[i]; if (q.parts) this.wall(q, time); else this.house(w, q, dt, time) }
     if (plan) this.ghost(w, plan, time)

@@ -45,7 +45,7 @@ const host: Host = {
   get screen() { return now }, set screen(s) { now = s },
   show,
   start() { go('dau') },
-  saved: () => save,
+  saved: () => save, worlds: { turn: 0, all: () => [], story: () => save, make() { go('dau') }, enter() { go('sang', { n: 3 }) }, drop() {}, here: () => null },
   resume() { go('sang', { n: save?.day ?? 3 }) },
   retry() { go('sang', { n: sim.s.day }) },
   goEndless() { sim.w.days.goEndless(); show('choi') },

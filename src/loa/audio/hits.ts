@@ -336,6 +336,15 @@ export class Hits {
       case 'dayLai': this.hit('chuong', { rate: 0.7492, db: 2 }); this.hit('chuong', { after: 0.16, db: 2 }); return
       case 'lan': if (e.horse) this.hit('ngua', { x: e.x, z: e.z }); else { this.hit('lanMinh', { x: e.x, z: e.z, rate: 1.7 }); this.hit('vungNhe', { x: e.x, z: e.z, rate: 0.7 }) } return
       case 'len': if (e.what === 'ngua') { this.hit('minhHi', { x: e.x, z: e.z }); this.hit('lanMinh', { x: e.x, z: e.z, db: -3 }) } else if (e.what === 'thuyen') { this.hit('thuyenCap', { x: e.x, z: e.z, db: -5, rate: 1.15 }); this.hit('cheo', { x: e.x, z: e.z, after: 0.4 }) } else this.hit('lanMinh', { x: e.x, z: e.z, db: -5, rate: 0.9 }); return
+      case 'tin':
+        if (e.what === 'up') { this.hit('tuVaDai', { db: -2, rate: 1.12 }); this.hit('trongTroi', { after: 0.7, db: -4 }); this.desk.duck(0.3, 2, 2); return }
+        this.hit('minhHi', { db: -2 }); this.hit('congLon', { after: 0.5, db: -7 }); if (e.what === 'tuyen') this.hit('trongTroi', { after: 1.3, db: -5 })
+        return
+      case 'tran':
+        if (e.what === 'den') this.phase({ t: 'pha', phase: 'giac', day: 0 }); else if (e.what === 'mat') this.phase({ t: 'pha', phase: 'thua', day: 0 })
+        else { this.hit('trongTroi', { db: -3 }); for (let i = 0; i < 2; i++) this.hit('dong', { after: 0.5 + i * 0.7, db: 1 }) }
+        return
+      case 'thue': this.hit('xuNhieu', { clear: open, db: -5 }); return
       case 'linhMoi': this.hit('dong', { x: e.x, z: e.z, db: -6, rate: 1.26 }); this.heap('vungGuom', e.x, e.z); return
       case 'linhNga': return this.heap('nhacXac', e.x, e.z, 1, 0.8)
       case 'linhChua': return this.heap('chuong', e.x, e.z, -12, 1.5)

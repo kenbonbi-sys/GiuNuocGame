@@ -151,7 +151,7 @@ try {
   // ---- title
   await sleep(1200)
   await shot('mo-dau')
-  await press('button', 'Bắt đầu')
+  await press('button', 'Bắt đầu'); await sleep(500); await press('.mh-tg-kieu button', 'Mười ngày giữ thành'); await sleep(200); await press('button', 'Vào trận')
   ok('the first button opens the first morning', await until(`g.screen === 'choi' && s.day === 1 && s.phase === 'sang'`, 2500))
   await sleep(2600); await shot('buoc-1')
 

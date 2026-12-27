@@ -1,4 +1,5 @@
 /** Puts the parts of the rules together, runs them in order, saves and loads. Works without a page: tools/loa-play.ts. */
+import { newLife, type Preset } from '../core/life.ts'
 import { Rng } from '../../core/math.ts'
 import { ROOM, SEATS, SELF, STEP } from '../core/data.ts'
 import { HEROES, RES, type Commands, type Ev, type Foes, type HeroId, type Mate, type Near, type Self, type State, type Stock, type World } from '../core/types.ts'
@@ -43,11 +44,11 @@ export class Sim implements Commands {
   private evs: Ev[] = []
 
   /** `text`: a game saved with `save`. Without it a new one, on the land of that seed. */
-  constructor(seed: number, text?: string) {
+  constructor(seed: number, text?: string, preset?: Preset) {
     const old = text ? (JSON.parse(text) as { v: number; rng: number; s: Omit<State, 'foes'> }) : null
     if (old && old.v !== 1) throw new Error('a save of another make')
     const rng = new Rng(old ? 1 : seed * 7919 + 13)
-    const s: State = old ? { ...fresh(old.s.seed, newFoes()), ...old.s, foes: newFoes() } : fresh(seed, newFoes())
+    const s: State = old ? { ...fresh(old.s.seed, newFoes()), ...old.s, foes: newFoes() } : { ...fresh(seed, newFoes()), ...(preset ? { life: newLife(preset) } : {}) }
     if (old) { rng.state = old.rng; s.left = s.left ?? Infinity; s.length = s.length ?? Infinity }
     // the parts find each other through `w`, so it is filled in place and nothing may be used while they are being made
     const w: World = (this.w = { s, rng, input: { mx: 0, mz: 0, aimX: 0, aimZ: 0, hasAim: false, fire: false }, crew: [], turn: 0,
@@ -138,7 +139,7 @@ export class Sim implements Commands {
     this.recount()
   }
   /** what is known of tomorrow depends on how many of us there are */
-  private recount() { const { s } = this.w; if (s.phase === 'sang') { s.forecast = this.w.days.forecast(s.day); s.toCome = s.forecast.foes.reduce((a, q) => a + q.n, 0) } }
+  private recount() { const { s } = this.w; if (s.phase === 'sang' && !s.life) { s.forecast = this.w.days.forecast(s.day); s.toCome = s.forecast.foes.reduce((a, q) => a + q.n, 0) } }
 
   step(dt: number) {
     const { w } = this, s = w.s

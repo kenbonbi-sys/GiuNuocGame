@@ -2,6 +2,7 @@
  * A sensible person at the keys, to play whole games without a page (tools/loa-play.ts) and to keep the title scene alive.
  * It asks for everything through the commands and the input, as a player does; it only reads the rest.
  */
+import { age, atWar, coming, gathering, haunted, quiet } from '../core/life.ts'
 import { FOE, LEVEL_NEEDS, NODE, PRICE, SELF, TOOL_COST, WEAPON, WORK, heart } from '../core/data.ts'
 import { HERO } from '../core/heroes.ts'
 import { TROOP, TROOPS } from '../core/troops.ts'
@@ -89,12 +90,12 @@ export class Bot {
       this.fight(dt, dreams); return
     }
     if (dreams) return
-    const dead = s.phase === 'chieu' || s.phase === 'giac' || s.phase === 'dem' || (s.phase === 'sang' && (s.self.load.length > 0 || sim.w.dead.near(s.self.x, s.self.z, 24) !== null))
+    const dead = s.life ? s.bodies.length > 0 : s.phase === 'chieu' || s.phase === 'giac' || s.phase === 'dem' || (s.phase === 'sang' && (s.self.load.length > 0 || sim.w.dead.near(s.self.x, s.self.z, 24) !== null))
     if (dead && this.fetchDead()) return
     if (s.phase === 'chieu' || (s.phase === 'dem' && s.report.quiet) || s.phase === 'rangDong') { if (this.clock % 1 < dt && (s.phase !== 'chieu' || risers(sim.w) === 0)) sim.next() }
-    if (s.phase === 'dem') { this.go(0, 7, 2); return }
+    if (haunted(s)) { this.go(0, 7, 2); return }
     if (this.home) { if (Math.hypot(s.self.x, s.self.z) > 8) { this.go(0, 0, 7.5); return } this.home = false; this.think = 0 }
-    if (s.phase === 'sang' && this.call()) return
+    if (quiet(s) && this.call()) return
     this.gather(dt)
   }
 
@@ -180,7 +181,7 @@ export class Bot {
     const { sim } = this, { s, town } = sim.w
     const h = heart(s)
     // what is broken first, as far as the purse allows
-    if (s.phase !== 'giac' && h) {
+    if (!atWar(s) && h) {
       let k = 0
       for (const b of s.works) if ((b.ruined || b.hp < b.maxHp * 0.65) && k < 2 + this.skill * 4 && !town.lack(repairPrice(sim.w, b)) && sim.repair(b.id)) k++
     }
@@ -306,7 +307,7 @@ export class Bot {
     this.levy(spare)
     if (!ours.length) return
     // not all on the first morning: what is not needed by noon
-    if (spare > 60 + (1 - this.skill) * 200 && s.phase === 'sang' && s.left < 60) { const m = ours.reduce((a, b) => (b.level < a.level ? b : a)); sim.train(m.id, Math.min(60, Math.floor(spare / 2))) }
+    if (spare > 60 + (1 - this.skill) * 200 && (s.life ? quiet(s) && (coming(s) < 90 || this.clock % 240 < 2) : s.phase === 'sang' && s.left < 60)) { const m = ours.reduce((a, b) => (b.level < a.level ? b : a)); sim.train(m.id, Math.min(60, Math.floor(spare / 2))) }
     // three with him, the others where the way in is
     let k = 0
     for (const m of ours) if (m.order !== 'theo') {
@@ -322,7 +323,7 @@ export class Bot {
     const { sim, trip } = this, { s, band, roads } = sim.w, me = s.self
     if (!trip) return false
     const m = band.mate(trip.id), x = 2, z = 7
-    if (s.phase !== 'sang') { this.trip = null; me.x = x; me.z = z; return false }
+    if (!quiet(s)) { this.trip = null; me.x = x; me.z = z; return false }
     if (s.time < trip.until) { me.x = m.x + 1; me.z = m.z + 1; sim.w.input.mx = sim.w.input.mz = 0; return true }
     for (let i = 0; i < 3 && (m.state === 'xa' || m.state === 'gap'); i++) band.talk(m.id)
     me.x = x; me.z = z
@@ -336,23 +337,23 @@ export class Bot {
     if (this.away()) return true
     if (this.visit) {
       const m = band.mate(this.visit.id)
-      if (s.time > this.visit.until || s.phase !== 'sang') { this.visit = null; return false }
+      if (s.time > this.visit.until || !quiet(s)) { this.visit = null; return false }
       if (this.near(m.x, m.z) > SELF.reach - 0.3) { this.go(m.x, m.z, 1.5); return true }
       // as the page does it: the first word, then what he asks for, then the thing itself
       for (let i = 0; i < 3 && (m.state === 'xa' || m.state === 'gap'); i++) band.talk(m.id)
       this.visit = null; this.visitWait = 6
       return false
     }
-    if (s.day < 2 || s.self.load.length || (this.visitWait -= 1 / 30) > 0) return false
+    if (age(s) < 2 || s.self.load.length || (this.visitWait -= 1 / 30) > 0) return false
     this.visitWait = 3 + (1 - this.skill) * 8
     let best: Mate | null = null, bd = Infinity
     const seats = s.seats - s.mates.filter(m => m.state === 'theo' || m.state === 'nga').length
     for (const m of s.mates) {
       if (m.state !== 'xa' && m.state !== 'gap') continue
-      const wish = HERO[m.id].wish, out = Math.max(Math.abs(m.x), Math.abs(m.z)) > 126, left = isFinite(s.left) ? s.left : 99
+      const wish = HERO[m.id].wish, out = Math.max(Math.abs(m.x), Math.abs(m.z)) > 126, left = s.life ? Math.min(240, coming(s)) : isFinite(s.left) ? s.left : 99
       // there on foot the first time, by horse after that; home always by horse
       const d = out ? (this.went.has(m.id) ? 40 : this.near(m.x, m.z)) : this.near(m.x, m.z)
-      if ((d / 5) * (out ? 0.4 : 1) + 8 > left - (this.skill > 0.5 ? 0 : 20) || (!out && d > 40 + s.day * 14) || (out && (this.skill < 0.5 || s.stock.go < 20))) continue
+      if ((d / 5) * (out ? 0.4 : 1) + 8 > left - (this.skill > 0.5 ? 0 : 20) || (!out && d > 40 + age(s) * 14) || (out && (this.skill < 0.5 || s.stock.go < 20))) continue
       if (m.state === 'gap') {
         if (seats <= 0) continue
         const done = m.done >= wish.n || (wish.t === 'gop' && s.stock[wish.res] >= (wish.n - m.done) * (wish.res === 'tien' ? 1.5 : 1)) || (wish.t === 'cap' && s.self.level >= wish.n) || (wish.t === 'xay' && s.works.filter(b => b.kind === wish.kind && b.level >= wish.level && !b.ruined).length >= wish.n)
@@ -393,7 +394,7 @@ export class Bot {
     const { s } = this.sim.w, me = s.self
     let best: Wild | null = null, bv = Infinity
     // in battle and before nightfall nobody goes far
-    const leash = s.phase === 'sang' ? (s.left > 40 ? 110 : 60) : 34
+    const leash = quiet(s) ? (coming(s) > 40 ? 110 : 60) : 34
     for (const n of s.wilds) {
       // it keeps to Cổ Loa: this is for measuring the fights there
       if (isOut(n)) continue
@@ -410,7 +411,7 @@ export class Bot {
   /** At dusk, and whenever the field is quiet. True while there is something to do. */
   private fetchDead(): boolean {
     const { sim } = this, { s, dead, me } = sim.w, p = s.self, most = Math.max(1, Math.floor(me.stat('vac', SELF.carry)))
-    const b = p.load.length < most ? dead.near(p.x, p.z, p.load.length ? 16 : s.phase === 'chieu' ? 90 : 45) : null
+    const b = p.load.length < most ? dead.near(p.x, p.z, p.load.length ? 16 : gathering(s) ? 90 : 45) : null
     if (!b && !p.load.length) return false
     if (b) {
       if (this.near(b.x, b.z) < SELF.reach - 0.4) { const n = sim.near(); if (n?.kind === 'xac' && !n.no) { sim.use(); return true } }
@@ -475,7 +476,7 @@ export class Bot {
     }
     if (this.flee) { this.go(...this.world(-9, 1), 2); return }
     // not further from the fire than a call carries
-    const keep = W.melee ? 1.4 + R : reach * 0.8, leash = W.melee && s.day < 3 ? 30 : 22
+    const keep = W.melee ? 1.4 + R : reach * 0.8, leash = W.melee && age(s) < 3 ? 30 : 22
     if (d > keep) { if (Math.hypot(x, z) - keep < leash) this.go(x, z, keep); else { const h = Math.hypot(x, z), l = Math.min(leash - 4, h - keep); this.go((x / h) * l, (z / h) * l, 1.5) } }
   }
 

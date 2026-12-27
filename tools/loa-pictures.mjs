@@ -20,7 +20,7 @@ try {
   const { pics, notes, sitters } = await p.evaluate(async only => {
     const notes = [], load = async (f, ...names) => { try { const m = await import(f); for (const n of names) if (!m[n]) notes.push(`${f}: no ${n}`); return m } catch (e) { notes.push(`${f}: ${String(e).slice(0, 160)}`); return {} } }
     const { Portraits, SITTERS } = await import('/src/loa/view/portrait.ts')
-    const [town, all, foes, bosses] = [await load('/src/loa/models/town.ts', 'workModel', 'wall'), await load('/src/loa/models/heroes.ts', 'heroModel'), await load('/src/loa/models/foes.ts', 'foeModel'), await load('/src/loa/models/bosses.ts', 'makeBoss')]
+    const [town, all, foes, bosses, men] = [await load('/src/loa/models/town.ts', 'workModel', 'wall'), await load('/src/loa/models/heroes.ts', 'heroModel'), await load('/src/loa/models/foes.ts', 'foeModel'), await load('/src/loa/models/bosses.ts', 'makeBoss'), await load('/src/loa/models/troops.ts', 'troopModel')]
     let hero = all.heroModel
     if (!hero) {
       // one of the three teams is late: take whoever is ready
@@ -28,9 +28,14 @@ try {
       for (const k of ['A', 'B', 'C']) Object.assign(make, (await load(`/src/loa/models/heroes${k}.ts`, `heroes${k}`))[`heroes${k}`])
       hero = id => make[id]?.()
     }
-    const who = new Portraits({ work: town.workModel, wall: town.wall, hero, foe: foes.foeModel, boss: bosses.makeBoss }), pics = []
+    const who = new Portraits({ work: town.workModel, wall: town.wall, hero, foe: foes.foeModel, troop: men.troopModel, boss: bosses.makeBoss }), pics = []
     for (const k of only ?? SITTERS) {
-      try { const c = who.take(k); if (c) pics.push([k, c.toDataURL('image/webp', 0.9)]); else notes.push(`${k}: no model yet`) } catch (e) { notes.push(`${k}: ${String(e.stack ?? e).slice(0, 240)}`) }
+      try { const c = who.take(k); if (c) {
+          // there are many soldiers and their cards are small
+          let q = c
+          if (k.startsWith('q-')) { q = document.createElement('canvas'); q.width = q.height = 148; const x = q.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(c, 0, 0, 148, 148) }
+          pics.push([k, q.toDataURL('image/webp', 0.88)])
+        } else notes.push(`${k}: no model yet`) } catch (e) { notes.push(`${k}: ${String(e.stack ?? e).slice(0, 240)}`) }
       await new Promise(r => setTimeout(r))
     }
     return { pics, notes, sitters: SITTERS }

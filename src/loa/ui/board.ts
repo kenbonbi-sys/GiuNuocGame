@@ -11,6 +11,7 @@ import { cssNum, el, flag, press, replay, text } from '../../ui/dom.ts'
 import { banner, print, sheet } from '../../ui/paint.ts'
 import { TOOL_ICON, WEAPON_ICON, icon, keycap, photo, resIcon, short } from './icons.ts'
 import type { LKit } from './kit.ts'
+import { Barracks } from './barracks.ts'
 import { Card } from './tray.ts'
 
 const SIDE = 0.36
@@ -47,6 +48,9 @@ export class Board {
   private stall: HTMLElement
   private goods: { r: Res; have: (v: number) => void; buy: HTMLButtonElement; sell: HTMLButtonElement; cost: (v: string) => void; gain: (v: string) => void; poorBuy: (v: boolean) => void; poorSell: (v: boolean) => void }[] = []
   private worth: HTMLElement
+  private men: Barracks
+  /** what the head of the board says when nothing is pointed at */
+  private usual = ''
   private paid: ((v: string) => void)[] = []
   private sig = ''
   private tick = 0
@@ -105,6 +109,8 @@ export class Board {
       this.paid.push(text(el('b', 'fd', el('span', 'l-tra', n, icon('tien')))))
     }
 
+    this.men = new Barracks(kit, this.el, poor, v => this.note(v || this.usual))
+
     // ---- raise, mend, take down
     const acts = el('div', 'l-viec', this.el)
     this.up = new Card(kit, acts, 'rong', print('hoe', SIDE, true), 'Nâng cấp', () => this.go(this.up, () => host.cmd.raise(host.opened())))
@@ -151,6 +157,7 @@ export class Board {
     const { host } = this.kit, id = host.opened(), b = id < 0 ? null : host.w.town.get(id)
     if (this.el.hidden === !!b) { this.el.hidden = !b; this.sig = ''; this.sure = 0 }
     this.b = b
+    this.men.update(s, b, dt)
     if (!b) return false
     if (this.sure > 0 && (this.sure -= dt) <= 0) this.ask('Dỡ bỏ')
     const sig = `${b.id}|${b.level}|${b.ruined}|${heart(s)}|${s.self.tool}|${s.self.owned.length}`
@@ -184,7 +191,7 @@ export class Board {
     for (let k = 0; k < 5; k++) { const p = this.pips.children[k] as HTMLElement; p.hidden = k >= most; p.className = k < b.level ? 'co' : '' }
     this.pips.hidden = b.ruined
     this.bar.n.hidden = b.ruined
-    this.note(b.kind === 'kho' ? `Chứa được ${s.room}` : b.kind === 'khach' ? `Đủ chỗ cho ${s.seats} người` : b.kind === 'don' ? 'Mỗi sáng ' + goodsText(fortGives(this.kit.host.w, b)) : '')
+    this.note(this.usual = b.kind === 'kho' ? `Chứa được ${s.room}` : b.kind === 'khach' ? `Đủ chỗ cho ${s.seats} người` : b.kind === 'don' ? 'Mỗi sáng ' + goodsText(fortGives(this.kit.host.w, b)) : '')
     const more = !b.ruined && b.level < most, need = LEVEL_NEEDS[(b.level + 1) as Level], shut = more && b.kind !== 'loi' && h < need
     this.up.n.hidden = !more
     if (more) {

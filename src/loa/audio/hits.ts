@@ -336,6 +336,9 @@ export class Hits {
       case 'dayLai': this.hit('chuong', { rate: 0.7492, db: 2 }); this.hit('chuong', { after: 0.16, db: 2 }); return
       case 'lan': if (e.horse) this.hit('ngua', { x: e.x, z: e.z }); else { this.hit('lanMinh', { x: e.x, z: e.z, rate: 1.7 }); this.hit('vungNhe', { x: e.x, z: e.z, rate: 0.7 }) } return
       case 'len': if (e.what === 'ngua') { this.hit('minhHi', { x: e.x, z: e.z }); this.hit('lanMinh', { x: e.x, z: e.z, db: -3 }) } else if (e.what === 'thuyen') { this.hit('thuyenCap', { x: e.x, z: e.z, db: -5, rate: 1.15 }); this.hit('cheo', { x: e.x, z: e.z, after: 0.4 }) } else this.hit('lanMinh', { x: e.x, z: e.z, db: -5, rate: 0.9 }); return
+      case 'linhMoi': this.hit('dong', { x: e.x, z: e.z, db: -6, rate: 1.26 }); this.heap('vungGuom', e.x, e.z); return
+      case 'linhNga': return this.heap('nhacXac', e.x, e.z, 1, 0.8)
+      case 'linhChua': return this.heap('chuong', e.x, e.z, -12, 1.5)
       case 'sam': this.hit('hocDuoc', { clear: open }); this.hit('buaDe', { clear: open, db: -4 }); return
       case 'donGop': this.hit('xuNhieu', { clear: open, after: 1.2 }); this.hit('gop', { clear: open, after: 1 }); return
       case 'lenCap': if (e.who === 'self') { this.hit('lenCap', { clear: open }); this.desk.duck(0.55, 0.9, 1.4) } else this.hit('lenCapTuong', { clear: open, rate: 1.1225 }); return

@@ -22,7 +22,7 @@ function stakes(g: Geo) {
 }
 
 /** A war elephant: red cloth with a gold hem, a tower of woven bamboo, a banner. About three and a half high at the shoulder. */
-function elephant(g: Geo) {
+export function elephant(g: Geo) {
   const a = 0.42, leg = (s: number): PartOpts['anim'] => (_x, y) => { const k = Math.max(0, 1 - y / 1.7); return [0, a * 0.22 * k, a * k * s, 0] }, bob: PartOpts['anim'] = () => [0, 0.05, 0, Math.PI / 2]
   for (const [x, z, s] of [[0.62, 0.95, 1], [-0.62, 0.95, -1], [0.62, -1.05, -1], [-0.62, -1.05, 1]] as const) {
     g.cyl(0.36, 0.31, 1.65, 8, 'trau', { p: [x, 0.12, z], flat: false, anim: (px, py, pz) => leg(s)!(px, py + 0.12, pz) }).cyl(0.33, 0.36, 0.2, 8, 'trau', { p: [x, 0, z], flat: false, anim: leg(s) })

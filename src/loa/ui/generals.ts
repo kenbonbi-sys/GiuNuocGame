@@ -11,6 +11,7 @@ import { FOE, FOLLOW, NEXT_XP_MATE, RES_NAME, WORK } from '../core/data.ts'
 import { HOMES } from '../core/viet.ts'
 import { HERO, tellSkill } from '../core/heroes.ts'
 import { HEROES, type Biome, type Ev, type HeroId, type Mate, type UiPart, type Wish } from '../core/types.ts'
+import { TROOP } from '../core/troops.ts'
 import { GROW } from '../sim/band.ts'
 import { pic, type LKit } from './kit.ts'
 import { Card, Tree, about, closer, meter, sign, skillSign, strikeMedals } from './tree.ts'
@@ -60,6 +61,7 @@ export class Generals implements UiPart {
   private orders: HTMLButtonElement[] = []
   private coins: { b: HTMLButtonElement; n: number; poor: (v: boolean) => void }[] = []
   private rich: (v: boolean) => void
+  private men: { pic: HTMLElement; name: (v: string) => void; text: (v: string) => void }
   private tabs: HTMLButtonElement[] = []
 
   constructor(kit: LKit, close: () => void) {
@@ -123,6 +125,9 @@ export class Generals implements UiPart {
       b.type = 'button'; b.addEventListener('click', () => this.order(way)); this.orders.push(b)
     }
     const craft = text(el('p', 'mh-viec', page))
+    // the soldiers who are his
+    const men = el('div', 'mh-quan', page), menPic = el('span', 'mh-hinh', men), menSay = el('div', '', men), menName = text(el('b', 'fd', menSay)), menText = text(el('p', '', menSay))
+    this.men = { pic: menPic, name: menName, text: menText }
     // coins into experience
     const train = el('div', 'mh-luyen', page)
     el('b', 'fd', train, 'Luyện')
@@ -287,6 +292,8 @@ export class Generals implements UiPart {
     const facts = cell(String(Math.round(st('satThuong', h.base.dmg) * all)), 'sát thương') + cell(num(st('tocDo', h.base.rate)), h.way === 'xa' ? 'phát mỗi giây' : 'nhát mỗi giây') + cell(h.way === 'xa' ? num(st('tam', h.base.range)) : 'Gần', 'tầm đánh') + cell(`${Math.round(st('giap', h.base.armor) * 100)}%`, 'giáp')
     if (n.facts.innerHTML !== facts) n.facts.innerHTML = facts
     ORDERS.forEach(([o], i) => this.orders[i].setAttribute('aria-pressed', String(o === m.order)))
+    const t = TROOP[this.who], many = w.troops.count(this.who)
+    pic(this.men.pic, `q-${this.who}`); this.men.name(many ? `${t.name} ×${many}` : t.name); this.men.text(`${t.gift}. ${t.text}.`)
     const line = s.mates.filter(o => o.state === 'theo' && o.order === 'theo').length
     put.craft(m.order === 'lam' ? h.craft.text : m.order === 'theo' ? `${line}/${FOLLOW} người đang theo.` : 'Đứng yên một chỗ, giặc tới thì đánh.')
     const have = Math.floor(s.stock.tien)

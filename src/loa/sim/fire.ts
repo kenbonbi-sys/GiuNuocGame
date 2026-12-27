@@ -322,6 +322,7 @@ export function makeFire(w: World): Guns {
     const v = q.power * share
     for (const { self: p } of w.crew) if (!p.gone && p.hp > 0 && p.down <= 0 && Math.hypot(p.x - q.x, p.z - q.z) < q.r) p.hp = Math.min(p.maxHp, p.hp + v)
     for (const m of s.mates) if (m.state === 'theo' && m.hp > 0 && Math.hypot(m.x - q.x, m.z - q.z) < q.r) m.hp = Math.min(m.maxHp, m.hp + v)
+    for (const t of s.troops ?? []) if (t.hp > 0 && Math.hypot(t.x - q.x, t.z - q.z) < q.r) t.hp = Math.min(t.maxHp, t.hp + v)
     let said = 0
     for (const b of s.works) {
       if (b.ruined || b.hp >= b.maxHp || Math.hypot(b.x - q.x, b.z - q.z) > q.r + 1) continue

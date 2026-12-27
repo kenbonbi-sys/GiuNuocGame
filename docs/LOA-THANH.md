@@ -73,6 +73,10 @@ Hai mươi người của mọi thời, được lửa thiêng Loa Thành gọi 
 - **Nâng**: dùng kinh nghiệm và tiền. Mỗi người một cây kỹ năng nhỏ, một chiêu lớn.
 - Ngã trong trận thì được cáng về, hôm sau dậy. Danh tướng không bao giờ chết hẳn.
 
+### Quân ta
+
+Trại luyện binh (bậc lửa 2) luyện lính, mỗi trại 12, 20, 30 chỗ, tối đa ba trại. Mỗi tướng có một loại quân riêng, thủ lĩnh cũng có; tướng có tài gì thì lính có nét ấy (bảng trong `src/loa/core/troops.ts`, luật trong `src/loa/sim/troops.ts`). Lính lớn theo cấp của tướng, được chia một phần những gì tướng học, đi sau tướng, cưỡi ngựa khi tướng cưỡi ngựa. Tướng ngã, lo việc làng, xuống thuyền hoặc đi quá xa thì lính về đứng giữ trại. Lính ngã là mất, phải luyện lại. Quân của thủ lĩnh có hai lệnh: theo ta, giữ trại.
+
 ### Địch
 
 Quân Nguyên: bộ binh, cung thủ, kỵ binh, khiên binh, xe phá cổng, máy ném đá, thầy pháp. Ba tướng: Toa Đô, Ô Mã Nhi, Thoát Hoan. Xác sống: Xác Lính, Xác Kỵ, Xác Giáp, Xác Khổng Lồ.

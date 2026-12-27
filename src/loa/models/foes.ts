@@ -29,20 +29,22 @@ const PI = Math.PI
 // ------------------------------------------------------------------ small tools
 
 /** Skin over rings that stand on one another: side 0 is the back, half way round the front. */
-const shell = (g: Geo, rings: Ring[], c: PalName, o: SkinOpts = {}) => skin(g, rings, c, { side: [1, 0, 0], line, ...o })
-const arm = (g: Geo, path: V3[], r: number[], c: PalName, sides: number, anim?: Anim, paint?: Paint, cap?: SkinOpts['cap']) => skin(g, limb(path, r), c, { sides, line, anim, paint, cap })
-const stick = (g: Geo, a: V3, b: V3, r: number, c: PalName, anim?: Anim, n = 4) => rod(g, a, b, r, r, n, c, { line, anim })
-const bead = (g: Geo, p: V3, r: number, c: PalName, anim?: Anim, s?: V3) => bead8(g, p, r, c, { line, anim, s })
-const tris = (g: Geo, t: number[], c: PalName, anim?: Anim) => g.tris(t, c, { line, anim })
-const along = (a: V3, b: V3, t: number): V3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]
+export const shell = (g: Geo, rings: Ring[], c: PalName, o: SkinOpts = {}) => skin(g, rings, c, { side: [1, 0, 0], line, ...o })
+export const arm = (g: Geo, path: V3[], r: number[], c: PalName, sides: number, anim?: Anim, paint?: Paint, cap?: SkinOpts['cap']) => skin(g, limb(path, r), c, { sides, line, anim, paint, cap })
+export const stick = (g: Geo, a: V3, b: V3, r: number, c: PalName, anim?: Anim, n = 4) => rod(g, a, b, r, r, n, c, { line, anim })
+export const bead = (g: Geo, p: V3, r: number, c: PalName, anim?: Anim, s?: V3) => bead8(g, p, r, c, { line, anim, s })
+export const tris = (g: Geo, t: number[], c: PalName, anim?: Anim) => g.tris(t, c, { line, anim })
+export const along = (a: V3, b: V3, t: number): V3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]
+/** Rings joined into one skin, coloured row by row. */
+export const skinned = (g: Geo, rings: Ring[], c: PalName, anim?: Anim, row?: (i: number) => PalName) => skin(g, rings, c, { side: [1, 0, 0], sides: 9, line, anim, cap: [undefined, 0.02], paint: row && (i => row(i)) })
 /** Leaf of a spear, spike of a helmet: thin at both ends, eight faces. */
-const point = (g: Geo, a: V3, b: V3, w: number, c: PalName, anim?: Anim, thick = 0.45, sides = 4) =>
+export const point = (g: Geo, a: V3, b: V3, w: number, c: PalName, anim?: Anim, thick = 0.45, sides = 4) =>
   skin(g, [[...a, 0], [...along(a, b, 0.34), w, w * thick], [...b, 0]] as Ring[], c, { sides, line, anim, flat: true })
 /**
  * Puts something down at `p`, turned by `r`, and hands on the motion of that spot in its own terms, so that a shield goes
  * wherever the arm goes and does not swing about by itself.
  */
-function held(g: Geo, p: V3, r: V3, anim: Anim | undefined, f: (g: Geo, a: Anim | undefined) => void) {
+export function held(g: Geo, p: V3, r: V3, anim: Anim | undefined, f: (g: Geo, a: Anim | undefined) => void) {
   let still: Anim | undefined
   if (anim) {
     const m = anim(...p), v = new THREE.Vector3(m[0], m[1], m[2]).applyQuaternion(new THREE.Quaternion().setFromEuler(new THREE.Euler(...r)).invert())
@@ -51,7 +53,7 @@ function held(g: Geo, p: V3, r: V3, anim: Anim | undefined, f: (g: Geo, a: Anim 
   g.at(p, q => f(q, still), r)
 }
 /** A flat plate of `n` corners round `p`, turned by r. */
-function disc(g: Geo, p: V3, r: V3, R: number, n: number, c: PalName, anim?: Anim, from = 0, to = n) {
+export function disc(g: Geo, p: V3, r: V3, R: number, n: number, c: PalName, anim?: Anim, from = 0, to = n) {
   const t: number[] = []
   for (let i = from; i < to; i++) { const a = (i / n) * TAU, b = ((i + 1) / n) * TAU; t.push(0, 0, 0.05, Math.cos(a) * R, Math.sin(a) * R, 0, Math.cos(b) * R, Math.sin(b) * R, 0) }
   held(g, p, r, anim, (q, a) => tris(q, t, c, a))
@@ -59,10 +61,10 @@ function disc(g: Geo, p: V3, r: V3, R: number, n: number, c: PalName, anim?: Ani
 
 // ------------------------------------------------------------------ how they walk
 
-const HIP = 0.55, HEAD = 1.31
-interface Walk { leg(s: number): Anim; skirt: Anim; top: Anim; arm: Anim }
+export const HIP = 0.55, HEAD = 1.31
+export interface Walk { leg(s: number): Anim; skirt: Anim; top: Anim; arm: Anim }
 /** Soldiers: even, brisk. `a` is the swing of a foot. */
-const march = (a: number): Walk => ({
+export const march = (a: number): Walk => ({
   leg: s => (_x, y) => { const k = Math.max(0, (HIP - y) / HIP); return [0, a * 0.22 * k, a * k * s, 0] },
   skirt: (x, y) => [0, 0, a * 0.5 * Math.max(0, (HIP - y) / HIP) * Math.sign(x), 0],
   top: () => [0, a * 0.1, 0, PI / 2],
@@ -76,14 +78,21 @@ const drag = (a: number): Walk => ({
   arm: (_x, y, z) => { const h = Math.max(0, y - HIP); return [0.11 * h + 0.02, 0.1 * Math.max(0, z), 0.07 * h, 0.6] },
 })
 /** Sits still: for what lies on the ground. */
-const none: Walk = { leg: () => () => [0, 0, 0, 0], skirt: () => [0, 0, 0, 0], top: () => [0, 0, 0, 0], arm: () => [0, 0, 0, 0] }
+export const none: Walk = { leg: () => () => [0, 0, 0, 0], skirt: () => [0, 0, 0, 0], top: () => [0, 0, 0, 0], arm: () => [0, 0, 0, 0] }
 
 // ------------------------------------------------------------------ what they wear
 
-type Hat = 'bat' /* iron bowl */ | 'chop' /* spire with cheek plates */ | 'long' /* felt and fur */ | 'phap' | 'tran' /* bare, two braids */ | 'gi' /* half a rusted helmet */
-interface Dress {
+export type Hat = 'non' /* ours: the leaf hat of the fields */ | 'dau' /* a soldier's little one, lacquered, with a tassel */ | 'khan' /* cloth wound round the head */ | 'bui' /* hair in a knot, a band */ | 'mu' /* round helmet with a plume */ | 'chim' /* band and feathers */
+  | 'bat' /* iron bowl */ | 'chop' /* spire with cheek plates */ | 'long' /* felt and fur */ | 'phap' | 'tran' /* bare, two braids */ | 'gi' /* half a rusted helmet */
+export interface Dress {
   coat: PalName; trim: PalName; belt: PalName; low: PalName; boot: PalName; skin: PalName
   hat: Hat
+  /** ours: the hat, its band; bare arms; a skirt of another colour than the coat */
+  hatC?: PalName; bandC?: PalName; bare?: boolean; skirt?: PalName
+  /** no seams that show */
+  plain?: boolean
+  /** under plates */
+  sleeve?: PalName
   /** iron scales instead of cloth, by row and side */
   plate?: Paint
   /** hem in rags, eyes alight */
@@ -101,7 +110,7 @@ const DRESS = {
   xacGiap: { coat: 'sat', trim: 'xacVai', belt: 'dai', low: 'xacVai', boot: 'xacThit', skin: 'xacThit', hat: 'gi', plate: old, dead: true },
 } satisfies Record<string, Dress>
 
-interface Pose {
+export interface Pose {
   /** elbow and hand; the right side of a man who looks to +z is at -x */
   right: [V3, V3]; left: [V3, V3]
   /** whole trunk forward and sideways, then the head on top of it */
@@ -133,7 +142,7 @@ function coat(g: Geo, d: Dress, o: Pose, w: Walk) {
   const k = o.wide ?? 1, n = o.ride ? 8 : 12, foot = o.robe ? 0.03 : o.ride ? 0.36 : 0.29, R = o.robe ? 0.43 : o.ride ? 0.4 : 0.37
   const hem = (y: number, r: number): Ring => [0, y, 0, r * k, r * k * 0.94]
   // the quilting is sewn in long seams, darker in the seam; the coat closes at the front
-  const seams: Paint = (i, j) => (i === 0 && !d.dead ? d.trim : j === n / 2 ? d.trim : d.plate ? d.plate(i, j, 0) : j % 3 === 0 ? d.trim : d.coat)
+  const own = d.skirt ?? d.coat, seams: Paint = (i, j) => (i === 0 && !d.dead ? d.trim : j === n / 2 ? d.trim : d.plate ? d.plate(i, j, 0) : j % 3 === 0 && !d.plain ? d.trim : own)
   shell(g, d.dead ? [hem(0.4, R * 0.95), hem(0.64, 0.255)] : [hem(foot, R), hem(foot + 0.07, R * 0.98), hem(0.64, 0.255)], d.coat, { sides: n, anim: w.skirt, paint: seams })
   if (d.dead) for (let j = 0; j < n; j++) {
     const at = (q: number, y: number, r: number) => { const a = ((q - 0.5) / n) * TAU; return [Math.sin(a) * r * k, y, -Math.cos(a) * r * k] }
@@ -150,7 +159,7 @@ function chest(g: Geo, d: Dress, o: Pose, w: Walk, whole = false) {
   for (const [s, [e, f]] of [[-1, o.right], [1, o.left]] as const) {
     if (whole ? cut === 'arm' : (s < 0) !== (cut === 'arm')) continue
     const cuff = along(e, f, 0.62), wide = o.robe ? 1.9 : 1
-    arm(g, [[s * 0.23 * k, 0.99, 0], e, cuff, along(e, f, 0.86)], [0.11, 0.1, 0.09 * wide, 0.085 * wide], d.coat, o.ride ? 4 : 5, w.arm, i => (i === 2 ? (d.dead ? d.skin : d.trim) : d.plate ? 'lamSam' : d.coat))
+    arm(g, [[s * 0.23 * k, 0.99, 0], e, cuff, along(e, f, 0.86)], [0.11, 0.1, 0.09 * wide, 0.085 * wide], d.coat, o.ride ? 4 : 5, w.arm, i => (d.bare ? d.skin : i === 2 ? (d.dead ? d.skin : d.trim) : d.plate ? d.sleeve ?? 'lamSam' : d.coat))
     bead(g, f, 0.1, d.skin, w.arm)
     if (d.plate) shell(g, [[s * 0.33 * k, 0.83, 0, 0.15, 0.17], [s * 0.27 * k, 0.99, 0, 0.12, 0.15], [s * 0.2 * k, 1.07, 0, 0.03, 0.05]], 'thep', { sides: 6, anim: w.top, paint: (i, j, h) => d.plate!(i + 1, j, h) })
   }
@@ -170,6 +179,7 @@ function head(g: Geo, d: Dress, w: Walk, few = false) {
     else if (d.hat !== 'phap') spot(g, [s * 0.105, 0.0, 0.274], 0.042, 'muc', s * 0.38, anim)
   }
   switch (d.hat) {
+    case 'non': case 'dau': case 'khan': case 'bui': case 'mu': case 'chim': return crest(g, d, anim, few)
     case 'bat': case 'chop': {
       const tall = d.hat === 'chop'
       // leather band, then iron: broad plates riveted on narrow ribs
@@ -207,8 +217,37 @@ function head(g: Geo, d: Dress, w: Walk, few = false) {
   }
 }
 
+/** What our own people wear on their heads. */
+function crest(g: Geo, d: Dress, anim: Anim, few: boolean) {
+  const c = d.hatC ?? 'son', b = d.bandC ?? 'son'
+  if (d.hat === 'non' || d.hat === 'dau') {
+    // black hair shows under it at the nape
+    shell(g, [[0, -0.16, -0.05, 0.26, 0.24], [0, 0.02, -0.02, 0.305, 0.3], [0, 0.14, 0, 0.28, 0.28]], 'toc', { sides: 8, anim, paint: (_i, j) => (j > 2 && j < 6 ? null : 'toc') })
+    if (d.hat === 'non') { shell(g, [[0, 0.03, 0, 0.53, 0.53], [0, 0.07, 0, 0.5, 0.5], [0, 0.25, 0, 0.25, 0.25], [0, 0.42, 0, 0.02, 0.02]], 'rom', { sides: few ? 8 : 12, anim, cap: [undefined, 0.01], paint: (i, j) => (i === 1 && j % 3 === 0 ? 'romSam' : 'rom') }); return }
+    shell(g, [[0, 0.07, 0, 0.42, 0.42], [0, 0.12, 0, 0.4, 0.4], [0, 0.23, 0, 0.23, 0.23], [0, 0.33, 0, 0.05, 0.05]], c, { sides: 10, anim, cap: [undefined, 0.02], paint: i => (i === 0 ? b : c) })
+    point(g, [0, 0.3, 0], [0, 0.5, 0], 0.05, 'dong', anim, 1)
+    skin(g, [[0, 0.4, 0, 0.02], [0.02, 0.34, -0.14, 0.07], [0.03, 0.2, -0.27, 0.03]] as Ring[], b, { sides: 4, line, anim })
+    return
+  }
+  // hair combed back from the brow
+  if (d.hat !== 'mu') shell(g, [[0, -0.2, -0.05, 0.25, 0.23], [0, 0.03, -0.03, 0.31, 0.3], [0, 0.16, -0.01, 0.295, 0.29], [0, 0.27, 0, 0.17, 0.17], [0, 0.31, 0, 0.03, 0.03]], 'toc', { sides: 9, anim, paint: (i, j) => (i === 0 ? (j > 2 && j < 7 ? null : 'toc') : i === 1 && j > 3 && j < 6 ? null : 'toc') })
+  if (d.hat === 'khan') {
+    shell(g, [[0, 0.07, 0, 0.32, 0.315], [0, 0.13, 0, 0.36, 0.35], [0, 0.21, 0, 0.35, 0.34], [0, 0.27, 0, 0.26, 0.26]], c, { sides: 9, anim, paint: (i, j) => ((i + j) % 4 === 0 ? b : c) })
+    bead(g, [0.12, 0.16, -0.33], 0.075, c, anim); if (!few) tris(g, [0.1, 0.16, -0.35, 0.2, 0.12, -0.36, 0.24, -0.14, -0.44, 0.06, 0.14, -0.36, 0.14, 0.12, -0.37, 0.05, -0.12, -0.46], c, anim)
+  } else if (d.hat === 'bui' || d.hat === 'chim') {
+    shell(g, [[0, 0.08, 0, 0.318, 0.312], [0, 0.145, 0, 0.318, 0.312]], c, { sides: 9, anim })
+    if (d.hat === 'bui') { bead(g, [0, 0.37, -0.07], 0.12, 'toc', anim); shell(g, [[0, 0.29, -0.06, 0.085, 0.085], [0, 0.33, -0.065, 0.085, 0.085]], c, { sides: 6, anim }); tris(g, [-0.08, 0.12, -0.31, 0.06, 0.12, -0.32, -0.12, -0.18, -0.5, 0, 0.12, -0.32, 0.12, 0.12, -0.31, 0.14, -0.14, -0.52], c, anim) }
+    else for (const u of few ? [-0.6, 0, 0.6] : [-1, -0.5, 0, 0.5, 1]) blade(g, [[Math.sin(u) * 0.28, 0.1, -Math.cos(u) * 0.28], [Math.sin(u) * 0.42, 0.36, -Math.cos(u) * 0.36], [Math.sin(u) * 0.55, 0.62 - Math.abs(u) * 0.1, -Math.cos(u) * 0.5]], [0.035, 0.07, 0.01], [Math.cos(u), 0, Math.sin(u)], u ? b : 'trang', { line, anim })
+  } else {
+    shell(g, [[0, 0.04, 0, 0.335, 0.33], [0, 0.12, 0, 0.345, 0.34], [0, 0.27, 0, 0.265, 0.26], [0, 0.37, 0, 0.1, 0.1]], c, { sides: 9, anim, cap: [undefined, 0.02], paint: i => (i === 0 ? b : c) })
+    nape(g, c, b, anim, 1.75, few ? 4 : 6, -0.22)
+    stick(g, [0, 0.36, 0], [0, 0.5, 0], 0.025, 'dong', anim, 4)
+    skin(g, [[0, 0.5, 0, 0.03], [0, 0.6, -0.08, 0.085], [0.02, 0.5, -0.26, 0.07], [0.03, 0.3, -0.36, 0.015]] as Ring[], b, { sides: 5, line, anim })
+  }
+}
+
 /** `tool`: what the right hand holds; `whole`: he strikes with all of himself and his arm stays on */
-function man(g: Geo, d: Dress, o: Pose, w: Walk, holds?: (g: Geo, w: Walk) => void, tool?: (g: Geo, w: Walk) => void, whole = false) {
+export function man(g: Geo, d: Dress, o: Pose, w: Walk, holds?: (g: Geo, w: Walk) => void, tool?: (g: Geo, w: Walk) => void, whole = false) {
   if (cut === 'arm') { if (!whole) trunk(g, o, q => { chest(q, d, o, w); tool?.(q, w) }); return }
   if (!o.robe) legs(g, d, o, w)
   coat(g, d, o, w)
@@ -218,17 +257,17 @@ function man(g: Geo, d: Dress, o: Pose, w: Walk, holds?: (g: Geo, w: Walk) => vo
 // ------------------------------------------------------------------ far: the same man in some sixty triangles
 
 /** `belt` and seams are gone; what is left is where the colours sit and how he moves. */
-function speck(g: Geo, d: Dress, o: Pose, w: Walk, holds?: (g: Geo, w: Walk) => void, sides = 5) {
+export function speck(g: Geo, d: Dress, o: Pose, w: Walk, holds?: (g: Geo, w: Walk) => void, sides = 5) {
   const k = o.wide ?? 1, R = o.robe ? 0.44 : 0.38, foot = o.robe ? 0.03 : o.ride ? 0.4 : 0.26
   if (!o.robe && !o.ride) for (const s of [1, -1]) arm(g, [[s * 0.14 * k, 0.4, 0], [s * 0.14 * k, 0, 0.04]], [0.12, 0.13], d.boot, 3, w.leg(s))
-  shell(g, [[0, foot, 0, R * k, R * k * 0.94], [0, 0.66, 0, 0.27 * k, 0.24]], d.coat, { sides, anim: w.skirt })
+  shell(g, [[0, foot, 0, R * k, R * k * 0.94], [0, 0.66, 0, 0.27 * k, 0.24]], d.skirt ?? d.coat, { sides, anim: w.skirt })
   trunk(g, o, q => {
     shell(q, [[0, 0.52, 0, 0.26 * k, 0.23], [0, 1.02, 0, 0.27 * k, 0.21]], d.plate ? 'thep' : d.coat, { sides, anim: w.top, paint: d.dead && d.plate ? (i, j, h) => old(i, j * 2, h) : undefined })
     // the risen show a bare forearm, the others only a sleeve; a rider's left hand is on the reins and nobody sees it
     for (const [s, [e, h]] of [[-1, o.right], [1, o.left]] as const) {
       if (o.ride && s > 0) continue
       const S: V3 = [s * 0.25 * k, 0.98, 0]
-      if (d.dead && s < 0 && !o.ride) arm(q, [S, e, h], [0.12, 0.1, 0.08], d.coat, 3, w.arm, i => (i ? d.skin : d.coat)); else arm(q, [S, h], [0.12, 0.09], d.dead ? d.skin : d.plate ? 'lamSam' : d.coat, 3, w.arm)
+      if (d.dead && s < 0 && !o.ride) arm(q, [S, e, h], [0.12, 0.1, 0.08], d.coat, 3, w.arm, i => (i ? d.skin : d.coat)); else arm(q, [S, h], [0.12, 0.09], d.dead || d.bare ? d.skin : d.plate ? d.sleeve ?? 'lamSam' : d.coat, 3, w.arm)
     }
     skull(q, o, w, (r, v) => {
       const A = v.top, n = o.ride ? 4 : 5
@@ -236,9 +275,16 @@ function speck(g: Geo, d: Dress, o: Pose, w: Walk, holds?: (g: Geo, w: Walk) => 
       if (d.hat === 'tran') shell(r, [[0, -0.3, 0, 0.24, 0.24], [0, 0.03, 0, 0.32, 0.31], [0, 0.3, 0, 0.13, 0.13]], d.skin, { sides: 5, anim: A, cap: [undefined, 0.02], paint: (i, j) => (i === 0 && (j < 2 || j > 3) ? 'toc' : d.skin) })
       else {
         // the side of the head that is turned back wears what hangs from the hat
-        const back: PalName = d.hat === 'phap' ? d.skin : d.dead ? 'datDam' : d.hat === 'chop' ? 'thep' : 'lamSam'
+        const back: PalName = d.hatC || d.hat === 'non' ? 'toc' : d.hat === 'phap' ? d.skin : d.dead ? 'datDam' : d.hat === 'chop' ? 'thep' : 'lamSam'
         shell(r, [[0, -0.28, 0.01, 0.24, 0.24], [0, 0.1, 0, 0.31, 0.31]], d.skin, { sides: 4, anim: A, paint: (_i, j) => (j === 2 ? d.skin : back) })
-        if (d.hat === 'long') cap('caoLong', 'cham', 0.43, 0.2, 0.33, 0.58, -0.12)
+        const c = d.hatC ?? 'son', b = d.bandC ?? 'son'
+        if (d.hat === 'non') cap('rom', 'rom', 0.53, 0.1, 0.46, 0.44)
+        else if (d.hat === 'dau') cap(b, c, 0.42, 0.1, 0.39, 0.42)
+        else if (d.hat === 'khan') cap(c, 'toc', 0.35, 0.22, 0.33, 0.36)
+        else if (d.hat === 'bui') { cap(c, 'toc', 0.33, 0.14, 0.31, 0.36); bead(r, [0, 0.38, -0.07], 0.13, 'toc', A) }
+        else if (d.hat === 'chim') { cap(c, 'toc', 0.33, 0.14, 0.31, 0.34); tris(r, [-0.3, 0.1, -0.28, 0.3, 0.1, -0.28, 0, 0.66, -0.5, -0.3, 0.1, -0.26, 0, 0.2, -0.3, -0.46, 0.5, -0.36, 0.3, 0.1, -0.26, 0, 0.2, -0.3, 0.46, 0.5, -0.36], b, A) }
+        else if (d.hat === 'mu') { cap(b, c, 0.36, 0.14, 0.33, 0.42); tris(r, [-0.08, 0.36, 0, 0.08, 0.36, 0, 0, 0.62, -0.12, -0.08, 0.4, -0.1, 0.08, 0.4, -0.1, 0, 0.26, -0.42], b, A) }
+        else if (d.hat === 'long') cap('caoLong', 'cham', 0.43, 0.2, 0.33, 0.58, -0.12)
         else if (d.hat === 'phap') cap('tham', 'toc', 0.36, 0.68, 0.25, 1.08, -0.08)
         else if (d.dead) cap('datDam', 'sat', 0.37, 0.24, 0.29, 0.48)
         else cap('thep', 'thep', 0.37, d.hat === 'chop' ? 0.36 : 0.25, 0.28, d.hat === 'chop' ? 0.78 : 0.5)
@@ -252,7 +298,7 @@ function speck(g: Geo, d: Dress, o: Pose, w: Walk, holds?: (g: Geo, w: Walk) => 
 // ------------------------------------------------------------------ fallen
 
 /** Asleep on the back or half on the side, head to -z, hands loose. `turn` rolls him over his shoulder. */
-function asleep(g: Geo, d: Dress, turn: number, p: V3 = [0, 0, 0], yaw = 0, wide = 1) {
+export function asleep(g: Geo, d: Dress, turn: number, p: V3 = [0, 0, 0], yaw = 0, wide = 1) {
   g.at(p, a => a.at([0, 0.23, 0.82], q => {
     const S = Math.sign(turn) || 1
     for (const s of [1, -1]) arm(q, [[s * 0.12, 0.52, 0], [s * 0.16 + S * 0.05, 0.28, s === S ? 0.1 : 0.02], [s * 0.17 - S * 0.02, 0.03, -0.04]], [0.12, 0.1, 0.1], d.low, 4, undefined, i => (i ? d.boot : d.low), [undefined, 0.05])
@@ -264,7 +310,8 @@ function asleep(g: Geo, d: Dress, turn: number, p: V3 = [0, 0, 0], yaw = 0, wide
     q.at([0, HEAD + 0.02, 0.05], r => {
       shell(r, [[0, -0.27, 0.02, 0.12, 0.12], [0, -0.1, 0.01, 0.27, 0.26], [0, 0.12, 0, 0.27, 0.27]], d.skin, { sides: 6 })
       tris(r, [-0.16, 0.0, 0.25, -0.05, 0.0, 0.275, -0.1, -0.03, 0.27, 0.16, 0.0, 0.25, 0.05, 0.0, 0.275, 0.1, -0.03, 0.27], 'muc')
-      if (d.hat === 'tran') shell(r, [[0, 0.1, 0, 0.28, 0.275], [0, 0.27, 0, 0.1, 0.1]], d.skin, { sides: 6, cap: [undefined, 0.02], paint: (_i, j) => (j < 2 || j > 4 ? 'toc' : d.skin) })
+      if (d.hatC || d.hat === 'non') shell(r, d.hat === 'non' ? [[0, 0.06, 0, 0.5, 0.48], [0, 0.42, 0, 0.02, 0.02]] : [[0, 0.05, 0, 0.34, 0.32], [0, 0.18, 0, 0.32, 0.31], [0, 0.34, 0, 0.09, 0.09]], d.hatC ?? 'rom', { sides: 7, cap: [undefined, 0.03], paint: i => (d.hat === 'non' ? 'rom' : i ? (d.hat === 'khan' || d.hat === 'bui' ? 'toc' : d.hatC!) : d.hatC!) })
+      else if (d.hat === 'tran') shell(r, [[0, 0.1, 0, 0.28, 0.275], [0, 0.27, 0, 0.1, 0.1]], d.skin, { sides: 6, cap: [undefined, 0.02], paint: (_i, j) => (j < 2 || j > 4 ? 'toc' : d.skin) })
       else if (d.hat === 'long') shell(r, [[0, 0.04, 0, 0.36, 0.34], [0, 0.18, 0, 0.36, 0.34], [0, 0.56, -0.08, 0.02, 0.02]], 'caoLong', { sides: 6, paint: i => (i ? 'cham' : 'caoLong') })
       else if (d.hat === 'phap') shell(r, [[0, 0.06, 0, 0.32, 0.31], [0, 0.18, 0, 0.32, 0.31], [0, 0.95, -0.06, 0.06, 0.06]], 'toc', { sides: 6, paint: i => (i ? 'tham' : 'dong') })
       else shell(r, [[0, 0.05, 0, 0.34, 0.32], [0, 0.15, 0, 0.34, 0.32], [0, 0.42, 0, 0.09, 0.09]], 'thep', { sides: 6, cap: [undefined, 0.05], paint: (i, j, h) => (d.dead ? old(i, j, h) : i ? 'thep' : 'dai') })
@@ -355,7 +402,7 @@ function horseDown(g: Geo, h: Hide) {
 // ------------------------------------------------------------------ what they carry
 
 /** Spear from foot to tip, with a tuft under the blade. */
-function spear(g: Geo, a: V3, b: V3, anim: Anim, o: { tuft?: PalName; shaft?: PalName; tip?: PalName; far?: boolean; r?: number } = {}) {
+export function spear(g: Geo, a: V3, b: V3, anim: Anim, o: { tuft?: PalName; shaft?: PalName; tip?: PalName; far?: boolean; r?: number } = {}) {
   const u = along([0, 0, 0], [b[0] - a[0], b[1] - a[1], b[2] - a[2]], 1), l = Math.hypot(...u), n: V3 = [u[0] / l, u[1] / l, u[2] / l], on = (k: number): V3 => [b[0] + n[0] * k, b[1] + n[1] * k, b[2] + n[2] * k]
   const tip = o.tip ?? 'thep', shaft = o.shaft ?? 'goSam', r = o.r ?? 0.032
   if (o.far) { stick(g, a, b, r * 1.35, shaft, anim, 3); skin(g, [[...b, 0.09], [...on(0.4), 0]] as Ring[], tip, { sides: 3, line, anim }); return }
@@ -365,7 +412,7 @@ function spear(g: Geo, a: V3, b: V3, anim: Anim, o: { tuft?: PalName; shaft?: Pa
 }
 /** Cane shield on the left arm, wound in rings, with an iron rim and boss, turned up a little toward the sky. */
 const SHIELD: { p: V3; r: V3 } = { p: [0.47, 0.84, 0.36], r: [-0.42, 0.38, 0] }
-function buckler(g: Geo, anim: Anim, k = 1) {
+export function buckler(g: Geo, anim: Anim, k = 1) {
   held(g, SHIELD.p, SHIELD.r, anim, (q, a) => {
     const rings: Ring[] = [[0, 0, -0.03, 0.37 * k, 0.37 * k], [0, 0, 0.02, 0.345 * k, 0.345 * k], [0, 0, 0.07, 0.22 * k, 0.22 * k], [0, 0, 0.1, 0.1 * k, 0.1 * k]]
     skin(q, rings, 'dai', { side: [1, 0, 0], sides: 10, line, anim: a, cap: [undefined, 0.07], paint: (i, j) => (i === 0 ? 'sat' : i === 1 ? 'dai' : j % 2 ? 'romSam' : 'dai') })
@@ -395,7 +442,7 @@ function pavise(g: Geo, moves: Anim, dead = false) {
 /** The bow of the steppe, horn and sinew: limbs bent toward the archer, tips away from him. In the left hand, canted. */
 const BOW: { p: V3; r: V3 } = { p: [0.3, 0.94, 0.52], r: [0.12, 0.1, 0.62] }
 const BOWLINE: V3[] = [[0, -0.82, 0.02], [0, -0.7, -0.16], [0, -0.38, -0.02], [0, 0, 0.05], [0, 0.38, -0.02], [0, 0.7, -0.16], [0, 0.82, 0.02]]
-function bow(g: Geo, moves: Anim, far = false) {
+export function bow(g: Geo, moves: Anim, far = false) {
   held(g, BOW.p, BOW.r, moves, (q, anim) => {
     if (far) {
       const e = (p: V3, x: number): V3 => [p[0] + x, p[1], p[2]], B: V3[] = [[0, -0.82, 0.06], [0, -0.5, -0.12], [0, 0, 0.08], [0, 0.5, -0.12], [0, 0.82, 0.06]], K = [0.02, 0.055, 0.05, 0.055, 0.02], t: number[] = []
@@ -407,7 +454,7 @@ function bow(g: Geo, moves: Anim, far = false) {
     tris(q, [0.012, -0.79, 0, -0.012, -0.79, 0, 0, 0, -0.3, 0.012, 0.79, 0, -0.012, 0.79, 0, 0, 0, -0.3], 'trang', anim)
   })
 }
-function quiver(g: Geo, anim: Anim, far = false) {
+export function quiver(g: Geo, anim: Anim, far = false) {
   const a: V3 = [-0.04, 0.62, -0.3], b: V3 = [-0.3, 1.16, -0.36]
   if (far) { skin(g, [[...a, 0.1], [...b, 0.13]] as Ring[], 'dai', { sides: 3, line, anim }); tris(g, [-0.42, 1.12, -0.4, -0.18, 1.2, -0.34, -0.4, 1.42, -0.38], 'trang', anim); return }
   skin(g, [[...a, 0.09, 0.07], [...b, 0.13, 0.09]] as Ring[], 'dai', { sides: 5, line, anim, cap: [0.02, undefined], paint: () => 'dai' })
@@ -670,7 +717,7 @@ function charms(g: Geo, w: Walk) {
 }
 const STAFF: [V3, V3] = [[-0.52, 0.02, 0.36], [-0.44, 2.0, 0.36]]
 
-const make: Record<Kind, { near(g: Geo): void; far(g: Geo): void; fallen(g: Geo): void; height: number; pace: number; draft?: number }> = {
+const make: Record<Kind, Shapes> = {
   bo: {
     height: 1.95, pace: 13,
     near: g => man(g, DRESS.bo, P.bo, march(0.31), (q, w) => buckler(q, w.arm), (q, w) => spear(q, [-0.5, 0.16, -0.42], [-0.36, 1.86, 0.98], w.arm, { tuft: 'toc' })),
@@ -737,23 +784,27 @@ const make: Record<Kind, { near(g: Geo): void; far(g: Geo): void; fallen(g: Geo)
   ...BEASTS,
 }
 
-/** his right shoulder, about which the arm turns; none for those who strike with all of themselves */
-const shoulder = (k: Kind): V3 | null => {
-  const p = P[k]
-  if (!p || k === 'cung') return null
+/** his right shoulder, about which the arm turns */
+export const shoulderOf = (p: Pose): V3 => {
   const l = p.lean ?? 0, h = 0.99 - HIP, s: V3 = [-0.23 * (p.wide ?? 1), HIP + h * Math.cos(l), h * Math.sin(l)]
   return p.ride ? [s[0] + SEAT[0], s[1] + SEAT[1], s[2] + SEAT[2]] : s
+}
+/** none for those who strike with all of themselves */
+const shoulder = (k: Kind): V3 | null => (P[k] && k !== 'cung' ? shoulderOf(P[k]) : null)
+
+export interface Shapes { near(g: Geo): void; far(g: Geo): void; fallen(g: Geo): void; height: number; pace: number; draft?: number }
+/** All the pieces one soldier is drawn from; `at` his shoulder, or null when his arm stays on him. */
+export function cutOut(o: Shapes, at: V3 | null, grow = 1): FoeModel {
+  const shape = (f: (g: Geo) => void) => { const g = new Geo(); f(g); const q = g.build(); return grow === 1 ? q : q.scale(grow, grow, grow) }
+  let arm: FoeModel['arm'] = null
+  if (at) { cut = 'arm'; const geo = shape(o.near); cut = 'body'; geo.translate(-at[0] * grow, -at[1] * grow, -at[2] * grow); arm = { geo, pivot: [at[0] * grow, at[1] * grow, at[2] * grow] } }
+  return { arm, geo: shape(o.near), far: shape(o.far), fallen: shape(o.fallen), height: o.height, pace: o.pace, draft: o.draft ?? 0.9 }
 }
 
 const done = new Map<Kind, FoeModel>()
 /** Built on first use, kept for good. */
 export function foeModel(k: Kind): FoeModel {
   let m = done.get(k)
-  if (!m) {
-    const o = make[k], grow = (BIG as Partial<Record<Kind, number>>)[k] ?? 1, shape = (f: (g: Geo) => void) => { const g = new Geo(); f(g); const q = g.build(); return grow === 1 ? q : q.scale(grow, grow, grow) }, at = shoulder(k)
-    let arm: FoeModel['arm'] = null
-    if (at) { cut = 'arm'; const geo = shape(o.near); cut = 'body'; geo.translate(-at[0], -at[1], -at[2]); arm = { geo, pivot: at } }
-    done.set(k, (m = { arm, geo: shape(o.near), far: shape(o.far), fallen: shape(o.fallen), height: o.height, pace: o.pace, draft: o.draft ?? 0.9 }))
-  }
+  if (!m) done.set(k, (m = cutOut(make[k], shoulder(k), (BIG as Partial<Record<Kind, number>>)[k] ?? 1)))
   return m
 }

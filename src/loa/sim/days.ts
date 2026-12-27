@@ -142,7 +142,7 @@ export function makeDays(w: World): Days {
   }
   const dawn = () => {
     w.army.rout('chay')
-    w.town.dawn(); w.band.dawn()
+    w.town.dawn(); w.band.dawn(); w.troops?.dawn()
     for (const { self: p } of w.crew) { p.hp = p.maxHp; p.down = 0 }
     enter('rangDong', LENGTH.rangDong)
   }

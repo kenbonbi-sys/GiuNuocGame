@@ -145,6 +145,7 @@ const HITS: HitKind[] = ['dam', 'riu', 'no', 'noThan', 'sung', 'phao', 'da', 'lu
 const NODES: NodeKind[] = ['canh', 'cuoi', 'tranh', 'luaMa', 'tre', 'cay', 'lim', 'da', 'dong', 'sat'], SKILLS = [...SELF_SKILLS, ...HEROES.map(h => HERO[h].skill)]
 const p3 = (spread = 40) => ({ x: r(-spread, spread), y: 1, z: r(-spread, spread) })
 const MAKE: Record<Ev['t'], () => Ev> = {
+  linhMoi: () => ({ t: 'linhMoi', of: 'vua', ...p3() }), linhNga: () => ({ t: 'linhNga', of: 'vua', face: 0, ...p3() }), linhChua: () => ({ t: 'linhChua', ...p3() }),
   len: () => ({ t: 'len', what: any(['ngua', 'thuyen', ''] as const), ...p3() }), sam: () => ({ t: 'sam', what: 'ngua', ...p3() }), donGop: () => ({ t: 'donGop', n: 1, goods: { go: 9 } }),
   toiNoi: () => ({ t: 'toiNoi', name: 'Hoa Lư', ...p3() }), phi: () => ({ t: 'phi', to: '', ...p3() }),
   thay: () => ({ t: 'thay', kind: any(['soi', 'heo', 'ho', 'casau', 'bo', 'xac'] as const), ...p3(), n: 3 }), haO: () => ({ t: 'haO', kind: 'soi', ...p3(), coins: 20 }),

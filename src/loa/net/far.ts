@@ -4,6 +4,7 @@
  * never waits for the wire; whatever they do to others is worked out at home.
  */
 import { FOE } from '../core/data.ts'
+import { DRILL } from '../core/troops.ts'
 import { FOES, WATER, type Body, type Ev, type HeroId, type State, type Work, type WorkKind } from '../core/types.ts'
 import { wrapAngle } from '../../core/math.ts'
 import type { Ranks } from '../sim/army.ts'
@@ -47,6 +48,7 @@ export class Far extends Sim {
       chop: none, hurt: () => false, pay: () => true, gain: none, dawn: none, step: none,
     })
     Object.assign(w.band, { talk: ask('talk'), order: ask('order'), learn: ask('learn'), train: ask('train'), hurt: none, xp: none, on: none, dawn: none, step: none })
+    Object.assign(w.troops, { recruit: ask('recruit'), guard: ask('guard'), hurt: none, dawn: none, step: none })
     Object.assign(w.days, { horn: ask('horn'), next: ask('next'), goEndless: ask('endless'), step: none })
     Object.assign(w.dead, { take: none, drop: none, burn: none, wake: none, fall: none, step: none })
     Object.assign(army, { hurt: () => false, blast: none, lance: none, slow: none, lure: none, spawn: none, rout: none, step: none })
@@ -94,7 +96,8 @@ export class Far extends Sim {
     s.time += dt; s.t += dt
     if (isFinite(s.left)) s.left = Math.max(0, s.left - dt)
     // clocks run on by themselves
-    for (const b of s.works) { b.age += dt; b.hurtT += dt; b.sinceShot += dt }
+    for (const b of s.works) { b.age += dt; b.hurtT += dt; b.sinceShot += dt; if (b.q?.length) b.qt = (b.qt ?? 0) + dt * DRILL[b.level - 1] }
+    for (const t of s.troops) { t.age += dt; t.hitT += dt; t.hurtT += dt }
     for (const m of s.mates) { m.hitT += dt; m.hurtT += dt; m.skillT += dt; m.cd = Math.max(0, m.cd - dt) }
     for (const v of s.folk) v.t += dt
     for (const c of s.chiefs) c.actT += dt
@@ -232,7 +235,7 @@ export class Far extends Sim {
     if (still || (x === undefined && z === undefined)) return
     let g = this.ways.get(o)
     if (!g) this.ways.set(o, (g = { x: (q.x as number) ?? x ?? 0, z: (q.z as number) ?? z ?? 0, n: 0 }))
-    g.x = x ?? g.x; g.z = z ?? g.z; g.n = EASE
+    g.x = x ?? g.x; g.z = z ?? g.z; g.n = 'seat' in q ? EASE * 3 : EASE
     if (q.x === undefined || Math.hypot(g.x - (q.x as number), g.z - (q.z as number)) > 8) { q.x = g.x; q.z = g.z; g.n = 0; if (r.y === undefined) q.y = this.w.land.y(g.x, g.z) }
   }
   private lay([come, gone]: [(Body & { at: number })[], number[]]) {

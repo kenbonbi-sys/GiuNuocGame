@@ -4,6 +4,7 @@
  */
 import { FOE, LEVEL_NEEDS, NODE, PRICE, SELF, TOOL_COST, WEAPON, WORK, heart } from '../core/data.ts'
 import { HERO } from '../core/heroes.ts'
+import { TROOP, TROOPS } from '../core/troops.ts'
 import { SELF_TREE } from '../core/self.ts'
 import { FOES, N, RES, isBoss, type Cost, type HeroId, type Level, type Mate, type Res, type Talent, type Weapon, type Wild, type WorkKind } from '../core/types.ts'
 import { isOut } from './roam.ts'
@@ -26,6 +27,8 @@ const PLAN: Want[] = [
   xay('loi', 1, 4), xay('thanCo'), xay('xuong', 1, 2), xay('thanCo', 2), luy(99, 2), riu(3), xay('lan', 3, 2), xay('mieu', 1, 2), xay('thanCo', 3), xay('mayDa', 2, 2), xay('choiNo', 10, 2), xay('choiNo', 5, 3), xay('chong', 12, 2), xay('thieu', 2, 2), xay('loRen', 1, 2),
   xay('kho', 2, 2), xay('khach', 2, 2), xay('thanCo', 4), xay('loi', 1, 5), xay('noThan'), xay('thanCo', 3, 2), xay('choiNo', 12, 2), xay('noThan', 2), xay('cong', 1, 3), luy(24, 3), xay('loRen', 1, 3), vk('sung'), xay('choiNo', 8, 3), luy(50, 3), xay('mayDa', 3, 2), xay('thanCo', 4, 2), xay('noThan', 4), xay('thanCo', 5, 3), luy(99, 3), xay('noThan', 4, 2), xay('choiNo', 14, 3),
 ]
+/** where a camp comes in for one who wants soldiers: after which wish of the plan */
+const CAMPS: [after: number, Want][] = [[17, xay('binh')], [46, xay('binh', 1, 2)], [55, xay('binh', 2, 2)], [72, xay('binh', 2, 3)], [84, xay('binh', 3, 3)]]
 /** half side of the ring of wall in cells, and half the width of the way in */
 const RING = 12, WAY = 1
 /** towers belong to the front, the rest to the back */
@@ -57,9 +60,12 @@ export class Bot {
   private flee = false
   /** something can be made that is only made by the fire */
   private home = false
+  private plan: Want[]
 
-  constructor(sim: Sim, skill = 0.75) {
+  /** `soldiers`: he builds camps and keeps them full */
+  constructor(sim: Sim, skill = 0.75, soldiers = false) {
     this.sim = sim; this.skill = skill
+    this.plan = soldiers ? PLAN.flatMap((q, i) => [q, ...CAMPS.filter(c => c[0] === i).map(c => c[1])]) : PLAN
     const { land } = sim.w
     for (let i = 0; i < N * N; i++) this.dry[i] = land.open((i % N) * 2 - N + 1, Math.floor(i / N) * 2 - N + 1) ? 1 : 0
   }
@@ -181,7 +187,7 @@ export class Bot {
     this.short.length = 0
     const kept: Cost = {}
     let waiting = 0
-    for (const q of PLAN) {
+    for (const q of this.plan) {
       const o = this.step(q)
       if (!o) continue
       // what the wishes before this one are being saved for is not touched
@@ -278,6 +284,16 @@ export class Bot {
     for (const m of s.mates) if (m.state === 'theo' && m.points > 0) { const t = pick(HERO[m.id].tree, m.learnt, m.points); if (t) sim.learn(m.id, t.id) }
   }
 
+  /** soldiers for whatever is over, of every kind he can have in turn */
+  private levy(spare: number) {
+    const { sim } = this, { s, troops, town } = sim.w
+    for (const b of s.works) if (b.kind === 'binh' && !b.ruined) for (let k = 0; k < 4 && (b.q?.length ?? 0) < 4; k++) {
+      const of = TROOPS.filter(q => troops.may(q)).sort((p, q) => troops.count(p) * TROOP[p].room - troops.count(q) * TROOP[q].room)[k], i = of && TROOP[of]
+      if (!i || troops.used() + i.room > troops.beds() || town.lack(i.cost) || (i.cost.tien ?? 0) > spare || s.stock.lua - (i.cost.lua ?? 0) < 12) continue
+      if (sim.recruit(b.id, of, 1)) spare -= i.cost.tien ?? 0
+    }
+  }
+
   /** coins that nobody is saving for go into the generals; and each of them has his place */
   private muster(kept: number) {
     const { sim } = this, s = sim.s, ours = s.mates.filter(m => m.state === 'theo')
@@ -287,6 +303,7 @@ export class Bot {
       const n = Math.min(40, Math.floor(s.room - s.stock[r] - 1), Math.floor((spare * 0.6) / (PRICE[r] ?? 9)))
       if (n > 4 && sim.trade(r, n)) { spare = s.stock.tien - kept; break }
     }
+    this.levy(spare)
     if (!ours.length) return
     // not all on the first morning: what is not needed by noon
     if (spare > 60 + (1 - this.skill) * 200 && s.phase === 'sang' && s.left < 60) { const m = ours.reduce((a, b) => (b.level < a.level ? b : a)); sim.train(m.id, Math.min(60, Math.floor(spare / 2))) }

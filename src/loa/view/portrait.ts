@@ -10,9 +10,11 @@ import { Geo } from '../../render/geo.ts'
 import { TAU } from '../../core/math.ts'
 import { WORK } from '../core/data.ts'
 import { FOES, HEROES, isBoss, type FoeKind, type HeroId, type Level, type WorkKind } from '../core/types.ts'
+import { TROOPS, type TroopId } from '../core/troops.ts'
 import type { BossPose, BuildingModel, FoeModel, HeroModel, MakeBoss } from '../models/types.ts'
 
-export type Sitter = WorkKind | HeroId | FoeKind
+/** soldiers by the name of whom they follow, with `q-` before it */
+export type Sitter = WorkKind | HeroId | FoeKind | `q-${TroopId}`
 /** Where the models come from. They are handed in, so that the camera also works while a model is missing. */
 export interface Models {
   work?(k: WorkKind, level: Level): BuildingModel
@@ -20,10 +22,11 @@ export interface Models {
   wall?(level: 1 | 2 | 3): { post: THREE.BufferGeometry; arm: THREE.BufferGeometry }
   hero?(id: HeroId): HeroModel
   foe?(k: FoeKind): FoeModel
+  troop?(k: TroopId): FoeModel
   boss?: MakeBoss
 }
 export const WORKS = Object.keys(WORK) as WorkKind[]
-export const SITTERS: Sitter[] = [...WORKS, ...HEROES, ...FOES]
+export const SITTERS: Sitter[] = [...WORKS, ...HEROES, ...FOES, ...TROOPS.map(k => `q-${k}` as const)]
 
 /** side of the photograph, of the card, and the paper left on round the outline */
 const SHOT = 672, SIZE = 224, MARGIN = 5
@@ -124,6 +127,14 @@ export class Portraits {
       // head and shoulders, from the breast to the top of whatever is worn; no closer than MAN, so that a boy stays smaller than a giant
       const tall = h.arm.pivot[1] / 0.985, low = tall * 0.8, top = Math.max(crownOf(h.body.geo) + 0.05, low + MAN)
       return { object: g, box: new THREE.Box3(new THREE.Vector3(-0.5, low, -0.4), new THREE.Vector3(0.5, top, 0.4)), bust: true }
+    }
+    if (k.startsWith('q-')) {
+      const h = m.troop?.(k.slice(2) as TroopId)
+      if (!h) return null
+      const g = new THREE.Group()
+      g.add(still(h.geo))
+      if (h.arm) { const a = still(h.arm.geo); a.position.set(...h.arm.pivot); g.add(a) }
+      return whole(g)
     }
     if (isBoss(k as FoeKind)) {
       const b = m.boss?.(k as 'toaDo')

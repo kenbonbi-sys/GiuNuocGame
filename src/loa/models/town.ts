@@ -1038,6 +1038,60 @@ function outpost(l: L3): BuildingModel {
   } })
 }
 
+/** A post with a cross-piece, wrapped in straw and tied: for those who learn. */
+function dummy(g: Geo, p: V3, yaw: number, shield: PalName | null) {
+  g.at(p, () => {
+    rod(g, [0, -0.3, 0], [0, 1.1, 0], 0.09, 0.08, 5, 'goSam', { cap: false }); rod(g, [-0.62, 1.28, 0], [0.62, 1.28, 0], 0.07, 0.07, 5, 'go')
+    g.lathe([[0.26, 0.62], [0.33, 0.8], [0.34, 1.25], [0.2, 1.5]], 9, 'rom'); g.ball(0.25, 1, 'rom', { p: [0, 1.72, 0] })
+    for (const y of [0.82, 1.18]) g.torus(0.345, 0.03, 10, 4, 'son', { p: [0, y, 0], r: [Math.PI / 2, 0, 0] })
+    g.torus(0.19, 0.03, 9, 4, 'romSam', { p: [0, 1.53, 0], r: [Math.PI / 2, 0, 0] })
+    for (const s of [-1, 1]) g.cone(0.13, 0.3, 6, 'rom', { p: [s * 0.62, 1.28, 0], r: [0, 0, s * -1.57] })
+    if (shield) { g.at([0.5, 1.05, 0.2], () => { g.lathe([[0.34, 0], [0.3, 0.07], [0.08, 0.13], [0.001, 0.14]], 10, shield, { r: [Math.PI / 2, 0, 0] }) }, [0, 0.2, 0]) }
+  }, [0, yaw, 0])
+}
+/** Where the one who is being trained stands, and the post he strikes at. */
+export const YARD = { x: 1.15, z: 1.25, yaw: 0.6 }
+/** The camp: a long house at the back, the trodden yard before it with straw men, a butt for the archers, racks of arms and a drum. */
+function camp(l: L3): BuildingModel {
+  const g = new Geo(), lamps: V3[] = [], post: PalName = l > 2 ? 'son' : l > 1 ? 'lim' : 'go', X = 4.7, Z = 3.7
+  pad(g, 9.8, 7.8, l > 2 ? 'san' : 'datNen', 0.08)
+  // a fence on three sides, open to the front
+  const fence = (ax: number, az: number, bx: number, bz: number) => {
+    const len = Math.hypot(bx - ax, bz - az), n = Math.round(len / 1.15)
+    for (let i = 0; i <= n; i++) { const x = lerp(ax, bx, i / n), z = lerp(az, bz, i / n), h = 1.25 + (i % 2) * 0.1; rod(g, [x, -0.4, z], [x, h, z], 0.11, 0.1, 6, l > 1 ? 'goSam' : 'tre', { cap: false }); spike(g, [x, h - 0.02, z], [0, 1, 0], 0.105, 0.24, 6, l > 2 ? 'dong' : 'rom') }
+    for (const y of [0.45, 0.95]) rod(g, [ax, y, az], [bx, y, bz], 0.06, 0.06, 5, 'tre', { cap: false })
+  }
+  fence(-X, 2.6, -X, -Z); fence(-X, -Z, X, -Z); fence(X, -Z, X, 2.6)
+  // the long house: thatch, later tiles on a floor of stone
+  const F = l > 1 ? 0.34 : 0.1
+  if (l > 1) terrace(g, 6.8, 3.1, 0, F, -2.0, 'daSam', 'da')
+  g.at([-0.6, 0, -2.0], () => {
+    for (const x of [-2.9, -1.0, 1.0, 2.9]) for (const z of [-1.15, 1.2]) { if (l > 1) pillar(g, x, z, F, 1.75, 0.13, post, l > 2 ? 'vang' : 'dong'); else rod(g, [x, -0.3, z], [x, F + 1.75, z], 0.12, 0.11, 6, post, { cap: false }) }
+    for (const z of [-1.15, 1.2]) g.box(6.1, 0.16, 0.16, l > 1 ? post : 'goSam', { p: [0, F + 1.75, z] })
+    g.box(5.9, 1.55, 0.1, l > 1 ? 'go' : 'romSam', { p: [0, F + 0.8, -1.12] })
+    ridgeRoof(g, { w: 3.5, d: 1.95, y: F + 1.72, h: 1.45, n: 14, kind: l > 1 ? 'ngoi' : 'rom', seed: 5, cap: l > 2 ? 'giay' : l > 1 ? 'da' : undefined, rise: 0.16, up: l > 2 ? 0.14 : l > 1 ? 0.06 : 0 })
+    // bunks with rolled mats
+    for (const x of [-2.0, 0, 2.0]) { g.box(1.5, 0.12, 1.5, 'go', { p: [x, F + 0.42, -0.3] }); for (const s of [-0.62, 0.62]) g.box(0.1, 0.4, 1.4, 'goSam', { p: [x + s, F + 0.2, -0.3] }); rod(g, [x - 0.55, F + 0.6, -0.85], [x + 0.55, F + 0.6, -0.85], 0.15, 0.15, 7, x ? 'rom' : 'son') }
+  })
+  // the yard
+  dummy(g, [2.05, 0.06, 2.35], -2.5, l > 1 ? 'son' : null); dummy(g, [3.75, 0.06, 1.35], -2.0, l > 2 ? 'cham' : null)
+  g.at([-3.75, 0.08, 1.55], () => {
+    // the butt: straw wound into a wheel, on three legs, arrows in it
+    for (const [x, z] of [[-0.42, -0.1], [0.42, -0.1], [0, -0.75]]) rod(g, [x, -0.2, z], [x * 0.35, 1.75, -0.22], 0.07, 0.06, 5, 'goSam', { cap: false })
+    g.at([0, 1.05, 0], () => { g.lathe([[0.72, -0.14], [0.74, 0.02], [0.68, 0.1], [0.001, 0.12]], 16, 'rom', { r: [Math.PI / 2, 0, 0] }); for (const [r, c] of [[0.5, 'giay'], [0.32, 'son'], [0.13, 'vang']] as [number, PalName][]) g.lathe([[r, 0.1], [0.001, 0.135 + (0.5 - r) * 0.04]], 14, c, { r: [Math.PI / 2, 0, 0] }) }, [-0.12, 0, 0])
+    for (const [x, y] of [[0.1, 1.12], [-0.22, 0.9], [0.05, 1.35]]) { rod(g, [x, y, 0.1], [x + 0.06, y + 0.08, 0.78], 0.02, 0.02, 4, 'rom', { cap: false }); flat(g, [[-0.07, -0.1], [0.07, -0.1], [0.05, 0.12], [-0.05, 0.12]], 'trang', { p: [x + 0.06, y + 0.08, 0.74], r: [1.4, 0, 0] } as never) }
+  }, [0, 0.75, 0])
+  g.at([-2.0, 0.08, 0.35], () => rack(g, 1.7, l > 1 ? 'thep' : 'dong', 4 + l), [0, 0.1, 0]); if (l > 1) g.at([4.0, 0.08, -0.6], () => rack(g, 1.4, 'thep', 5), [0, -1.4, 0])
+  g.at([-4.0, 0.08, -0.4], () => drum(g, [0, 0, 0], l > 1 ? 0.62 : 0.5), [0, 0.9, 0])
+  if (l > 1) crate(g, [3.9, 0.08, -2.7], 0.75, 0.3)
+  // colours at the way in, and light
+  pole(g, [-X, 0.06, 3.1], 4.4 + l * 0.7, { long: 'son', trim: 'vang', top: l > 1 ? 'vang' : 'dong' }); pole(g, [X, 0.06, 3.1], 4.0 + l * 0.7, { size: 1.05, top: l > 1 ? 'vang' : 'dong' })
+  if (l > 2) { pole(g, [-X, 0.06, -Z], 6.6, { long: 'cham', trim: 'vang' }); pole(g, [X, 0.06, -Z], 6.6, { long: 'son', trim: 'luaChin' }) }
+  torch(g, lamps, [-3.0, 0.08, 3.2], 1.6); torch(g, lamps, [3.4, 0.08, 3.3], 1.6)
+  g.at([-0.7, 0.08, 1.75], () => { flame(g, [0, 0.16, 0], 0.5, 4, 1); ring(g, [0, 0, 0], 0.6, 8, 0.17, ['da', 'daSam']) }); lamps.push([-0.7, 1.1, 1.75])
+  return { base: g.build(), height: 4.6 + l * 0.2, lamps }
+}
+
 // ------------------------------------------------------------------ all of them
 
 type Kind = Exclude<WorkKind, 'luy'>
@@ -1051,7 +1105,7 @@ const BUILD: Record<Kind, (l: Level) => BuildingModel> = {
   chieng: l => again('chieng', three(l), 1.04, { y: 0.06, d: 0.8, more: disc((['dat', 'daSam', 'da'] as PalName[])[three(l) - 1], 5.4, 3.5, 0.05) }),
   loRen: l => FORGE(three(l)),
   mieu: l => again('mieu', three(l), [1.12, 1.02, 0.98][l - 1] ?? 1, { y: 0.06, more: disc((['datNen', 'daSam', 'da'] as PalName[])[three(l) - 1], 5.3) }),
-  don: l => outpost(three(l)),
+  binh: l => camp(three(l)), don: l => outpost(three(l)),
   ruong: l => (l >= 3 ? ruong3() : again('ruong', three(l), 1.18, { more: disc('datSam', 7.5, 7.5, 0.03) })),
 }
 const made = new Map<string, BuildingModel>()
@@ -1137,6 +1191,12 @@ const WRECK: Partial<Record<WorkKind, (g: Geo) => void>> = {
   kho(g) { stain(g, 5.4, 5.4, 35); g.box(4.4, 0.3, 3.4, 'daSam', { p: [0, 0.1, -0.6] }); for (const [x, z, h, a] of [[-1.9, -2.0, 1.9, 0.05], [1.9, -2.0, 1.2, -0.08], [1.9, 0.8, 1.6, -0.04], [-1.9, 0.8, 0.8, 0.1]]) burnt(g, x, z, h, 0.17, [a, 0.02], 'go'); slab(g, [-0.5, 0.95, -0.7], [0.36, 0.28, 0.16], 1.9, 2.4, 'phuSa', 'ngoiSam'); g.box(0.1, 1.2, 2.2, 'go', { p: [1.8, 0.8, -0.7], r: [0, 0.05, 0.14] }); crate(g, [1.2, 0.1, 1.7], 0.7, 0.5); sack(g, [-1.6, 0.05, 1.9], 0.9, 'rom'); for (let i = 0; i < 4; i++) g.lathe([[0.42, 0], [0.2, 0.2], [0, 0.24]], 7, 'luaChin', { p: [-0.6 + i * 0.5, 0.05, 1.7 + (i % 2) * 0.4] }); rubble(g, 36, 6, 5, 5, ['daSam', 'da', 'phuSa']); embers(g, 37, 6, 4, 4) },
   xuong(g) { stain(g, 5.4, 5.4, 39); for (const [x, z, h, a] of [[-2.0, -2.0, 1.7, 0.05], [0, -2.0, 1.0, 0.1], [2.0, -2.0, 2.0, -0.05], [-2.0, 0.5, 0.8, 0.06], [2.0, 0.5, 1.4, -0.1]]) burnt(g, x, z, h, 0.15, [a, 0.03], 'go'); slab(g, [-0.5, 0.85, -0.9], [0.4, 0.15, 0.1], 2.0, 2.3, 'rom', 'romSam'); g.torus(0.6, 0.09, 13, 4, 'goSam', { p: [1.5, 0.14, 1.2], r: [Math.PI / 2 - 0.12, 0, 0] }); g.at([-0.6, 0.05, 1.9], () => { rod(g, [-1.4, 0.28, 0], [0.4, 0.28, 0], 0.26, 0.25, 8, 'go'); g.box(1.2, 0.4, 0.4, 'muc', { p: [1.0, 0.28, 0] }) }, [0, 0.2, 0]); rubble(g, 40, 4, 5, 5, ['daSam', 'da'], 0.8); embers(g, 41, 7, 4.4, 4.4) },
   thieu(g) { stain(g, 5.2, 5.2, 43); for (const [x, z, a] of [[-1.7, 1.2, 0.3], [1.8, 1.5, 1.2], [1.6, -1.6, 0.2], [-1.5, -1.7, 0.9]]) g.box(1.1, 0.4, 0.7, 'da', { p: [x, 0.18, z], r: [0.08, a, 0.1] }); annulusAt(g, 1.3, 0.12, 'muc', {}, 10); for (let i = 0; i < 6; i++) { const p = polar(0.5, i * 1.1, 0.2 + (i % 3) * 0.14), e = polar(1.0, i * 1.1 + 0.9, 0); fallen(g, add(p, e, -1), add(p, e), 0.13, i % 2 ? 'go' : 'goSam') } rubble(g, 44, 6, 4.8, 4.8, ['daSam', 'da']); embers(g, 45, 6, 2.4, 2.4) },
+  binh(g) {
+    stain(g, 9.4, 7.4, 71); for (const [x, z, h, a] of [[-3.4, -3.0, 1.8, 0.06], [-1.4, -3.0, 0.9, 0.1], [0.6, -3.0, 2.0, -0.05], [2.4, -3.0, 1.2, -0.1], [-3.4, -0.7, 0.7, 0.1], [2.4, -0.7, 1.5, -0.08], [2.05, 2.3, 0.8, 0.2], [-4.6, 2.8, 1.6, 0.1]] as [number, number, number, number][]) burnt(g, x, z, h, 0.13, [a, a * 0.6], 'go')
+    slab(g, [-1.5, 0.6, -1.9], [0.34, 0.2, 0.12], 2.6, 2.4, 'rom', 'goSam'); slab(g, [1.6, 0.4, -1.2], [0.2, -0.5, -0.3], 1.6, 1.9, 'rom', 'goSam')
+    g.lathe([[0.7, 0], [0.72, 0.1], [0.001, 0.14]], 12, 'rom', { p: [-3.2, 0.12, 1.6], r: [0.12, 0, 0.08] }); fallen(g, [-0.6, 0.16, 1.2], [1.6, 0.14, 2.6], 0.09, 'goSam')
+    rubble(g, 72, 9, 8.4, 6.4, ['daSam', 'datNen', 'da']); embers(g, 73, 6, 6, 5)
+  },
   cho(g) {
     stain(g, 7.2, 5.2, 47); for (const [x, z, h, a] of [[-3.2, -1.6, 1.8, 0.08], [-1.6, -1.6, 1.1, 0.1], [1.7, -1.7, 1.5, -0.1], [3.2, -1.5, 0.8, -0.1], [-3.2, 0, 0.7, 0.1], [0.2, -2.0, 1.3, 0.05]]) burnt(g, x, z, h, 0.09, [a, 0.05], 'tre')
     // awnings lie where they fell

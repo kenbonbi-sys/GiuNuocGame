@@ -309,12 +309,12 @@ const SLOTS = 1 << 16, MASK = SLOTS - 1
 const GONE = 256
 
 /** A blow: back a little, into it, and home. `at`: where on the way it lands. */
-const thrust = (t: number, at: number) => (t < at * 0.55 ? -0.35 * sin((t / (at * 0.55)) * PI * 0.5) : t < at ? -0.35 + 1.35 * ((t - at * 0.55) / (at * 0.45)) ** 2 : max(0, 1 - ((t - at) / (1 - at)) ** 0.7))
+export const thrust = (t: number, at: number) => (t < at * 0.55 ? -0.35 * sin((t / (at * 0.55)) * PI * 0.5) : t < at ? -0.35 + 1.35 * ((t - at * 0.55) / (at * 0.45)) ** 2 : max(0, 1 - ((t - at) / (1 - at)) ** 0.7))
 
 /** where the arm is on its way: turned down, turned across, thrust forward, raised; and how the trunk turns after it */
-const J = { x: 0, y: 0, push: 0, lift: 0, twist: 0 }
+export const J = { x: 0, y: 0, push: 0, lift: 0, twist: 0 }
 /** `t` 0..1 of the move, `at` where it lands, `how` as in ARM */
-function swing(how: number, level: number, t: number, at: number) {
+export function swing(how: number, level: number, t: number, at: number) {
   // drawn back slowly, there in no time, a moment in it, and slowly home
   const back = smooth(0, at * 0.62, t), hit = clamp((t - at * 0.68) / (at * 0.32)) ** 2, home = smooth(at + 0.12, 1, t), k = 1 - home, d = (back - hit) * k, h = hit * k
   if (how === 1) { J.x = level * back * k; J.y = 0; J.push = -0.34 * d + 0.66 * h; J.lift = -0.1 * back * k; J.twist = -0.42 * d + 0.34 * h }
@@ -322,7 +322,7 @@ function swing(how: number, level: number, t: number, at: number) {
   else if (how === 3) { J.x = -0.35 * d + 0.3 * h; J.y = 0; J.push = 0.12 * h; J.lift = 0.24 * back * k; J.twist = 0 }
   else { J.x = -1.15 * d + 0.75 * h; J.y = 0.35 * h; J.push = 0.3 * h - 0.1 * d; J.lift = 0.1 * d; J.twist = -0.3 * d + 0.4 * h }
 }
-const REST = () => { J.x = J.y = J.push = J.lift = J.twist = 0 }
+export const REST = () => { J.x = J.y = J.push = J.lift = J.twist = 0 }
 
 interface Puppet { p: BossFigure; id: number; /** 0 up and about, ..1 falling, 1 lying, ..2 fading */ k: number; /** the last picture he was needed for */ seen: number; /** the body he is now, or -1 */ body: number; s: BossPose; w: Walkers }
 

@@ -7,6 +7,7 @@
 import { BOSS_ACT, FOE, NODE, ROWS, WORK } from '../core/data.ts'
 import { CELL, DO, FOES, HALF, HEROES, N, WATER, isBoss, isDead } from '../core/types.ts'
 import type { Army, Body, BossKind, Chief, Dead, FoeKind, Foes, HitKind, Lair, NodeKind, Work, WorkKind, World } from '../core/types.ts'
+import { MOST_TROOPS, type Troop } from '../core/troops.ts'
 import { TAU, wrapAngle } from '../../core/math.ts'
 import { isOut } from './roam.ts'
 
@@ -45,8 +46,8 @@ const HIT_NO = Object.fromEntries(HITS.map((k, i) => [k, i])) as Record<HitKind,
 const LOUD = new Set<HitKind>(['noThan', 'sung', 'phao', 'da', 'lua', 'chieu'])
 /** what archers and engines aim at before all else */
 const ARMED = new Set<WorkKind>(['choiNo', 'noThan', 'mayDa', 'thanCo', 'chieng'])
-/** from here on a goal means a building; below it one of ours: 1 the chieftain, 2.. the generals in the order of HEROES */
-const NHA = 100
+/** from here on a goal means a building; below it one of ours: 1 the chieftain, 2.. the generals in the order of HEROES, then the friends, then our soldiers */
+const NHA = 1000
 /** ids find their rows through this many slots */
 const SLOTS = 1 << 16, MASK = SLOTS - 1
 /**
@@ -299,10 +300,30 @@ export function makeArmy(w: World): Ranks {
   let hard = new Uint8Array(1024), owe = new Float32Array(1024), oweX = new Float32Array(1024), oweZ = new Float32Array(1024)
   const debts: number[] = []
   let fire: Work | null = null
-  // men: 0 the chieftain, 1.. the generals, from PAL on the chieftains who came to help
-  const PAL = HEROES.length + 1, MEN = PAL + 3, up = new Uint8Array(MEN), menX = new Float32Array(MEN), menZ = new Float32Array(MEN), menV = new Float32Array(MEN), menF = new Float32Array(MEN)
+  // men: 0 the chieftain, 1.. the generals, from PAL on the chieftains who came to help, from LINH on our soldiers by their seats
+  const PAL = HEROES.length + 1, LINH = PAL + 3, MEN = LINH + MOST_TROOPS, up = new Uint8Array(MEN), menX = new Float32Array(MEN), menZ = new Float32Array(MEN), menV = new Float32Array(MEN), menF = new Float32Array(MEN)
   const live = new Int32Array(MEN), pain = new Float32Array(MEN), painX = new Float32Array(MEN), painZ = new Float32Array(MEN)
   let nLive = 0, diet = 1, luck = 1
+  // soldiers are many: whoever looks for one asks the few squares round him. `from` the first of a square, `then` the next in it
+  const LOT = 16, LOTS = (HALF * 2) / LOT, from = new Int16Array(LOTS * LOTS), then = new Int16Array(MEN), host = new Int32Array(MOST_TROOPS)
+  let nHost = 0, hostX0 = 0, hostX1 = 0, hostZ0 = 0, hostZ1 = 0
+  const lot = (v: number) => { const c = ((v + HALF) / LOT) | 0; return c < 0 ? 0 : c >= LOTS ? LOTS - 1 : c }
+  const enrol = (all: readonly Troop[] | undefined) => {
+    nHost = 0
+    if (!all?.length) return
+    from.fill(-1); hostX0 = hostZ0 = 1e9; hostX1 = hostZ1 = -1e9
+    for (const t of all) {
+      const k = LINH + t.seat
+      if (!(t.hp > 0)) continue
+      up[k] = 1; menX[k] = t.x; menZ[k] = t.z; menV[k] = t.speed; menF[k] = t.face; host[nHost++] = k
+      const c = lot(t.z) * LOTS + lot(t.x)
+      then[k] = from[c]; from[c] = k
+      if (t.x < hostX0) hostX0 = t.x
+      if (t.x > hostX1) hostX1 = t.x
+      if (t.z < hostZ0) hostZ0 = t.z
+      if (t.z > hostZ1) hostZ1 = t.z
+    }
+  }
 
   const look = () => {
     fire = null; towers.length = 0
@@ -331,6 +352,7 @@ export function makeArmy(w: World): Ranks {
       if (m.hp <= 0) continue
       up[k] = 1; menX[k] = m.x; menZ[k] = m.z; menV[k] = m.speed; menF[k] = m.face; live[nLive++] = k
     }
+    enrol(s.troops)
     diet = w.best('diet', 1); luck = w.best('tien', 1)
   }
   let manD = 0
@@ -340,6 +362,18 @@ export function makeArmy(w: World): Ranks {
     for (let j = 0; j < nLive; j++) {
       const k = live[j], dx = menX[k] - x, dz = menZ[k] - z, d = dx * dx + dz * dz
       if (d < bd) { bd = d; best = k }
+    }
+    // a soldier farther than this is nobody's business yet
+    const R = 14
+    if (nHost && x > hostX0 - R && x < hostX1 + R && z > hostZ0 - R && z < hostZ1 + R) {
+      const x1 = lot(x + R), z1 = lot(z + R)
+      if (bd > R * R) bd = R * R
+      let near = -1
+      for (let q = lot(z - R); q <= z1; q++) for (let p = lot(x - R); p <= x1; p++) for (let k = from[q * LOTS + p]; k >= 0; k = then[k]) {
+        const dx = menX[k] - x, dz = menZ[k] - z, d = dx * dx + dz * dz
+        if (d < bd) { bd = d; near = k }
+      }
+      if (near >= 0) best = near; else bd = best >= 0 ? (menX[best] - x) ** 2 + (menZ[best] - z) ** 2 : 1e9
     }
     manD = Math.sqrt(bd) - MAN
     return best
@@ -367,6 +401,7 @@ export function makeArmy(w: World): Ranks {
   }
   const ours = (x: number, z: number, r: number, dmg: number, siege: number) => {
     for (let j = 0; j < nLive; j++) { const k = live[j]; if (Math.hypot(menX[k] - x, menZ[k] - z) < r + MAN) hitMan(k, dmg, x, z) }
+    for (let j = 0; j < nHost; j++) { const k = host[j]; if (Math.hypot(menX[k] - x, menZ[k] - z) < r + MAN) hitMan(k, dmg, x, z) }
     if (siege <= 0) return
     let first = -1, fd = r
     for (let i = 0; i < s.works.length; i++) {
@@ -627,6 +662,7 @@ export function makeArmy(w: World): Ranks {
       pain[k] = 0
       if (k === 0) w.crew[0].me.hurt(d, painX[0], painZ[0]); else if (k >= PAL) w.as(k - PAL + 1, () => w.me.hurt(d, painX[k], painZ[k])); else w.band.hurt(HEROES[k - 1], d, painX[k], painZ[k])
     }
+    for (let j = 0; j < nHost; j++) { const k = host[j]; if (pain[k]) { const d = pain[k]; pain[k] = 0; w.troops.hurt(k - LINH, d) } }
     if (debts.length) {
       for (let j = 0; j < debts.length; j++) { const id = debts[j], d = owe[id]; owe[id] = 0; w.town.hurt(id, d, oweX[id], oweZ[id]) }
       debts.length = 0
@@ -971,6 +1007,7 @@ export function makeArmy(w: World): Ranks {
     for (let j = 0; j < n; j++) if (gn[j] > 3.5) { const q = 3.5 / gn[j]; gx[j] *= q; gz[j] *= q }
     // nobody walks through our men
     for (let a = 0; a < nLive; a++) { qx = menX[live[a]]; qz = menZ[live[a]]; each(qx, qz, MAN, offMan) }
+    for (let a = 0; a < nHost; a++) { qx = menX[host[a]]; qz = menZ[host[a]]; each(qx, qz, MAN, offMan) }
   }
   const offMan = (i: number) => {
     const dx = f.x[i] - qx, dz = f.z[i] - qz, d = Math.hypot(dx, dz) || 0.01, p = RADIUS[f.kind[i]] + MAN - d, j = rank[i]

@@ -104,6 +104,9 @@ export class LoaFx implements FxApi {
       case 'thuyen': return home.landing(p, e)
       case 'len': { const y = p.top(e.x, e.z); if (e.what === 'thuyen') p.splash(e.x, y, e.z, 1.8); else p.dust(5, e.x, y, e.z, 0.5, 2.2, 0.5, 0.6); return }
       case 'sam': return home.armed(p, false)
+      case 'linhMoi': p.dust(6, e.x, p.top(e.x, e.z), e.z, 0.5, 2, 0.6, 0.6); return
+      case 'linhNga': p.dust(4, e.x, p.top(e.x, e.z), e.z, 0.5, 1.6, 0.4, 0.6); return
+      case 'linhChua': { const y = p.top(e.x, e.z); for (let i = 0; i < 3; i++) p.sp.stamp('sang', 'sao', 'ngoc').at(e.x + Math.random() - 0.5, y + 0.8 + i * 0.35, e.z + Math.random() - 0.5).vel(0, 1.1, 0).size(0.2, 0.42).life(0.5, 0.4).put(); return }
       case 'dot': { const g = this.w?.land.gates.find(q => q.id === e.gate); if (g) home.march(p, g.x, g.z, g.yaw, e.n); return }
       case 'tuVa': return home.horn(p)
       case 'pha': return turn(p, e)

@@ -7,6 +7,7 @@ import { icon as old, ICONS as OLD, type IconName as OldName } from '../../ui/ic
 import { el, flag, text } from '../../ui/dom.ts'
 import { cap } from '../../ui/paint.ts'
 import { RES, type Cost, type FoeKind, type HeroId, type MoveKind, type Res, type Skill, type Stock, type Weapon, type WorkKind } from '../core/types.ts'
+import type { TroopId } from '../core/troops.ts'
 import { pic, type LKit } from './kit.ts'
 
 const A = (d: string) => `<path class="a" d="${d}"/>`
@@ -102,7 +103,7 @@ export const TOOL_ICON = { 1: 'riuDa', 2: 'riuDong', 3: 'riuSat' } as const
 export const WEAPON_ICON: Record<Weapon, IconName> = { tay: 'dam', riu: 'riuDong', no: 'wNo', lienChau: 'wLienChau', hoaHo: 'wHoaHo', sung: 'wSung' }
 
 /** A photograph of a building, a general or a foe. As long as there is none, two letters stand in for it. */
-export function photo(n: HTMLElement, k: WorkKind | HeroId | FoeKind, name: string) {
+export function photo(n: HTMLElement, k: WorkKind | HeroId | FoeKind | `q-${TroopId}`, name: string) {
   if (n.dataset.k === k) return
   n.dataset.chu = name.split(' ').map(q => q[0]).slice(-2).join('')
   pic(n, k)

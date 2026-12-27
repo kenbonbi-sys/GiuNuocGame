@@ -4,6 +4,8 @@
  * the camera. A yaw of 0 looks toward +z, PI/2 toward +x, as everywhere in this project.
  */
 import type { Rng } from '../../core/math.ts'
+import type { Troop, TroopId } from './troops.ts'
+import type { Might } from '../sim/troops.ts'
 
 // ------------------------------------------------------------------ the land
 
@@ -89,6 +91,7 @@ export type WorkKind =
   | 'cho'      // market: coins for goods
   | 'khach'    // guest house: room for more generals
   | 'mieu'     // shrine: heals whoever stands near, slows the rising of the dead
+  | 'binh'     // training camp: our own soldiers, see core/troops.ts and sim/troops.ts
   | 'don'      // outpost: the only thing built outside Cổ Loa. Makes the land about it ours, sends goods home, see sim/forts.ts
 export type Level = 1 | 2 | 3 | 4 | 5
 
@@ -107,6 +110,8 @@ export interface Work {
   ruined: boolean
   /** towers: seconds until the next shot. Fields: share of the crop, 0..1. Pyre: bodies waiting. Oil pit: seconds it still burns */
   t: number
+  /** camps: who is being trained and who waits after him; how far the first has got, in seconds of a camp of the first level */
+  q?: TroopId[]; qt?: number
 }
 
 // ------------------------------------------------------------------ foes: thousands, so in columns and not in objects
@@ -358,6 +363,8 @@ export interface State {
   /** generals that can be with us at once (guest houses), and those that may follow */
   seats: number
   folk: Folk[]
+  /** our soldiers */
+  troops: Troop[]
   wilds: Wild[]
   /** what was taken out in the country, by the number of the thing: how much is left, and the day it was last touched */
   cut: Record<number, [number, number]>
@@ -392,7 +399,7 @@ export type Ev = (
   | { t: 'ban'; kind: ShotKind; x: number; y: number; z: number; tx: number; ty: number; tz: number; dur: number; mine?: boolean }
   | { t: 'phunLua'; x: number; y: number; z: number; dx: number; dz: number; r: number }
   | { t: 'trung'; kind: HitKind; x: number; y: number; z: number; dmg: number; r: number; crit: boolean; foe: number; mine: boolean; dx?: number; dz?: number }
-  | { t: 'chem'; who: HeroId | 'self' | 'pal' | 'foe'; x: number; y: number; z: number; face: number; r: number } // a swing of a blade or a fist
+  | { t: 'chem'; who: HeroId | 'self' | 'pal' | 'foe' | 'linh'; x: number; y: number; z: number; face: number; r: number } // a swing of a blade or a fist
   | { t: 'chet'; kind: FoeKind; x: number; y: number; z: number; mine: boolean; body: boolean }
   | { t: 'xacDay'; x: number; y: number; z: number; big: boolean }                 // a body gets up
   | { t: 'xacGom'; x: number; y: number; z: number; by: 1 | 2 | 3 }                // picked up
@@ -425,6 +432,9 @@ export type Ev = (
   | { t: 'len'; what: 'ngua' | 'thuyen' | ''; x: number; y: number; z: number }      // on horseback, into the boat, down again
   | { t: 'sam'; what: 'ngua' | 'thuyen'; x: number; y: number; z: number }           // his own from now on
   | { t: 'donGop'; n: number; goods: Cost }                                          // what the outposts sent this morning
+  | { t: 'linhMoi'; of: TroopId; x: number; y: number; z: number }                   // one of ours has learnt his trade
+  | { t: 'linhNga'; of: TroopId; x: number; y: number; z: number; face: number }     // one of ours has fallen
+  | { t: 'linhChua'; x: number; y: number; z: number }                               // somebody's wound was dressed
   | { t: 'tuVa'; early: number }                                                   // the horn: come and try
   | { t: 'pha'; phase: Phase; day: number }
   | { t: 'khong'; why: 'thieu' | 'cho' | 'cung' | 'day' | 'diem' | 'hoi' | 'xa' | 'khac' | 'bo' /* no shore here */ | 'ngua' /* he has no horse yet */ | 'giac' /* the enemy is too near */ } // refused: too poor, bad place, tool too soft, full, no points, not ready, too far, other
@@ -467,6 +477,10 @@ export interface Commands {
   craft(what: 'dungCu' | Weapon): boolean
   /** at the market: negative n sells */
   trade(res: Res, n: number): boolean
+  /** at a camp: n > 0 one more soldier of that kind, n < 0 one fewer in the line, his price comes back */
+  recruit(id: number, of: TroopId, n: number): boolean
+  /** the chieftain's own men: true, they stay at the camp; false, they walk with him */
+  guard(on: boolean): boolean
   /** by post-horse to a place he knows, '' home, '#' and its number for an outpost */
   ride(to: string): boolean
   /** up on his own horse, or into the boat when he stands before water; down again */
@@ -599,6 +613,22 @@ export interface Band {
   step(dt: number): void
 }
 
+/** Our soldiers, see sim/troops.ts. */
+export interface Troops {
+  recruit: Commands['recruit']; guard: Commands['guard']
+  /** beds in all camps, and those taken by soldiers and by whoever waits to become one */
+  beds(): number; used(): number
+  /** his general is with us */
+  may(of: TroopId): boolean
+  /** what one of that kind is worth today */
+  might(of: TroopId): Might
+  count(of: TroopId): number
+  /** by the number of his seat */
+  hurt(seat: number, dmg: number): void
+  dawn(): void
+  step(dt: number): void
+}
+
 export interface Me {
   /** a number of the chieftain and the whole village after skills, helpers at work and levels */
   stat(s: Stat, base: number): number
@@ -638,7 +668,7 @@ export interface World {
   land: Land
   rng: Rng
   input: Input
-  grid: Grid; army: Army; fire: Fire; dead: Dead; town: Town; band: Band; me: Me; days: Days; lairs: Lairs; roads: Roads
+  grid: Grid; army: Army; fire: Fire; dead: Dead; town: Town; band: Band; troops: Troops; me: Me; days: Days; lairs: Lairs; roads: Roads
   say(e: Ev): void
 }
 

@@ -54,7 +54,7 @@ export class Hud {
   readonly el: HTMLElement
   private kit: LKit
   private s: State | null = null
-  private cells = {} as Record<Res | 'dan', Cell>
+  private cells = {} as Record<Res | 'dan' | 'quan', Cell>
   private store: HTMLElement
   private purse: HTMLElement
   private room: (v: number) => void
@@ -101,6 +101,7 @@ export class Hud {
     skins.add(this.purse, sheet({ line: 2.2, shape: (x, y, w, h) => banner(x, y, w, h, 7) }))
     for (const r of RES) this.cells[r] = this.cell(tips, r, r === 'tien' ? this.purse : this.store)
     this.cells.dan = this.cell(tips, 'dan', this.purse)
+    this.cells.quan = this.cell(tips, 'quan', this.purse)
     this.store.hidden = this.purse.hidden = true
     this.room = cssNum(this.store, '--room', 1)
 
@@ -176,12 +177,13 @@ export class Hud {
     this.boss = { n: t, pic, name, title, hp: cssNum(tb, '--v', 0.002), id: -1 }
   }
 
-  private cell(tips: Tips, k: Res | 'dan', parent: Element): Cell {
-    const n = el('span', 'l-o-kho', parent, k === 'dan' ? icon('dan') : resIcon(k))
+  private cell(tips: Tips, k: Res | 'dan' | 'quan', parent: Element): Cell {
+    const n = el('span', 'l-o-kho', parent, k === 'dan' ? icon('dan') : k === 'quan' ? icon('kiem') : resIcon(k))
     n.hidden = true
     tips.add(n, () => {
       const s = this.s
       if (k === 'dan') return ['Dân làng', 'Tự đi gom và khiêng xác. Dựng lán thợ để đông thêm.']
+      if (k === 'quan') return ['Quân ta', 'Luyện ở trại luyện binh. Lính theo tướng của mình ra trận.']
       return [RES_NAME[k], s && k !== 'tien' && s.stock[k] >= s.room ? `Đầy rồi, kho chỉ chứa ${s.room}. Dựng thêm kho.` : RES_SAYS[k]]
     })
     return { n, num: text(el('b', 'fd', n)), last: -1, full: flag(n, 'day') }
@@ -191,7 +193,7 @@ export class Hud {
   /** Something costs more than there is. */
   lacks(list: Res[]) { for (const r of list) { this.show(r); replay(this.cells[r].n, 'het') } }
   /** what is asked for has a place from then on, even at 0 */
-  private show(r: Res | 'dan') {
+  private show(r: Res | 'dan' | 'quan') {
     const c = this.cells[r]
     if (!c.n.hidden) return
     c.n.hidden = false
@@ -230,7 +232,7 @@ export class Hud {
     if (this.land !== w.land) { this.land = w.land; this.ways.lay(w.land.gates) }
     let n = 0
     for (const r of RES) { this.tell(this.cells[r], r, Math.floor(s.stock[r]), r !== 'tien' && s.stock[r] >= s.room); if (r !== 'tien' && !this.cells[r].n.hidden) n++ }
-    this.tell(this.cells.dan, 'dan', s.folk.length, false)
+    this.tell(this.cells.dan, 'dan', s.folk.length, false); this.tell(this.cells.quan, 'quan', s.troops.length, false)
     this.room(Math.min(4, n))
 
     // the counting of thousands and whatever else may wait goes four times a second
@@ -253,7 +255,7 @@ export class Hud {
     this.watch(s)
   }
 
-  private tell(c: Cell, k: Res | 'dan', v: number, full: boolean) {
+  private tell(c: Cell, k: Res | 'dan' | 'quan', v: number, full: boolean) {
     if (v !== c.last) {
       if (v > 0) this.show(k)
       if (v > c.last && c.last >= 0) replay(c.n, 'tang')

@@ -12,6 +12,7 @@ import { makeFire } from './fire.ts'
 import { makeDead } from './dead.ts'
 import { makeTown } from './town.ts'
 import { makeBand, newMate } from './band.ts'
+import { makeTroops } from './troops.ts'
 import { makeMe } from './me.ts'
 import { makeDays } from './days.ts'
 
@@ -30,7 +31,7 @@ function fresh(seed: number, foes: Foes): State {
     seed, phase: 'sang', day: 1, endless: false, t: 0, left: Infinity, length: Infinity, time: 0,
     stock: Object.fromEntries(RES.map(r => [r, 0])) as Stock, room: ROOM,
     self: newSelf(), pals: [],
-    mates: HEROES.map(newMate), seats: SEATS, folk: [], wilds: [], cut: {}, works: [], dens: {}, lairs: [], known: [], been: [], goal: null, foes, chiefs: [], bodies: [],
+    mates: HEROES.map(newMate), seats: SEATS, folk: [], troops: [], wilds: [], cut: {}, works: [], dens: {}, lairs: [], known: [], been: [], goal: null, foes, chiefs: [], bodies: [],
     forecast: { day: 1, title: '', foes: [], gates: [], boss: null }, toCome: 0, killed: 0,
     report: { day: 0, killed: 0, gathered: 0, rose: 0, coins: 0, xp: 0, quiet: false, early: 0 },
     open: ['loi'], marks: {},
@@ -71,7 +72,7 @@ export class Sim implements Commands {
     const made = makeLand(s.seed)
     w.land = made.land
     if (!old) s.wilds = made.wilds
-    w.grid = makeGrid(w); w.army = makeArmy(w); w.fire = makeFire(w); w.dead = makeDead(w); w.town = makeTown(w); w.band = makeBand(w); w.me = makeMe(w); w.crew.push({ self: s.self, me: w.me, input: w.input })
+    w.grid = makeGrid(w); w.army = makeArmy(w); w.fire = makeFire(w); w.dead = makeDead(w); w.town = makeTown(w); w.band = makeBand(w); w.me = makeMe(w); w.crew.push({ self: s.self, me: w.me, input: w.input }); w.troops = makeTroops(w)
     s.self.who = 0; s.pals ??= []; s.cut ??= {}; s.dens ??= {}; s.lairs = []; s.known ??= []; s.been ??= []; s.goal ??= null
     // a friend of another day; he stands nowhere until he comes again
     for (const p of s.pals) { p.gone = true; p.load = []; this.sit(p) }
@@ -145,7 +146,7 @@ export class Sim implements Commands {
     if (s.phase === 'thua') return
     w.grid.step(dt); w.days.step(dt); w.roam.step(); w.lairs.step(dt); w.roads.step()
     for (let i = 0; i < w.crew.length; i++) if (!w.crew[i].self.gone) { if (i) w.as(i, () => w.me.step(dt)); else w.me.step(dt) }
-    w.band.step(dt); w.town.step(dt); w.army.step(dt); w.fire.step(dt); w.dead.step(dt)
+    w.band.step(dt); w.troops.step(dt); w.town.step(dt); w.army.step(dt); w.fire.step(dt); w.dead.step(dt)
   }
 
   /** what happened since the last call; the generals listen first, for their wishes */
@@ -180,6 +181,8 @@ export class Sim implements Commands {
   order(...a: Parameters<Commands['order']>) { return this.w.band.order(...a) }
   train(hero: HeroId, coins: number) { return this.w.band.train(hero, coins) }
   learn(who: HeroId | 'self', talent: string) { return who === 'self' ? this.w.me.learn(talent) : this.w.band.learn(who, talent) }
+  recruit(...a: Parameters<Commands['recruit']>) { return this.w.troops.recruit(...a) }
+  guard(on: boolean) { return this.w.troops.guard(on) }
   mount() { return this.w.me.mount() }
   ride(to: string) { return this.w.roads.ride(to) }
   horn() { return this.w.days.horn() }

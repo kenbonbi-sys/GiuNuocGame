@@ -10,6 +10,7 @@ import { HALF, WATER, type Ev, type HeroId, type Phase, type Plan, type Work, ty
 import { LoaFx } from '../fx/fx.ts'
 import { Ground, sunSpan } from './ground.ts'
 import { Beat, Cover, Crowd } from './crowd.ts'
+import { Men } from './troops.ts'
 import { People } from './people.ts'
 import { Wilds } from './wilds.ts'
 import { Works } from './works.ts'
@@ -31,6 +32,7 @@ export class View implements ViewApi {
   readonly ground: Ground
   readonly crowd: Crowd
   readonly people: People
+  readonly men: Men
   w: World
   shot: Shot = 'tua'
   night = 0
@@ -73,6 +75,7 @@ export class View implements ViewApi {
     this.wilds = new Wilds(stage.scene)
     this.crowd = new Crowd(stage.scene)
     this.people = new People(stage.scene)
+    this.men = new Men(stage.scene)
     this.fx = new LoaFx(stage, (x, z) => this.w.land.y(x, z))
     U.uWaterY.value = WATER
     this.reset(w)
@@ -83,7 +86,7 @@ export class View implements ViewApi {
     this.w = w
     this.ground.load(w.land, w.s.self.x, w.s.self.z)
     this.stage.setShore(this.ground.shoreTex, 0, 0, this.ground.shoreSide, this.ground.shoreMax)
-    this.fx.clear(); this.crowd.clear(); this.people.clear(); this.works.clear(); this.beat.forget()
+    this.fx.clear(); this.crowd.clear(); this.people.clear(); this.men.clear(); this.works.clear(); this.beat.forget()
     this.wilds.load(w)
     this.phase = null; this.jolt = this.look_.sec = 0
     this.plan = null; this.opened = -1; this.talking = null
@@ -116,6 +119,7 @@ export class View implements ViewApi {
     switch (e.t) {
       case 'xacThieu': this.works.feed(e.n); break
       case 'phi': this.leap = true; break
+      case 'linhNga': this.men.fell(e); break
       case 'danhNha': if (e.kind === 'loi') this.jolt = min(1, this.jolt + 0.45); break
       case 'gop': this.jolt = min(0.5, this.jolt + 0.1); break
       case 'pha': if (e.phase === 'dem' || e.phase === 'rangDong') this.jolt = 1; break
@@ -130,6 +134,7 @@ export class View implements ViewApi {
     yield* this.works.build()
     yield* this.wilds.build()
     yield* this.people.build()
+    yield* this.men.build()
     yield* this.crowd.build()
   }
 
@@ -162,7 +167,9 @@ export class View implements ViewApi {
     this.works.sync(w, dt, this.time, p)
     this.wilds.sync(w, dt, this.time, ax, az, rig.dist)
     this.people.sync(w, this.beat, dt, this.time, this.night, this.shot !== 'tua')
-    this.crowd.sync(w, this.beat, dt, this.time, ax, az, (stage.renderer.domElement.height * stage.scale) / (2 * Math.tan((rig.fov * Math.PI) / 360) * rig.dist), this.night)
+    const fine = (stage.renderer.domElement.height * stage.scale) / (2 * Math.tan((rig.fov * Math.PI) / 360) * rig.dist)
+    this.men.sync(w, this.beat, dt, this.time, ax, az, fine)
+    this.crowd.sync(w, this.beat, dt, this.time, ax, az, fine, this.night)
     if (this.beat.n) this.feet()
     this.lamps()
     this.reach(p)
@@ -189,6 +196,7 @@ export class View implements ViewApi {
     if (f.n) for (let i = 0; i < 8; i++) { const j = (this.step = (this.step + 97) % f.n); if (f.speed[j] > 0.5) g.tread(f.x[j], f.z[j], 0.012) }
     if (s.self.speed > 1 && s.self.dash <= 0 && s.self.mount !== 'thuyen') g.tread(s.self.x, s.self.z, 0.006)
     for (const v of s.folk) if (v.speed > 0.5) g.tread(v.x, v.z, 0.004)
+    for (let i = 0; i < s.troops.length; i += 5) { const t = s.troops[i]; if (t.speed > 1) g.tread(t.x, t.z, 0.004) }
   }
 
   // ---------------------------------------------------------------- day and night

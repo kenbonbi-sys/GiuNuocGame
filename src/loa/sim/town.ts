@@ -1,4 +1,5 @@
 /** The town: goods, prices, what is built and what falls, tools and weapons, the market, the wild that grows back, and the villagers. */
+import { TROOP } from '../core/troops.ts'
 import { clamp, damp, wrapAngle } from '../../core/math.ts'
 import { FOLK_BLOW, LEVEL_NEEDS, NODE, PRICE, ROOM, ROOM_KHO, SELL, TOOL_COST, WEAPON, WORK, WORK_ORDER, heart } from '../core/data.ts'
 import { CELL, HALF, N, RES, type Body, type Cost, type Ev, type Folk, type Level, type Res, type Tier, type Town, type Wild, type Work, type WorkKind, type World } from '../core/types.ts'
@@ -234,6 +235,8 @@ export function makeTown(w: World): Town {
       if (!b.ruined) w.grid.clear(b)
       drop(b); count()
       for (const r in back) gain(r as Res, back[r as Res]!)
+      // whoever still waited to be trained goes home, and what was paid for him comes back
+      for (const k of b.q ?? []) for (const r in TROOP[k].cost) gain(r as Res, TROOP[k].cost[r as Res]!)
       w.say({ t: 'thao', kind: b.kind, x: b.x, y: w.land.y(b.x, b.z), z: b.z })
       return true
     },

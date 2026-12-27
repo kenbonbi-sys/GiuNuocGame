@@ -14,7 +14,7 @@ import type { LKit } from './kit.ts'
 
 export const GROUPS: { id: string; name: string; art: IconName; ground: Ground; kinds: WorkKind[] }[] = [
   { id: 'luy', name: 'Lũy', art: 'luy', ground: 'ma', kinds: ['luy', 'cong', 'chong', 'hoDau'] },
-  { id: 'danh', name: 'Đánh', art: 'wNo', ground: 'hoe', kinds: ['choiNo', 'mayDa', 'thanCo', 'chieng', 'noThan'] },
+  { id: 'danh', name: 'Đánh', art: 'wNo', ground: 'hoe', kinds: ['choiNo', 'mayDa', 'thanCo', 'chieng', 'noThan', 'binh'] },
   { id: 'lang', name: 'Làng', art: 'nha', ground: 'hong', kinds: ['thieu', 'lan', 'ruong', 'kho', 'khach', 'xuong', 'loRen', 'mieu', 'cho'] },
   { id: 'xa', name: 'Đồn', art: 'don', ground: 'ma', kinds: ['don'] },
 ]

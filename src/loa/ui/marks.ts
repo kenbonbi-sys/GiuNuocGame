@@ -2,6 +2,7 @@
  * What is written into the world: on one canvas the health of those who matter, numbers and goods that fly up, arrows at the
  * rim toward what the camera does not see; and two slips of paper, "E: ..." over what is at hand and the words of a general.
  */
+import { TROOP } from '../core/troops.ts'
 import { FOE, NODE, RES_NAME, WORK } from '../core/data.ts'
 import { HERO } from '../core/heroes.ts'
 import { FOES, RES, isBoss, type Cost, type Ev, type HeroId, type Hint, type Near, type Res, type State } from '../core/types.ts'
@@ -178,6 +179,11 @@ export class Marks {
     this.wounded(s, me.x, me.z, dt)
 
     // ---- friends who bleed, and the great ones
+    for (const t of s.troops) {
+      if (t.hurtT > 2.5 || t.hp >= t.maxHp * 0.99) continue
+      const p = host.project(t.x, t.y + (TROOP[t.of].room > 1 ? 4.6 : 2.35), t.z)
+      if (p.on) this.bar(p.x, p.y, 26 * u, t.hp / t.maxHp, JADE, t.hurtT < 0.1)
+    }
     for (const m of s.mates) {
       if (m.state !== 'theo' || m.hp >= m.maxHp * 0.99) continue
       const p = host.project(m.x, m.y + 2.7, m.z)

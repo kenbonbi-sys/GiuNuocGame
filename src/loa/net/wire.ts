@@ -32,7 +32,7 @@ export class Teller<T extends object> {
         was[f] = v; (d ??= { _: k })[f] = plain(q[f]) ? v : q[f]
       }
       // a clock that counts up is told when it was set back, one that counts down when it was wound up
-      for (const f of up) { const v = q[f] as number; if (was[f] === undefined || v < (was[f] as number) - 1e-6) (d ??= { _: k })[f] = round(v); was[f] = v }
+      for (const f of up) { const v = q[f] as number; if (v === undefined) continue; if (was[f] === undefined || v < (was[f] as number) - 1e-6) (d ??= { _: k })[f] = round(v); was[f] = v }
       for (const f of down) { const v = q[f] as number; if (was[f] === undefined || v > (was[f] as number) + 1e-6) (d ??= { _: k })[f] = round(v); was[f] = v }
       if (d) out.push(d)
     }
@@ -43,7 +43,9 @@ export class Teller<T extends object> {
 }
 
 export const SHAPES = {
-  works: { fields: ['kind', 'level', 'x', 'z', 'turn', 'hp', 'maxHp', 'ruined', 'aim'], up: ['age', 'hurtT', 'sinceShot'] },
+  works: { fields: ['kind', 'level', 'x', 'z', 'turn', 'hp', 'maxHp', 'ruined', 'aim', 'q'], up: ['age', 'hurtT', 'sinceShot', 'qt'] },
+  /** our soldiers: told less often than others, there may be a hundred */
+  troops: { fields: ['seat', 'of', 'x', 'z', 'face', 'speed', 'hp', 'maxHp'], up: ['hitT', 'hurtT'] },
   mates: { fields: ['state', 'done', 'level', 'xp', 'points', 'learnt', 'order', 'lead', 'x', 'z', 'face', 'speed', 'hp', 'maxHp'], up: ['hitT', 'hurtT', 'skillT'], down: ['cd'] },
   folk: { fields: ['x', 'y', 'z', 'face', 'speed', 'state', 'job', 'carry', 'load'], up: ['t'] },
   wilds: { fields: ['left'], up: ['hitT'] },

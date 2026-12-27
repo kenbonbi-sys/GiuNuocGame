@@ -1,6 +1,6 @@
 /**
  * Headless playtest of Loa Thành: a bot plays whole games and the table shows what each day was like.
- *   node tools/loa-play.ts [games] [skill 0..1] [days] [-v] [--seed n] [--two] [--most n]      --two: a friend of the same skill plays along; more than ten days: on into the endless ones; --most: no more foes than this at once
+ *   node tools/loa-play.ts [games] [skill 0..1] [days] [-v] [--seed n] [--two] [--most n] [--soldiers]      --two: a friend of the same skill plays along; more than ten days: on into the endless ones; --most: no more foes than this at once; --soldiers: he builds camps and trains
  */
 import { DAYS, STEP, heart } from '../src/loa/core/data.ts'
 import { RES, type HeroId } from '../src/loa/core/types.ts'
@@ -19,7 +19,7 @@ const pad = (v: unknown, n: number) => String(v).padStart(n)
 for (let g = 0; g < games; g++) {
   const seed = first + g, t0 = performance.now()
   let rep = {} as Sim['s']['report'], row!: Row, rows: Row[] = [], steps = 0, ms = 0, botMs = 0, mark = 0, prev = ''
-  const sim = new Sim(seed), bot = new Bot(sim, skill), s = sim.s
+  const sim = new Sim(seed), bot = new Bot(sim, skill, args.includes('--soldiers')), s = sim.s
   if (two) sim.join()
   if (most) sim.w.army.most = most
   const pal = two ? sim.w.as(1, () => new Bot(sim, skill)) : null

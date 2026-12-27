@@ -1,5 +1,5 @@
 // Where one frame of Loa Thành goes: the card pass by pass, the script part by part, with the screen's own limit taken off.
-//   node tools/loa-gpu.mjs [url] [1920x1080] [dpr] [slowdown] [scene ...]      scenes: mo ngay q800 q2000 dem
+//   node tools/loa-gpu.mjs [url] [1920x1080] [dpr] [slowdown] [scene ...]      scenes: mo ngay q800 q2000 q10000 q24000 dem (as many as the machine is let lead, see drill.ts)
 //   --capped at the screen's own pace, where the script never waits for the card; --who which functions take the time (names only on the dev server)
 import puppeteer from 'puppeteer-core'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -41,10 +41,10 @@ const PARTS = `(() => {
   const g = loa, P = window.__P = {}, tap = (o, k, n) => { if (!o || typeof o[k] !== 'function' || o[k].tapped) return; const f = o[k].bind(o); o[k] = (...a) => { const t = performance.now(); try { return f(...a) } finally { P[n] = (P[n] ?? 0) + performance.now() - t } }; o[k].tapped = true }
   window.__tap = () => { const v = g.view, s = g.sim; tap(s, 'step', 'rules'); for (const k of ['army', 'fire', 'dead', 'band', 'town', 'grid']) tap(s.w[k], 'step', ' ' + k); tap(v, 'update', 'view'); tap(v.crowd, 'sync', ' crowd'); tap(v.people, 'sync', ' people'); tap(v.works, 'sync', ' works'); tap(v.wilds, 'sync', ' wilds'); tap(v.fx, 'update', ' fx'); tap(v.stage, 'render', ' stage'); tap(g.ui, 'update', 'interface'); tap(g.sound, 'update', 'sound') }
 })()`
-const HORDE = n => `(() => { const g = loa, w = g.sim.w, s = w.s; window.__want = ${n}; if (window.__keep) return; window.__keep = setInterval(() => { const g = loa, w = g.sim.w, s = w.s; for (const x of s.works) if (!x.ruined) x.hp = x.maxHp; s.self.hp = s.self.maxHp; s.left = Math.max(s.left, 60); for (let i = 0; i < 12 && s.foes.n < window.__want; i++) { const a = Math.random() * 6.3, r = 34 + Math.random() * 40; w.army.spawn(i % 5 ? 'bo' : i % 2 ? 'cung' : 'khien', Math.min(60, window.__want - s.foes.n), Math.sin(a) * r, Math.cos(a) * r, 8) } }, 200) })()`
+const HORDE = n => `(() => { const g = loa, w = g.sim.w, s = w.s; window.__want = ${n}; if (window.__keep) return; window.__keep = setInterval(() => { const g = loa, w = g.sim.w, s = w.s; for (const x of s.works) if (!x.ruined) x.hp = x.maxHp; s.self.hp = s.self.maxHp; s.left = Math.max(s.left, 60); const want = Math.min(window.__want, w.army.most ?? 1e9), many = want > 3000; for (let i = 0; i < (many ? 60 : 12) && s.foes.n < want; i++) { const a = Math.random() * 6.3, r = 34 + (many ? Math.sqrt(Math.random()) * 84 : Math.random() * 40); w.army.spawn(i % 5 ? 'bo' : i % 2 ? 'cung' : 'khien', Math.min(60, want - s.foes.n), Math.sin(a) * r, Math.cos(a) * r, 8) } }, 200) })()`
 const SCENE = {
   mo: ['', 1500], ngay: ['loa.startAt(10)', 2500],
-  q800: [`loa.sim.horn(); ${HORDE(800)}`, 6000], q2000: [HORDE(2000), 6000],
+  q800: [`loa.sim.horn(); ${HORDE(800)}`, 6000], q2000: [HORDE(2000), 6000], q10000: [HORDE(10000), 9000], q24000: [HORDE(24000), 14000],
   dem: [`loa.sim.s.phase = 'dem'; loa.sim.s.t = 0; loa.sim.s.left = 60; loa.sim.w.say({ t: 'pha', phase: 'dem', day: 10 })`, 6000],
 }
 try {
@@ -59,7 +59,7 @@ try {
     if (SCENE[k][0]) await page.evaluate(SCENE[k][0])
     await wait(SCENE[k][1]); await page.evaluate('__tap()')
     await page.evaluate(`for (const n in __P) __P[n] = 0; Object.assign(__T, { on: false, clock: true, sum: {}, js: 0, frames: 0, calls: 0, tris: 0, gaps: [], last: 0 })`); await wait(3000)
-    const c = await page.evaluate(`(() => { const T = __T, g = T.gaps.slice().sort((a, b) => a - b), o = {}; T.clock = false; for (const n in __P) { const v = __P[n] / T.frames; if (v > 0.03) o[n] = +v.toFixed(2) } return { foes: loa.sim.s.foes.n, fps: Math.round(T.gaps.length / (T.gaps.reduce((a, b) => a + b, 0) / 1000)), p99: +(g[Math.floor(g.length * .99)] ?? 0).toFixed(1), js: +(T.js / T.frames).toFixed(2), calls: Math.round(T.calls / T.frames), tris: Math.round(T.tris / T.frames / 1000), o } })()`)
+    const c = await page.evaluate(`(() => { const T = __T, g = T.gaps.slice().sort((a, b) => a - b), o = {}; T.clock = false; for (const n in __P) { const v = __P[n] / T.frames; if (v > 0.03) o[n] = +v.toFixed(2) } return { foes: loa.sim.s.foes.n, seen: loa.view.crowd.drawn, look: loa.drill?.level, step: +(loa.drill?.cost ?? 0).toFixed(1), fps: Math.round(T.gaps.length / (T.gaps.reduce((a, b) => a + b, 0) / 1000)), p99: +(g[Math.floor(g.length * .99)] ?? 0).toFixed(1), js: +(T.js / T.frames).toFixed(2), calls: Math.round(T.calls / T.frames), tris: Math.round(T.tris / T.frames / 1000), o } })()`)
     if (who) {
       const d = await page.createCDPSession(); await d.send('Profiler.enable'); await d.send('Profiler.setSamplingInterval', { interval: 200 }); await d.send('Profiler.start'); await wait(3000)
       const { profile: q } = await d.send('Profiler.stop'), own = {}, by = new Map(q.nodes.map(n => [n.id, n]))
@@ -69,7 +69,7 @@ try {
     await page.evaluate(`Object.assign(__T, { on: true, sum: {}, frames: 0, js: 0 })`); await wait(1500)
     const v = await page.evaluate(`(() => { const T = __T; T.on = false; const o = {}; let s = 0; for (const k in T.sum) { o[k] = +(T.sum[k] / T.frames).toFixed(2); s += T.sum[k] / T.frames } return { all: +s.toFixed(2), ...o } })()`)
     const flat = q => JSON.stringify(q).replace(/"/g, '').replace(/,/g, ', ')
-    console.log(`${k.padEnd(6)} ${c.foes} foes | ${c.fps} fps, slowest 1% ${c.p99} ms | ${c.calls} calls, ${c.tris}k triangles\n       card   ${flat(v)}\n       script ${c.js} ms ${flat(c.o)}`)
+    console.log(`${k.padEnd(6)} ${c.foes} foes, ${c.seen} in the picture | look ${c.look}, a step ${c.step} ms | ${c.fps} fps, slowest 1% ${c.p99} ms | ${c.calls} calls, ${c.tris}k triangles\n       card   ${flat(v)}\n       script ${c.js} ms ${flat(c.o)}`)
   }
   const m = await page.evaluate(`({ heap: Math.round(performance.memory.usedJSHeapSize / 1e6), tex: loa.view.stage.renderer.info.memory.textures, geo: loa.view.stage.renderer.info.memory.geometries })`)
   console.log('memory', JSON.stringify(m))

@@ -1,5 +1,5 @@
 /** The fallen: where they lie, who has them on the shoulder, what the pyre pays, and which of them get up at night. */
-import { EARLY, FOE, HEAP, MAX_BODIES, MAX_FOES, WORK } from '../core/data.ts'
+import { EARLY, FOE, HEAP, HOST, MAX_BODIES, MAX_FOES, WORK } from '../core/data.ts'
 import { HALF, isDead, type Body, type Dead, type FoeKind, type Work, type World } from '../core/types.ts'
 
 /** bodies that lie closer than this to one of them get up as one */
@@ -14,8 +14,8 @@ const REACH = 6
 const HOLD = [0.45, 0.75, 1]
 /** side of a drawer of the index, drawers per side */
 const DRAWER = 8, M = Math.ceil((HALF * 2) / DRAWER)
-/** fewer of everything on a telephone */
-export const fieldMax = (w: World) => (w.s.marks.lite ? 500 : MAX_FOES)
+/** fewer of everything on a telephone, and when a friend has to be told of each */
+export const fieldMax = (w: World) => Math.min(w.s.marks.lite ? 500 : w.s.pals.some(p => !p.gone) ? MAX_FOES : HOST, w.army.most ?? HOST)
 
 const shrines = (w: World) => w.s.works.filter(b => b.kind === 'mieu' && !b.ruined)
 const held = (b: Body, by: Work[]) => by.some(m => (m.x - b.x) ** 2 + (m.z - b.z) ** 2 < WORK.mieu.reach![m.level - 1] ** 2 && b.seed < HOLD[m.level - 1])

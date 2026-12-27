@@ -4,7 +4,7 @@
  * of `grid.flow`, keep off each other softly, and so run like water: round what stands in the way, thick before a gate,
  * through a breach. Blows, coins and experience are added up over a step and handed on once.
  */
-import { BOSS_ACT, FOE, MAX_FOES, NODE, WORK } from '../core/data.ts'
+import { BOSS_ACT, FOE, NODE, ROWS, WORK } from '../core/data.ts'
 import { CELL, DO, FOES, HALF, HEROES, N, WATER, isBoss, isDead } from '../core/types.ts'
 import type { Army, Body, BossKind, Chief, Dead, FoeKind, Foes, HitKind, Lair, NodeKind, Work, WorkKind, World } from '../core/types.ts'
 import { TAU, wrapAngle } from '../../core/math.ts'
@@ -48,9 +48,18 @@ const ARMED = new Set<WorkKind>(['choiNo', 'noThan', 'mayDa', 'thanCo', 'chieng'
 /** from here on a goal means a building; below it one of ours: 1 the chieftain, 2.. the generals in the order of HEROES */
 const NHA = 100
 /** ids find their rows through this many slots */
-const SLOTS = 1 << 14, MASK = SLOTS - 1
+const SLOTS = 1 << 16, MASK = SLOTS - 1
+/**
+ * Up to so many everybody is thought through at every step. Of more than that only those round the chieftains are; the
+ * others take turns, block of ground by block of ground, and walk on in between as they were walking.
+ */
+const EACH = 2400
+/** when the machine is slow, already from so many on */
+const FEW = 500
+/** a block is so many cells wide; so many blocks to a side */
+const BLOCK = 8, BLOCKS = N / BLOCK
 
-export function newFoes(cap = MAX_FOES): Foes {
+export function newFoes(cap = ROWS): Foes {
   const F = () => new Float32Array(cap)
   return {
     n: 0, cap, id: new Int32Array(cap), kind: new Uint8Array(cap), act: new Uint8Array(cap),
@@ -80,6 +89,8 @@ export interface Ranks extends Army {
   burst(kind: HitKind, x: number, z: number, r: number, dmg: number, mine: boolean): void
   /** the end of a step: pays, buries, tells */
   finish(): void
+  /** How closely the many are looked at: in full within `sight` of a chieftain, beyond it once in 2^`turns` steps. With 0 turns it goes by their number. */
+  ease(sight: number, turns: number): void
   /** only where the war is shown and not fought, see net/far.ts */
   adopt(id: number, kind: number, x: number, z: number): number; lose(row: number): void; tidy(): void
 }
@@ -101,8 +112,10 @@ export function makeArmy(w: World): Ranks {
   /** for those of a lair: how much harder they strike than their kind */
   const might = F()
   let roaming = 0
+  /** for those who take turns: seconds since the last one, and how they walk until the next */
+  const idle = F(), onX = F(), onZ = F()
   const cols = [f.id, f.kind, f.act, f.x, f.y, f.z, f.face, f.speed, f.hp, f.maxHp, f.age, f.hurtT, f.hitT, f.slow, f.burn, f.seed,
-    vx, vz, kx, kz, hx, hz, gox, goz, goal, cd, struck, full, stunT, haste, lureT, lureX, lureZ, jam, hot, doom, run, brew, spike, mark, might, f.den]
+    vx, vz, kx, kz, hx, hz, gox, goz, goal, cd, struck, full, stunT, haste, lureT, lureX, lureZ, jam, hot, doom, run, brew, spike, mark, might, f.den, idle, onX, onZ]
 
   const slot = new Int32Array(SLOTS).fill(-1)
   let nextId = 1, fallen = 0, tick = 0
@@ -185,13 +198,15 @@ export function makeArmy(w: World): Ranks {
   }
 
   /** out in the country there are no cells: whoever has most of them round him, of the few there are */
+  const few = I()
   const thickFar = (x: number, z: number, from: number, r: number, out: Crowd) => {
-    let best = -1, bs = 0
-    for (let i = 0; i < f.n; i++) {
-      const d = Math.hypot(f.x[i] - x, f.z[i] - z)
-      if (!(f.hp[i] > 0) || d < from || d > r) continue
+    let best = -1, bs = 0, m = 0
+    for (let i = 0; i < f.n; i++) if (f.hp[i] > 0 && Math.abs(f.x[i] - x) < r + 3 && Math.abs(f.z[i] - z) < r + 3) few[m++] = i
+    for (let q = 0; q < m; q++) {
+      const i = few[q], d = Math.hypot(f.x[i] - x, f.z[i] - z)
+      if (d < from || d > r) continue
       let v = 0
-      for (let j = 0; j < f.n; j++) if (f.hp[j] > 0 && (f.x[j] - f.x[i]) ** 2 + (f.z[j] - f.z[i]) ** 2 < 9) v++
+      for (let p = 0; p < m; p++) { const j = few[p]; if ((f.x[j] - f.x[i]) ** 2 + (f.z[j] - f.z[i]) ** 2 < 9) v++ }
       if (v > bs) { bs = v; best = i }
     }
     if (best < 0) return false
@@ -229,6 +244,28 @@ export function makeArmy(w: World): Ranks {
     if (!n) return false
     out.n = n; out.x = ax / n; out.z = az / n; out.vx = bx / n; out.vz = bz / n
     return true
+  }
+
+  // ---------------------------------------------------------------- whose turn it is
+
+  let turns = 0, easeR = 52, easeN = 0
+  /** by cell: 0 those in it wait, 1 it is their turn, 2 they stand near a chieftain; and whether anybody has his turn there or where they are compared with */
+  const wake = new Uint8Array(CELLS), stir = new Uint8Array(CELLS)
+  const ease: Ranks['ease'] = (sight, n) => { easeR = sight; easeN = n }
+  const rouse = () => {
+    const was = turns
+    turns = easeN ? (f.n > FEW ? easeN : 0) : f.n <= EACH ? 0 : f.n <= 12000 ? 2 : 3
+    if (!turns) { if (was) for (const c of [idle, onX, onZ]) c.fill(0); return }
+    const r = easeR, side = BLOCK * CELL, m = (1 << turns) - 1
+    for (let q = 0; q < BLOCKS; q++) for (let p = 0; p < BLOCKS; p++) {
+      const x = (p + 0.5) * side - HALF, z = (q + 0.5) * side - HALF
+      let near = 0
+      for (const { self: o } of w.crew) if (!o.gone) { const dx = Math.max(0, Math.abs(o.x - x) - side / 2), dz = Math.max(0, Math.abs(o.z - z) - side / 2); if (dx * dx + dz * dz < r * r) near = 1 }
+      // neighbours never have the same turn, so the work is spread evenly wherever they stand thickest
+      const now = near ? 2 : ((p + q * 3 + tick) & m) === 0 ? 1 : 0
+      for (let b = 0; b < BLOCK; b++) { const c = (q * BLOCK + b) * N + p * BLOCK; wake.fill(now, c, c + BLOCK) }
+    }
+    for (let c = 0; c < CELLS; c++) stir[c] = wake[c] | wake[c + 1] | wake[c + N - 1] | wake[c + N] | wake[c + N + 1]
   }
 
   // ---------------------------------------------------------------- the ground: what can be walked, how fast, where trees stand
@@ -905,7 +942,15 @@ export function makeArmy(w: World): Ranks {
     for (let j = 0; j < n; j++) {
       const r = sr[j]
       if (r === 0) continue
-      const c = cell[list[j]], x = sx[j], z = sz[j], m = sm[j]
+      const c = cell[list[j]]
+      if (turns && !stir[c]) continue
+      const x = sx[j], z = sz[j], m = sm[j]
+      if (turns && !wake[c]) {
+        // he waits himself: only those of his neighbours count who do not
+        if (wake[c + 1]) pair(j, start[c + 2], x, z, r, m, start[c + 1])
+        for (let o = c + N - 1; o <= c + N + 1; o++) if (wake[o]) pair(j, start[o + 1], x, z, r, m, start[o])
+        continue
+      }
       pair(j, start[c + 2], x, z, r, m, j + 1)
       pair(j, start[c + N + 2], x, z, r, m, start[c + N - 1])
     }
@@ -1039,13 +1084,31 @@ export function makeArmy(w: World): Ranks {
     if (!f.n) { if (dirty) sort(); return }
     plant()
     if (dirty) sort()
+    rouse()
     press()
-    const time = s.time
+    const time = s.time, sec = dt
     // those called in during the step wait for the next one
     for (let i = 0, n = f.n; i < n; i++) {
       if (!(f.hp[i] > 0)) continue
       const k = f.kind[i], seed = f.seed[i]
-      f.age[i] += dt; f.hurtT[i] += dt; f.hitT[i] += dt
+      f.age[i] += sec; f.hurtT[i] += sec; f.hitT[i] += sec
+      let sh = 0, dt = sec
+      if (turns && k < BOSS && !f.den[i]) {
+        const c = cell[i]
+        if (!wake[c]) {
+          // not now: on as before, unless a wall stands there
+          idle[i] += sec
+          const ax = onX[i], az = onZ[i]
+          if (ax === 0 && az === 0) continue
+          const nx = f.x[i] + ax * sec, nz = f.z[i] + az * sec, o = at(nz) * N + at(nx)
+          if (o !== c && (solid(o) || shut[o])) { onX[i] = onZ[i] = 0; continue }
+          f.x[i] = nx; f.z[i] = nz
+          continue
+        }
+        if (wake[c] === 1) sh = turns
+        // what goes by the clock makes up for the wait; the step itself is one step
+        dt += idle[i]; idle[i] = 0
+      }
       cd[i] -= dt; spike[i] -= dt; stunT[i] -= dt; haste[i] -= dt; lureT[i] -= dt; brew[i] -= dt
       if (f.slow[i] > 0) f.slow[i] = Math.max(0, f.slow[i] - dt)
       if (f.burn[i] > 0) {
@@ -1060,12 +1123,12 @@ export function makeArmy(w: World): Ranks {
       const fled = f.act[i] === DO.rut, rising = f.age[i] < RISE[k], numb = stunT[i] > 0 || rising
       let v = SPEED[k] * (0.88 + 0.24 * ((seed * 7.31) % 1))
       if (rising) { f.act[i] = DO.day; v = 0 }
-      else if (fled) { if (((f.id[i] + tick) & 7) === 0) { flee(i, f.x[i], f.z[i]); if (f.hp[i] <= 0) continue } v *= 1.7 }
+      else if (fled) { if (((f.id[i] + (tick >> sh)) & (7 >> sh)) === 0) { flee(i, f.x[i], f.z[i]); if (f.hp[i] <= 0) continue } v *= 1.7 }
       else if (k >= BOSS) { const q = lead(i, dt); v = q < 0 ? 0 : q; if (q >= 0) f.act[i] = stunT[i] > 0 ? DO.choang : DO.di; if (stunT[i] > 0) v = 0 }
       else {
         if (numb) { f.act[i] = DO.choang; v = 0; struck[i] = 0 }
         else {
-          if (((f.id[i] + tick) & (hot[i] || k === KY || k === XACKY ? 3 : 7)) === 0) {
+          if (((f.id[i] + (tick >> sh)) & ((hot[i] || k === KY || k === XACKY ? 3 : 7) >> sh)) === 0) {
             const was = goal[i]
             think(i)
             // the shock of a charge: twice the blow, and at once
@@ -1077,7 +1140,7 @@ export function makeArmy(w: World): Ranks {
             const shoots = k === CUNG || k === PHAP || k === NEM
             f.act[i] = shoots ? DO.ban : DO.danh
             if (g < NHA && !up[g - 1]) goal[i] = 0
-            else if (cd[i] <= 0) { cd[i] = GAP[k] * (0.9 + 0.2 * seed); f.hitT[i] = 0; struck[i] = 1 }
+            else if (cd[i] <= 0) { cd[i] = GAP[k] * (0.9 + 0.2 * seed) + (sh ? Math.max(cd[i], -dt) : 0); f.hitT[i] = 0; struck[i] = 1 }
           } else f.act[i] = DO.di
           if (struck[i] && f.hitT[i] >= LAND[k]) { struck[i] = 0; land(i) }
           if (k === PHAP && brew[i] <= 0) sorcery(i, f.x[i], f.z[i])
@@ -1102,7 +1165,7 @@ export function makeArmy(w: World): Ranks {
       const pl = px * px + pz * pz
       // no more than a stride: otherwise a dense crowd would burst
       if (pl > 0.04) { const q = 0.2 / Math.sqrt(pl); px *= q; pz *= q }
-      let mx = bx * dt + px, mz = bz * dt + pz
+      let mx = bx * sec + px, mz = bz * sec + pz
       if (bushy[c0]) for (let q = -N; q <= N; q += N) for (let p = -1; p <= 1; p++) {
         const t = tree[c0 + q + p]
         if (t === undefined || t < 0) continue
@@ -1134,8 +1197,14 @@ export function makeArmy(w: World): Ranks {
       f.y[i] += ((y < WATER - 0.9 ? WATER - 0.9 : y) - f.y[i]) * Math.min(1, dt * 14)
       // the feet show how far it really got; to and fro does not count
       const slip = Math.min(1, dt * 6)
-      gox[i] += ((nx - x) / dt - gox[i]) * slip; goz[i] += ((nz - z) / dt - goz[i]) * slip
+      const more = dt - sec
+      gox[i] += ((nx - x + onX[i] * more) / dt - gox[i]) * slip; goz[i] += ((nz - z + onZ[i] * more) / dt - goz[i]) * slip
       f.speed[i] = Math.sqrt(gox[i] * gox[i] + goz[i] * goz[i])
+      if (turns) {
+        // until the next turn: his own way, but no faster than he really got on; what the others push him does not carry on
+        const go = Math.sqrt(vx[i] * vx[i] + vz[i] * vz[i]), u = go > 0.05 ? Math.min(1, f.speed[i] / (go * 0.7)) : 0
+        onX[i] = vx[i] * u; onZ[i] = vz[i] * u
+      }
       if (v > 0 && f.speed[i] < v * 0.3) jam[i] += dt
       else if (jam[i] > 0) jam[i] = Math.max(0, jam[i] - dt * (goal[i] ? 0.35 : 2))
 
@@ -1166,7 +1235,7 @@ export function makeArmy(w: World): Ranks {
   return {
     start, list, spike, mark, settleIn, moveOut,
     raiders() { if (!roaming) return f.n; let n = 0; for (let i = 0; i < f.n; i++) if (!f.den[i]) n++; return n },
-    spawn, step, hurt, blast, lance, nearest, each, rout, shove, stun, sear, thick, ours, burst, finish, adopt, lose, tidy,
+    spawn, step, hurt, blast, lance, nearest, each, rout, shove, stun, sear, thick, ours, burst, finish, ease, adopt, lose, tidy,
     count(x, z, r) { cnt = 0; each(x, z, r, countOne); return cnt },
     row(id) { const i = slot[id & MASK]; return i >= 0 && i < f.n && f.id[i] === id && f.hp[i] > 0 ? i : -1 },
     slow(x, z, r, t) { sec = t; each(x, z, r, slowOne) },

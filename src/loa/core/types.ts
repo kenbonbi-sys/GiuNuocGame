@@ -510,6 +510,8 @@ export interface Grid {
 }
 
 export interface Army {
+  /** no more than so many at once, when the machine cannot lead more: see drill.ts */
+  most?: number
   /** how many of the enemy proper are on the field; `s.foes.n` counts beasts and camps too */
   raiders(): number
   /** one of a lair: harder by `k`, `seed` 0..1 its own */

@@ -146,8 +146,10 @@ export const BOSS_ACT: Record<'toaDo' | 'oMaNhi' | 'thoatHoan', Record<string, {
 }
 /** more bodies than this within reach of each other get up as one */
 export const HEAP = 16
-/** foes on the field at once; the rest wait in the boats */
-export const MAX_FOES = 2400, MAX_BODIES = 1200
+/** Foes on the field at once; the rest wait in the boats. HOST for one who plays alone on a machine that can lead them, MAX_FOES when a friend has to be told of each. */
+export const HOST = 24000, MAX_FOES = 2400, MAX_BODIES = 1200
+/** rows there is room for: beasts and camps come on top */
+export const ROWS = HOST + 2000
 
 export interface WeaponInfo { name: string; blurb: string; dmg: number; gap: number; reach: number; cost: Cost; /** level of the forge that makes it; 0 = by the fire */ forge: 0 | 1 | 2 | 3; pierce?: number; blast?: number; melee?: boolean }
 export const WEAPON: Record<Weapon, WeaponInfo> = {

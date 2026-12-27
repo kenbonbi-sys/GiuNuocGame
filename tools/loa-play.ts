@@ -1,13 +1,13 @@
 /**
  * Headless playtest of Loa Thành: a bot plays whole games and the table shows what each day was like.
- *   node tools/loa-play.ts [games] [skill 0..1] [days] [-v] [--seed n] [--two]      --two: a friend of the same skill plays along
+ *   node tools/loa-play.ts [games] [skill 0..1] [days] [-v] [--seed n] [--two] [--most n]      --two: a friend of the same skill plays along; more than ten days: on into the endless ones; --most: no more foes than this at once
  */
 import { DAYS, STEP, heart } from '../src/loa/core/data.ts'
 import { RES, type HeroId } from '../src/loa/core/types.ts'
 import { Sim } from '../src/loa/sim/sim.ts'
 import { Bot } from '../src/loa/sim/bot.ts'
 
-const args = process.argv.slice(2), at = args.indexOf('--seed'), first = at >= 0 ? +args.splice(at, 2)[1] : 11
+const args = process.argv.slice(2), at = args.indexOf('--seed'), first = at >= 0 ? +args.splice(at, 2)[1] : 11, mo = args.indexOf('--most'), most = mo >= 0 ? +args.splice(mo, 2)[1] : 0
 const nums = args.filter(a => !a.startsWith('-')).map(Number), [games = 3, skill = 0.75, days = DAYS] = nums, verbose = args.includes('-v'), two = args.includes('--two')
 /** low and night: least health of the heart in the whole day, and in its night alone */
 interface Row { day: number; end: string; low: number; night: number; foes: number; most: number; killed: number; bodies: number; gathered: number; rose: number; quiet: boolean; coins: number; level: number; mates: string; works: string; stock: string; time: number; us: number; peak: number; bot: number; down: number; fell: number; weapon: string }
@@ -21,6 +21,7 @@ for (let g = 0; g < games; g++) {
   let rep = {} as Sim['s']['report'], row!: Row, rows: Row[] = [], steps = 0, ms = 0, botMs = 0, mark = 0, prev = ''
   const sim = new Sim(seed), bot = new Bot(sim, skill), s = sim.s
   if (two) sim.join()
+  if (most) sim.w.army.most = most
   const pal = two ? sim.w.as(1, () => new Bot(sim, skill)) : null
   const begin = () => { rep = s.report; row = { day: s.day, end: '', low: 1, night: 1, foes: 0, most: 0, killed: 0, bodies: 0, gathered: 0, rose: 0, quiet: false, coins: 0, level: 0, mates: '', works: '', stock: '', time: 0, us: 0, peak: 0, bot: 0, down: 0, fell: 0, weapon: '' }; steps = 0; ms = 0; botMs = 0; mark = s.time }
   const close = (end: string) => {
@@ -34,7 +35,7 @@ for (let g = 0; g < games; g++) {
   }
   begin()
   let phase = s.phase as string
-  while (phase !== 'thua' && phase !== 'thang' && s.day <= days && s.time < 7200) {
+  while (phase !== 'thua' && phase !== 'thang' && s.day <= days && s.time < (days > DAYS ? 20000 : 7200)) {
     let a = performance.now()
     bot.update(STEP)
     if (pal) sim.w.as(1, () => pal.update(STEP))
@@ -49,6 +50,7 @@ for (let g = 0; g < games; g++) {
       else if (e.t === 'pha' && e.phase === 'chieu') row.bodies = 0
     }
     phase = s.phase
+    if (phase === 'thang' && days > DAYS) { sim.w.days.goEndless(); phase = s.phase }
     const h = s.works.find(w => w.kind === 'loi')
     if (h) { const k = h.ruined ? 0 : h.hp / h.maxHp; row.low = Math.min(row.low, k); if (phase === 'dem' || prev === 'dem') row.night = Math.min(row.night, k) }
     row.most = Math.max(row.most, s.foes.n)

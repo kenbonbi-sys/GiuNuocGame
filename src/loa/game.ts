@@ -17,6 +17,7 @@ import { Far } from './net/far.ts'
 import { seen } from './net/wire.ts'
 import { PLACES } from './core/viet.ts'
 import { sampleCity } from './city.ts'
+import { Drill } from './drill.ts'
 
 interface Saved { day: number; text: string }
 type Turn = 0 | 1 | 2 | 3
@@ -44,6 +45,8 @@ export class Game implements Host {
   guide: Guide
   /** keeps the picture as fine as this machine can draw it in time */
   readonly pacer: Pace
+  /** and the rules within their time, however many are on the field */
+  readonly drill = new Drill()
   private now: Screen = 'mo'
   /** the game as it stood this morning, for another try at the same day */
   private morning: Saved | null = null
@@ -474,10 +477,12 @@ export class Game implements Host {
     const { sim, view } = this
     let n = 0
     this.owed += t
+    const t0 = performance.now()
     for (; this.owed >= STEP; n++) {
       if (n === most) { this.owed = 0; break }
       sim.step(STEP); this.owed -= STEP
     }
+    this.drill.tick(sim.w, performance.now() - t0, n)
     const evs = sim.drain()
     for (let k = 0; k < evs.length; k++) {
       this.coop.say(evs[k])

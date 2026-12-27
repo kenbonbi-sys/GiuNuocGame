@@ -304,7 +304,8 @@ const FULL = LITE ? 110 : 620
 const CLOSE = 36
 /** seconds a man takes to fall; that a general does; that the dead take to come apart */
 const FALL = 0.5, BOSS_FALL = 3.2, CRUMBLE = 0.8
-const SLOTS = 1 << 13, MASK = SLOTS - 1
+/** as many as in sim/army.ts, or two of them would share a place */
+const SLOTS = 1 << 16, MASK = SLOTS - 1
 const GONE = 256
 
 /** A blow: back a little, into it, and home. `at`: where on the way it lands. */
@@ -340,6 +341,9 @@ export class Crowd {
   private seed = new Float32Array(SLOTS)
   private full = new Uint8Array(SLOTS)
   private stamp = new Int32Array(SLOTS)
+  /** the picture each was last in: of a great host most are out of it, and nothing is worked out for those */
+  private seen = new Int32Array(SLOTS)
+  private shown = 1
   private round = 1
   /** who was there at the last step, to see who has gone since */
   private ids = new Int32Array(4096)
@@ -396,7 +400,7 @@ export class Crowd {
     for (let i = 0; i < f.n; i++) stamp[f.id[i] & MASK] = r
     for (let i = 0; i < this.idN; i++) {
       const j = ids[i] & MASK, k = this.kind[j]
-      if (stamp[j] === r || walk.id[j] !== ids[i] || k >= K) continue
+      if (stamp[j] === r || walk.id[j] !== ids[i] || k >= K || this.seen[j] !== this.shown) continue
       // the living leave a body, which falls by itself
       if (DEAD[k]) this.part(j, k, 0)
       else if (this.act[j] === DO.rut) this.part(j, k, 1)
@@ -443,10 +447,15 @@ export class Crowd {
     this.reach += clamp(want - this.reach, -1.6, 0.4)
     const R = this.reach, in2 = R * R, out2 = (R * 1.07) ** 2
     hist.fill(0)
+    const last = this.shown++, now = this.shown, { seen } = this
     for (let i = 0; i < n; i++) {
       const k = f.kind[i]
-      if (k >= K) continue
-      const id = f.id[i], j = id & MASK, fresh = walk.at(j, id, f.x[i], f.y[i], f.z[i], f.face[i], beat)
+      // a stride or two beyond the edge of the picture he is still followed, and walks in as one who was there
+      if (k >= K || !(f.den[i] || Sight.reaches(f.x[i], f.y[i], f.z[i], 8))) continue
+      const id = f.id[i], j = id & MASK
+      if (seen[j] !== last) walk.id[j] = -1
+      seen[j] = now
+      const fresh = walk.at(j, id, f.x[i], f.y[i], f.z[i], f.face[i], beat)
       if (fresh) { this.kind[j] = k; this.seed[j] = f.seed[i]; this.full[j] = 0; this.den[j] = f.den[i] }
       this.act[j] = f.act[i]
       const x = walk.x, z = walk.z, face = walk.face, speed = late > 0 ? 0 : f.speed[i]

@@ -5,7 +5,7 @@ import puppeteer from 'puppeteer-core'
 import { mkdirSync } from 'node:fs'
 const [url = 'http://localhost:3005/loa.html', out = '.shots/loa/mang', size = '1280x720', port = '3300'] = process.argv.slice(2), [w, h] = size.split('x').map(Number), phone = w < 1000, wait = ms => new Promise(r => setTimeout(r, ms)); mkdirSync(out, { recursive: true })
 const net = +port ? await (await import('./loa/sky-server.ts')).serve(+port) : null
-let bad = 0; const ok = (n, v, m = '') => { if (!v) bad++; console.log(v ? '  ok  ' : ' FAIL ', n, v ? '' : m) }
+let bad = 0, seen = ''; const ok = (n, v, m = '') => { if (!v) bad++; console.log(v ? '  ok  ' : ' FAIL ', n, v ? '' : m) }
 const open = async name => {
   const b = await puppeteer.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true, args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'] }), p = await b.newPage()
   await p.setViewport({ width: w, height: h, isMobile: phone, hasTouch: phone })
@@ -30,8 +30,10 @@ try {
     net.hold.mode = 'cut'; await B.get(`(() => { loa.s.stock.tien = 4321; loa.put() })()`); await wait(700); ok('without a line he plays on', await B.get(`loa.screen === 'choi' && JSON.parse(localStorage.getItem('loa-thanh.the-gioi'))[0].net.dirty`))
     net.hold.mode = ''; await B.get(`(loa.put(), 0)`); ok('and it goes out when there is one', await B.until(`!JSON.parse(localStorage.getItem('loa-thanh.the-gioi'))[0].net.dirty`))
   }
+  seen = net ? '' : await B.get(`JSON.parse(atob(JSON.parse(localStorage.getItem('loa-thanh.may')).access.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).sub`)
   await B.get(`(loa.s.stock.tien = 5005, 0)`); await B.p.close({ runBeforeUnload: true }); await wait(1200); ok('the window is closed and the first one goes on where he stopped', await A.press('.mh-tg-vao', 'Nước Nam') && await A.until(`loa.screen === 'choi' && loa.s.stock.tien === 5005`), await A.get(`loa.screen + ' ' + loa.s.stock.tien + ' ' + loa.worlds.note`))
   await A.get('(loa.toTitle(), 0)'); await wait(800); await A.press('button', 'Thế giới'); await A.p.focus('.mh-tg-nhap input'); await A.p.keyboard.type('zzzzz zzzzz'); await A.press('.mh-tg-nhap button', 'Vào'); ok('a wrong code', await A.says('Không có thế giới nào')); await A.shot('5-sai')
-  await A.get(`(document.querySelector('.mh-tg-xoa:not(.mh-tg-moi)').click(), 0)`); await wait(200); ok('he is told that others are in it too', await A.get(`document.querySelector('.mh-tg-xoa.chac').textContent.includes('cả 2 người')`)); await A.shot('6-xoa'); await A.get(`(document.querySelector('.mh-tg-xoa.chac').click(), 0)`); ok('and it is gone', await A.until(`loa.worlds.all().length === 0`))
+  await A.get(`(document.querySelector('.mh-tg-xoa:not(.mh-tg-moi)').click(), 0)`); await wait(200); ok('he is told that others are in it too', await A.get(`document.querySelector('.mh-tg-xoa.chac').textContent.includes('cả 2 người')`)); await A.shot('6-xoa'); await A.get(`(document.querySelector('.mh-tg-xoa.chac').click(), 0)`); ok('and it is gone', await A.until(`loa.worlds.all().length === 0`)); ok('there as well', await A.until(`!JSON.parse(localStorage.getItem('loa-thanh.tg-bo') ?? '[]').length`))
+  if (!net) console.log('players:', ...await Promise.all([A].map(q => q.get(`JSON.parse(atob(JSON.parse(localStorage.getItem('loa-thanh.may')).access.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).sub`))), seen)
 } catch (e) { bad++; console.log(' FAIL ', String(e.stack).slice(0, 500)) } finally { await Promise.all([A.b.close(), B.b.close()]); net?.close() }
 console.log(bad ? `${bad} bad` : 'all good'); process.exit(bad ? 1 : 0)

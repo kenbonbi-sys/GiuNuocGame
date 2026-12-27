@@ -351,7 +351,8 @@ export class View implements ViewApi {
   }
 
   project(x: number, y: number, z: number) {
-    const v = this.tmp.set(x, y, z).project(this.stage.camera), front = v.z < 1
+    // behind the eye the picture is upside down; what lies too far ahead to be drawn is still ahead
+    const cam = this.stage.camera, front = this.tmp.set(x, y, z).applyMatrix4(cam.matrixWorldInverse).z < 0, v = this.tmp.applyMatrix4(cam.projectionMatrix)
     const sx = (v.x * 0.5 + 0.5) * innerWidth, sy = (0.5 - v.y * 0.5) * innerHeight
     return { x: front ? sx : innerWidth - sx, y: front ? sy : innerHeight - sy, on: front && v.x > -1 && v.x < 1 && v.y > -1 && v.y < 1 }
   }

@@ -15,23 +15,39 @@ try {
   // AT="name,x,z[,zoom[,phase]];..."
   if (!run) for (const [n, x, z, zoom = 1, phase] of list) { await p.evaluate(`loa.view.zoom = ${zoom}; ${phase ? `loa.s.phase = '${phase}'; loa.s.t = 0` : ''}`); await drop(n, x, z); if (phase) { await wait(5000); await p.screenshot({ path: `${out}/${n}-sau.jpg`, type: 'jpeg', quality: 88 }) } }
   else {
+    // SLOW=4: a processor that many times slower
+    if (process.env.SLOW) await (await p.createCDPSession()).send('Emulation.setCPUThrottlingRate', { rate: +process.env.SLOW })
     // straight on over plain, hill, river and sea, twice as fast as anybody runs: down to the Mekong, or round the north when the time is short
-    const r = await p.evaluate(async run => {
-      const g = loa, { s, w } = g.sim, d = [], mem = [], sizes = []; let last = performance.now(), t0 = last, leg = 0, way = 0, calls = 0
+    // WHO=1: which functions ran in the late frames (names only on the dev server)
+    const cdp = process.env.WHO ? await p.createCDPSession() : null
+    if (cdp) { await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 500 }); await cdp.send('Profiler.start') }
+    const r = await p.evaluate(async (run, slow) => {
+      const g = loa, { s, w } = g.sim, d = new Float32Array(3 * 200000), mem = [], sizes = []; let n = 0, last = performance.now(), t0 = last, leg = 0, way = 0, calls = 0
       const legs = run > 300 ? [[505, 150], [-60, 440], [150, 1500], [1190, 4300], [20, 6050], [1190, 4300], [150, 1500], [0, 40]] : [[505, 150], [350, -300], [-140, -230], [-1100, -480], [-60, 440]]
       s.self.x = 92; s.self.z = 50; let x = 92, z = 50
       await new Promise(done => { const f = t => {
-        const dt = Math.min(t - last, 50) / 1000; d.push([t - last, x | 0, z | 0]); last = t; s.left = Infinity; s.self.hp = s.self.maxHp
+        const dt = Math.min(t - last, 50) / 1000; d[n * 3] = t - last; d[n * 3 + 1] = x; d[n * 3 + 2] = z; n++; last = t; s.left = Infinity; s.self.hp = s.self.maxHp
         const [gx, gz] = legs[leg % legs.length], dx = gx - x, dz = gz - z, l = Math.hypot(dx, dz), v = 16 * dt
         if (l < 2) leg++; else { x += dx / l * v; z += dz / l * v; way += v }
         s.self.x = x; s.self.z = z; g.input.setStick(dx / (l || 1), dz / (l || 1))
-        if (d.length % 1800 === 0) { globalThis.gc?.(); mem.push(Math.round(performance.memory.usedJSHeapSize / 1e6)); sizes.push(g.view.stage.renderer.info.memory.geometries) }
+        if (n % 1800 === 0) { if (!slow) globalThis.gc?.(); mem.push(Math.round(performance.memory.usedJSHeapSize / 1e6)); sizes.push(g.view.stage.renderer.info.memory.geometries) }
         t - t0 < run * 1000 ? requestAnimationFrame(f) : done()
       }; requestAnimationFrame(f) })
       g.input.setStick(0, 0)
-      const all = d.slice(5), v = all.map(q => q[0]).sort((a, b) => a - b)
+      const all = []; for (let i = 5; i < n; i++) all.push([d[i * 3], d[i * 3 + 1] | 0, d[i * 3 + 2] | 0])
+      const v = all.map(q => q[0]).sort((a, b) => a - b)
       return { seconds: run, way: way | 0, legs: leg, at: [x | 0, z | 0], fps: Math.round(1000 * v.length / v.reduce((a, b) => a + b, 0)), p99: +v[Math.floor(v.length * 0.99)].toFixed(1), worst: v.slice(-6).map(q => +q.toFixed(0)), over33: v.filter(q => q > 33).length, late: all.filter(q => q[0] > 25).slice(0, 8), mem, geometries: sizes, owing: g.view.ground.owing, cut: Object.keys(s.cut).length }
-    }, run)
+    }, run, !!process.env.SLOW)
+    if (cdp) {
+      const { profile: q } = await cdp.send('Profiler.stop'), name = new Map(q.nodes.map(n => [n.id, n])), up = new Map(); for (const n of q.nodes) for (const c of n.children ?? []) up.set(c, n.id)
+      // stretches without a pause longer than 40 ms, and what stood at the top and three above it
+      let at = 0, from = 0, sum = {}
+      for (let i = 0; i < q.samples.length; i++) {
+        at += q.timeDeltas[i]; const n = name.get(q.samples[i]), f = n.callFrame.functionName
+        if (f === '(idle)' || f === '(program)') { if (at - from > 40000) console.log(`${((at - from) / 1000).toFixed(0)} ms:`, Object.entries(sum).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, v]) => `${k} ${(v / 1000).toFixed(0)}`).join(' | ')); from = at; sum = {}; continue }
+        let k = f, u = n.id; for (let j = 0; j < 4; j++) { u = up.get(u); if (!u) break; k += ' < ' + name.get(u).callFrame.functionName } sum[k] = (sum[k] ?? 0) + q.timeDeltas[i]
+      }
+    }
     console.log(JSON.stringify(r)); await p.screenshot({ path: `${out}/cuoi.jpg`, type: 'jpeg', quality: 88 })
   }
   console.log(bad ? `${bad} problems` : 'no problems')

@@ -211,6 +211,8 @@ export class Marks {
     }
 
     this.rim(dt, fire)
+    // out in the country: which way is home
+    if (me.x * me.x + me.z * me.z > 120 * 120) { const p = host.project(0, 2, 0), dx = p.x - this.kit.w / 2, dy = p.y - this.kit.h / 2; if (!p.on && !this.taken(dx, dy)) this.arrow(dx, dy, 1.15, `Cổ Loa ${Math.round(Math.hypot(me.x, me.z) / 10) * 10}`, GOLD) }
 
     // ---- what the advice speaks of
     if (this.at) {

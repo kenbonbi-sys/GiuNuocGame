@@ -76,7 +76,7 @@ export class View implements ViewApi {
 
   reset(w: World) {
     this.w = w
-    this.ground.load(w.land)
+    this.ground.load(w.land, w.s.self.x, w.s.self.z)
     this.stage.setShore(this.ground.shoreTex, 0, 0, this.ground.shoreSide, this.ground.shoreMax)
     this.fx.clear(); this.crowd.clear(); this.people.clear(); this.works.clear(); this.beat.forget()
     this.wilds.load(w)
@@ -136,7 +136,8 @@ export class View implements ViewApi {
     rig.apply(real)
     Sight.look(stage.camera)
     const h = cos(rig.pitch) * rig.dist, ax = rig.x, az = rig.z, k = rig.dist / FAR
-    ground.near(ax, az, k, this.time); ground.see()
+    ground.near(ax, az, k, this.time, this.shot === 'tua'); ground.see(this.shot === 'tua')
+    U.uShoreAt.value.set(ground.mid.x, ground.mid.y, 1)
     stage.mirror = ground.water
     // the picture reaches farther behind the point it looks at than before it
     stage.sunAt.x = ax - sin(rig.yaw) * h * 0.08; stage.sunAt.z = az - cos(rig.yaw) * h * 0.08; stage.sunAt.span = sunSpan(rig.dist)
@@ -183,6 +184,11 @@ export class View implements ViewApi {
 
   private sky(dt: number) {
     const s = this.w.s, f = U.uFront.value, stage = this.stage
+    if (s.phase !== this.phase) {
+      // night and day set out from the citadel; whoever is far away sees them come from where he stands
+      const h = s.self, off = this.shot !== 'tua' && hypot(h.x, h.z) > 150 && s.phase !== 'thua'
+      U.uFrontAt.value.set(off ? h.x : 0, off ? h.z : 0)
+    }
     if (s.phase !== this.phase) { this.phase = s.phase; this.before = this.night; if (s.phase !== 'thua') this.before = s.phase === 'dem' ? 0 : s.phase === 'rangDong' ? 1 : 0 }
     let dusk = 0, storm = 0, v = 0
     const run = (from: number, to: number, r: number) => { f.set(r, to, from, 0.35); v = lerp(from, to, smooth(6, 60, r)); if (r > 420) f.set(500, to, to, 0.35) }
@@ -263,8 +269,7 @@ export class View implements ViewApi {
       const inp = w.input, g = this.look_
       // lean toward where the hand points, so that there is more to see on the side that matters
       if (s.foes.n && inp.hasAim) { x += clamp((inp.aimX - h.x) * 0.14, -4.5, 4.5); z += clamp((inp.aimZ - h.z) * 0.14, -4.5, 4.5) }
-      const hold = HALF - 12
-      x = clamp(x, -hold, hold); z = clamp(z, -hold, hold)
+      if (w.land.shut) { const hold = HALF - 12; x = clamp(x, -hold, hold); z = clamp(z, -hold, hold) }
       y += lerp(1.3, 0.8, smooth(0.45, 1, this.zoom))
       if (this.talking) { const m = s.mates.find(q => q.id === this.talking); if (m) { x += (m.x - x) * 0.5; z += (m.z - z) * 0.5; dist *= 0.72; pitch -= 0.12; rate = 3.4 } }
       if (this.shot === 'xem') { x = g.x; z = g.z; y = w.land.y(x, z) + 1; rate = 3 }
@@ -289,7 +294,7 @@ export class View implements ViewApi {
   /** the least pitch at which nothing of the land stands in the way */
   private over(x: number, y: number, z: number, dist: number, yaw: number) {
     let need = 0
-    for (let i = 2; i <= 8; i++) { const d = (i / 8) * dist * 0.9, g = this.w.land.y(clamp(x + sin(yaw) * d, -HALF, HALF), clamp(z + cos(yaw) * d, -HALF, HALF)); need = max(need, atan2(max(g, WATER) + 2.5 - y, d)) }
+    for (let i = 2; i <= 8; i++) { const d = (i / 8) * dist * 0.9, g = this.w.land.y(x + sin(yaw) * d, z + cos(yaw) * d); need = max(need, atan2(max(g, WATER) + 2.5 - y, d)) }
     return min(need, 1.25)
   }
 

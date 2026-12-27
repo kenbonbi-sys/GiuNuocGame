@@ -9,6 +9,7 @@ import { Rng, TAU, clamp, damp, smooth, wrapAngle } from '../../core/math.ts'
 import { critterModel, type Critter } from '../../models/world.ts'
 import { CELL, HALF, N, WATER, type Biome, type NodeKind, type Wild, type World } from '../core/types.ts'
 import { NODE } from '../core/data.ts'
+import { PIECE } from '../sim/world.ts'
 import { propModel, wildModel, wildStump, type Prop } from '../models/wild.ts'
 import { Cover, Pool, Pools, STILL, lay } from './crowd.ts'
 
@@ -26,6 +27,14 @@ const SOW: [Prop, Biome, number, number, number][] = [
   ['daRong', 'doi', 44, 20, 1.25], ['cocMoc', 'doi', 6, 26, 1], ['bia', 'doi', 2, 40, 1], ['buiCay', 'doi', 24, 20, 0.8],
   ['lau', 'dam', 120, 14, 1], ['hoa', 'dam', 30, 14, 0.58], ['sen', 'dam', 46, 14, 1], ['lau', 'bai', 60, 20, 0.95], ['sen', 'nuoc', 40, 14, 1.1],
 ]
+/** those that can hide somebody: how wide, how high */
+const HIDES: Partial<Record<Prop, [number, number]>> = { buiCay: [0.8, 1.9], lau: [0.5, 3] }
+/** the same out in the country: how many on a piece where everything is of that kind */
+const STREW: Partial<Record<Biome, [Prop, number, number][]>> = {
+  dong: [['hoa', 5, 0.58], ['buiCay', 2.4, 1], ['daRong', 0.5, 0.8], ['coc', 0.12, 1]], rung: [['nam', 6, 1], ['daRong', 3, 1], ['cayDo', 1, 1], ['buiCay', 5, 1.1], ['bia', 0.06, 1]],
+  tre: [['buiCay', 3.6, 0.9], ['nam', 2, 0.8], ['cocMoc', 0.4, 1]], doi: [['daRong', 3, 1.25], ['cocMoc', 0.4, 1], ['bia', 0.1, 1], ['buiCay', 1.7, 0.8]],
+  dam: [['lau', 20, 1], ['hoa', 5, 0.58], ['sen', 8, 1]], bai: [['lau', 4.4, 0.95]], nuoc: [['sen', 1, 1.1]],
+}
 const SOLID: Partial<Record<Prop, number>> = { cayDo: 4, bia: 2.4, diaPhuong: 2, coc: 1.6, daRong: 1.8, cocMoc: 1.2, buiCay: 1.4 }
 
 interface Boat { gate: number; x: number; z: number; yaw: number; ox: number; oz: number; late: number }
@@ -48,6 +57,11 @@ export class Wilds {
   /** the scattered things: which pool, the cell they stand on, whether something was built there; how wide and high those are that can hide somebody */
   private props: { pool: Pool; cell: number; off: boolean; r: number; h: number }[] = []
   private pm = new Float32Array(0)
+  /** what lies about on the pieces of the country that are near, by the number of the piece */
+  private strewn = new Map<number, { pool: Pool; at: number; r: number; h: number; m: Float32Array }[]>()
+  private si = 1e9
+  private sj = 1e9
+  private owed: [number, number][] = []
   private boats: Boat[] = []
   /** of each gate: 1 the boats lie at the shore, and how far they have come */
   private want = new Float32Array(8)
@@ -82,6 +96,7 @@ export class Wilds {
 
   load(w: World) {
     const { land, s } = w, rng = new Rng(land.seed * 131 + 7), all: { k: Prop; x: number; y: number; z: number; yaw: number; s: number }[] = []
+    this.strewn.clear(); this.si = this.sj = 1e9; this.owed.length = 0
     this.of = null; this.come.fill(0); this.want.fill(0); this.camp.fill(-1)
     for (const b of this.herd) { b.seen = 0; b.home = false }
     // wild things, by the square they stand on, so that nothing is sown into them
@@ -121,6 +136,40 @@ export class Wilds {
     this.built(w)
   }
 
+  /** The country round the camera: one piece a frame is strewn, those far behind are swept up. */
+  private strew(w: World, x: number, z: number) {
+    const i = Math.floor(x / PIECE), j = Math.floor(z / PIECE)
+    if (i !== this.si || j !== this.sj) {
+      this.si = i; this.sj = j; this.owed.length = 0
+      for (const k of this.strewn.keys()) { const a = Math.floor(k / 4096) - 512, b = (k % 4096) - 512; if (Math.abs(a - i) > 4 || Math.abs(b - j) > 4) this.strewn.delete(k) }
+      for (let b = j - 3; b <= j + 3; b++) for (let a = i - 3; a <= i + 3; a++) if ((a < -4 || b < -4 || a > 3 || b > 3) && !this.strewn.has((a + 512) * 4096 + b + 512)) this.owed.push([a, b])
+      this.owed.sort((p, q) => Math.hypot(q[0] - i, q[1] - j) - Math.hypot(p[0] - i, p[1] - j))
+    }
+    const next = this.owed.pop()
+    if (!next) return
+    const [a, b] = next, x0 = a * PIECE, z0 = b * PIECE, { land } = w, rng = new Rng((Math.imul(a, 40503) ^ Math.imul(b, 28411)) >>> 0), out: { pool: Pool; at: number; r: number; h: number; m: Float32Array }[] = [], big: [number, number, number][] = []
+    const put = (k: Prop, px: number, py: number, pz: number, yaw: number, s: number) => { const m = new Float32Array(16), t = HIDES[k]; lay(m, 0, px, py, pz, yaw, s); out.push({ pool: this.pools.get(`p${k}-0`), at: out.length, r: t ? t[0] * s : 0, h: t ? t[1] * s : 0, m }) }
+    // so many throws as would fill a piece; each falls on some ground and asks what lies about there
+    for (let t = 0, n = LITE ? 34 : 68; t < n; t++) {
+      const px = x0 + rng.range(0, PIECE), pz = z0 + rng.range(0, PIECE), biome = land.biomeAt(px, pz), list = STREW[biome]
+      let q = rng.next() * (n / (LITE ? 0.5 : 1))
+      const yaw = rng.range(0, TAU), s = rng.range(0.84, 1.2)
+      if (!list) continue
+      for (const [k, share, size] of list) {
+        if ((q -= share * 1) > 0) continue
+        const y = land.y(px, pz), r = SOLID[k] ?? 0.6, afloat = k === 'sen'
+        if (big.some(o => (o[0] - px) ** 2 + (o[1] - pz) ** 2 < (o[2] + r) ** 2)) break
+        if (afloat ? y > WATER - 0.12 || y < WATER - 1.5 : k === 'lau' ? y < WATER - 0.45 || (biome === 'bai' && y > 1.1) : y < 0.25 || land.slope(px, pz) > (k === 'daRong' ? 0.6 : 0.36)) break
+        put(k, px, afloat ? WATER + 0.02 : y - (k === 'cayDo' || k === 'bia' ? 0.12 : 0.03), pz, yaw, size * s)
+        if (SOLID[k]) big.push([px, pz, r])
+        break
+      }
+    }
+    // never into what can be gathered
+    const wild = land.wide.wilds(a, b)
+    this.strewn.set((a + 512) * 4096 + b + 512, out.filter(o => !o.r || !wild.some(n => (n.x - o.m[12]) ** 2 + (n.z - o.m[14]) ** 2 < 3)))
+  }
+
   /** Something was built or has fallen: what is soft gives way, and the animals look for their houses. */
   built(w: World) {
     const { at } = w.grid
@@ -152,6 +201,11 @@ export class Wilds {
       const j = i * 16, c = q.r ? Cover.by(pm[j + 12], pm[j + 13], pm[j + 14], q.r, q.h) : 0
       if (c > 0.02) q.pool.thin().copy(pm, j, i * 1.7, 0, 0, c * 0.85); else q.pool.copy(pm, j, i * 1.7)
     }
+    this.strew(w, x, z)
+    for (const all of this.strewn.values()) for (let i = 0; i < all.length; i++) {
+      const q = all[i], c = q.r ? Cover.by(q.m[12], q.m[13], q.m[14], q.r, q.h) : 0
+      if (c > 0.02) q.pool.thin().copy(q.m, 0, i * 1.7, 0, 0, c * 0.85); else q.pool.copy(q.m, 0, i * 1.7)
+    }
     this.camps(w, dt, time)
     this.fleet(w, dt, time)
     this.animals(w, dt, time, x, z, dist > 52)
@@ -161,10 +215,21 @@ export class Wilds {
   private nodes(w: World, dt: number, time: number) {
     const all = w.s.wilds, { land } = w
     if (this.of !== all || this.grown.length !== all.length) {
-      this.of = all; this.grown = new Float32Array(all.length); this.fell = new Float32Array(all.length).fill(9); this.still = new Uint8Array(all.length); this.clear = new Float32Array(all.length); this.lean = new Float32Array(all.length); this.m = new Float32Array(all.length * 16)
-      this.which = all.map(n => this.pools.get(`w${n.kind}-${((n.variant % 3) + 3) % 3}`)); this.left = all.map(n => (this.stumps(n.kind) ? this.pools.get(`s${n.kind}-0`) : null))
-      this.ys = Float32Array.from(all, n => land.y(n.x, n.z))
-      for (let i = 0; i < all.length; i++) this.grown[i] = this.share(all[i])
+      // the country has changed round about: whatever was there before keeps its state
+      const was = this.of, n = all.length, old = { grown: this.grown, fell: this.fell, still: this.still, clear: this.clear, lean: this.lean, m: this.m, which: this.which, left: this.left, ys: this.ys }, place = new Map<number, number>()
+      if (was) for (let i = 0; i < was.length; i++) place.set(was[i].id, i)
+      this.of = all; this.grown = new Float32Array(n); this.fell = new Float32Array(n).fill(9); this.still = new Uint8Array(n); this.clear = new Float32Array(n); this.lean = new Float32Array(n); this.m = new Float32Array(n * 16)
+      this.which = new Array(n); this.left = new Array(n); this.ys = new Float32Array(n)
+      for (let i = 0; i < n; i++) {
+        const o = all[i], j = place.get(o.id)
+        if (j !== undefined && was![j].kind === o.kind) {
+          this.grown[i] = old.grown[j]; this.fell[i] = old.fell[j]; this.still[i] = old.still[j]; this.clear[i] = old.clear[j]; this.lean[i] = old.lean[j]; this.ys[i] = old.ys[j]; this.which[i] = old.which[j]; this.left[i] = old.left[j]
+          for (let k = 0, a = i * 16, b = j * 16; k < 16; k++) this.m[a + k] = old.m[b + k]
+          continue
+        }
+        this.which[i] = this.pools.get(`w${o.kind}-${((o.variant % 3) + 3) % 3}`); this.left[i] = this.stumps(o.kind) ? this.pools.get(`s${o.kind}-0`) : null
+        this.ys[i] = land.y(o.x, o.z); this.grown[i] = this.share(o)
+      }
     }
     const { grown, fell, still, clear, m, which, left, ys } = this
     for (let i = 0; i < all.length; i++) {

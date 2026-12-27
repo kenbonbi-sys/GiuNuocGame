@@ -80,6 +80,8 @@ export const U = {
   tSkin: { value: null as unknown as THREE.Texture },
   /** x radius of the wavefront, y night amount inside, z night amount outside, w softness */
   uFront: { value: new THREE.Vector4(-10, 0, 0, 0.35) },
+  /** where day and night set out from: the citadel, or he who is far away from it */
+  uFrontAt: { value: new THREE.Vector2(0, 0) },
   uWaterY: { value: 0 },
   uShadowMat: { value: new THREE.Matrix4() },
   tShadow: { value: null as unknown as THREE.DepthTexture },
@@ -88,7 +90,7 @@ export const U = {
   /** SUN_SPAN against the half side the map covers now: a penumbra is so wide on the land, not on the map */
   uSunK: { value: 1 },
   /** the square the distance to dry land is known for: middle x, z, side; and the distance that full white stands for */
-  uShore: { value: new THREE.Vector4(0, 0, 160, 20) },
+  uShore: { value: new THREE.Vector4(0, 0, 160, 20) }, uShoreAt: { value: new THREE.Vector3(0, 0, 0) },
   uLightPos: { value: Array.from({ length: MAX_LIGHTS }, () => new THREE.Vector4(0, -99, 0, 1)) },
   uLightCol: { value: Array.from({ length: MAX_LIGHTS }, () => new THREE.Vector3()) },
   /** which of them reach a square of the ground: one bit each, on a grid of LAMP_CELLS squares over LAMP_SPAN units */
@@ -133,13 +135,13 @@ export const GLSL_SHARED = /* glsl */ `
   #define BY(d,n) mix(d,n,nm)
 #endif
 uniform float uTime;
-uniform vec4 uFront;
+uniform vec4 uFront; uniform vec2 uFrontAt;
 uniform sampler2D tNoise;
 /** 0 = day print, 1 = night lacquer, at a point of the ground plane */
 float nightAt(vec2 p){
   if(uFront.y==uFront.z) return uFront.y;
   float n = texture(tNoise, p*.021).r*.6 + texture(tNoise, p*.09).g*.4;
-  float d = length(p) + (n-.5)*7.;
+  float d = length(p-uFrontAt) + (n-.5)*7.;
   return mix(uFront.z, uFront.y, smoothstep(-uFront.w, uFront.w, uFront.x - d));
 }
 float hash21(vec2 p){ p = fract(p*vec2(123.34, 456.21)); p += dot(p, p+45.32); return fract(p.x*p.y); }
@@ -221,13 +223,14 @@ const VERT = /* glsl */ `
   vec3 toLight(vec3 c){ return c*(c*(c*.305306+.682171)+.012523); }
   vec3 colourOf(float i){ return toLight(texelFetch(tPal, ivec2(int(i+.5),0),0).rgb); }
   ${GROWTH}
-  float high(vec2 p){ return texture(tHigh, (p/uSide+.5)*(float(textureSize(tHigh,0).x-1)/float(textureSize(tHigh,0).x))+.5/float(textureSize(tHigh,0).x)).r; }
+  uniform vec2 uMid;
+  float high(vec2 p){ return texture(tHigh, p/uSide+.5+.5/float(textureSize(tHigh,0).x)).r; }
   #define GONE { gl_Position = vec4(0.,0.,2.,1.); return; }
   void main(){
     vF = vec2(DAT,0.); vI = vec4(0.); vW = vec4(0.); vN = vec3(0.,1.,0.); vShadow = vec3(0.); vP = vec4(0.); vTint = vec4(0.);
     vec2 p = aP.xy + uPatch.z*floor((uPatch.xy-aP.xy)/uPatch.z+.5), away = abs(p-uPatch.xy)/(uPatch.z*.5);
     float size = uPatch.w*smoothstep(1.,.84,max(away.x,away.y));
-    if(size<.02 || max(abs(p.x),abs(p.y))>uSide*.5-1.) GONE
+    if(size<.02 || max(abs(p.x-uMid.x),abs(p.y-uMid.y))>uSide*.5-1.) GONE
     float y = high(p), rnd = aP.z, own = fract(rnd*57.31), kin = fract(rnd*913.7);
     vec3 up = normalize(vec3(high(p-vec2(1.,0.))-high(p+vec2(1.,0.)), 2., high(p-vec2(0.,1.))-high(p+vec2(0.,1.))));
     Tones t = tones(p);
@@ -253,7 +256,7 @@ const VERT = /* glsl */ `
       // trodden down where people pass
       float lie = smoothstep(.05,.55,bare); tall *= 1.-.8*lie;
       // and it bows out of the way of what is about to be built
-      if(uHand.w>.01 && texelFetch(tCells, clamp(ivec2(floor(p*.5+uSide*.25)),ivec2(0),textureSize(tCells,0)-1), 0).r>0.) tall *= 1.-.85*uHand.w;
+      if(uHand.w>.01 && max(abs(p.x),abs(p.y))<uSide*.5 && texelFetch(tCells, clamp(ivec2(floor(p*.5+uSide*.25)),ivec2(0),textureSize(tCells,0)-1), 0).r>0.) tall *= 1.-.85*uHand.w;
       if(aB.x>.5 && (kin<.90 || A.a+A.b+B.g+A.r+bare>.35 || B.r>.7)) GONE            // most tufts carry no flower
       float bend = q.y*q.y;
       q = vec3(q.x*(1.+lie*.6), q.y*tall, q.z*(1.+lie*.6))*size; q.xz = turn*q.xz*(1.-.35*reed);
@@ -754,7 +757,7 @@ void main(){
       // pale ground gets a dark line, dark ground a pale one
       float pale = smoothstep(.10,.26, dot(alb,vec3(.3,.6,.1)));
       col = mix(col, mix(vec3(1.,.86,.55)*bright*.62, vec3(.05,.03,.015)*bright, pale), line_*near_*mix(.34,.46,pale)*uHand.w);
-      float is = floor(texelFetch(tCells, clamp(ivec2(floor(g*.5+uSide*.25)),ivec2(0),textureSize(tCells,0)-1), 0).r*255.+.5);
+      float is = max(abs(g.x),abs(g.y))>uSide*.5 ? 0. : floor(texelFetch(tCells, clamp(ivec2(floor(g*.5+uSide*.25)),ivec2(0),textureSize(tCells,0)-1), 0).r*255.+.5);
       if(is>.5){
         float rim_ = smoothstep(.17+px,.17, min(q.x,q.y))*.5, pulse = .5+.5*sin(uTime*5.);
         if(is<1.5) col = mix(col, vec3(.035,.50,.06)*bright*lit, (.60+.10*pulse)*uHand.w)+vec3(.05,.55,.09)*bright*rim_*uHand.w;

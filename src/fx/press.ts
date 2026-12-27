@@ -49,7 +49,7 @@ export class Press {
   top(x: number, z: number) { return Math.max(this.ground(x, z), U.uWaterY.value) }
   sees(x: number, z: number) { return Math.hypot(x - this.look.x, z - this.look.z) < this.look.r }
   /** 0 day .. 1 night at a spot, as the shaders see it */
-  dark(x: number, z: number) { const f = U.uFront.value; return Math.hypot(x, z) < f.x ? f.y : f.z }
+  dark(x: number, z: number) { const f = U.uFront.value, o = U.uFrontAt.value; return Math.hypot(x - o.x, z - o.y) < f.x ? f.y : f.z }
   wet(x: number, z: number) { return this.ground(x, z) < U.uWaterY.value - 0.05 }
   /** how many of `n` to print at this quality; odd parts are drawn by lot */
   n(n: number) { return Math.floor(n * (0.35 + 0.65 * this.quality) + Math.random()) }

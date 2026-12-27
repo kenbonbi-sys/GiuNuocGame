@@ -130,6 +130,7 @@ uniform float uDusk;
 uniform vec4 uPlain;
 uniform vec3 uGrade;   // how much light on the land, on the hero, in the sky; 1 = as it is
 uniform vec3 uDisc;    // azimuth, elevation, radius of the sun or moon
+uniform vec3 uShoreAt; // a map that goes round and round: the middle of the square it is good for just now, and 1
 uniform vec4 uShore;   // the square tShore covers: middle x, z, side; and the distance that full white stands for
 ${GLSL_SCENE}
 ${GLSL_SHARED}
@@ -271,7 +272,7 @@ void main(){
   } else {
     // ---- water
     // r: how far from dry land; g, where a map has it: water that stands still, as between reeds
-    vec2 q = ws.xz, co = texture(tShore, (q-uShore.xy)/uShore.z+.5).rg; float sd = co.r*uShore.w, still = co.g, t = uTime;
+    vec2 q = ws.xz, co = texture(tShore, (q-uShore.xy)/uShore.z+.5).rg; if(uShoreAt.z>.5 && max(abs(q.x-uShoreAt.x),abs(q.y-uShoreAt.y))>uShore.z*.5) co = vec2(1.,0.); float sd = co.r*uShore.w, still = co.g, t = uTime;
     vec4 a = texture(tSkin, vec3(q*.080+t*vec2(.0105,.0070), WATER)), b = texture(tSkin, vec3(mat2(.8,.6,-.6,.8)*q*.19+t*vec2(-.017,.012), WATER)), c = texture(tSkin, vec3(q*.027-t*vec2(.0035,.0052), WATER));
     float calm = mix(.40,1.,smoothstep(.5,7.,sd))*(1.-.75*still), n1 = texture(tNoise, q*.05+t*.008).r, n2 = texture(tNoise, q*.17-t*.012).g;
     vec2 tilt = ((a.rg-.5)*1.0+(b.rg-.5)*mat2(.8,.6,-.6,.8)*.8+(c.rg-.5)*1.2)*(.30+.55*uStorm)*calm/(1.+tW*.0035);
@@ -325,7 +326,7 @@ void main(){
     col = mix(col, (key*.42*max(uSun.y,0.)+sky*.75)*vec3(.86,.89,.88), clamp(foam,0.,.92)*smoothstep(340.,120.,tW));
     glow *= dot(thru,vec3(.33)); straight = 1.;
     // the far sea melts into the sky
-    float hz = smoothstep(110.,620.,length(ws.xz)); col = mix(col, dome(0.,nm)+aura(vec3(rd.x,.02,rd.z),nm)*.7, hz*hz*(3.-2.*hz));
+    float hz = smoothstep(110.,620.,length(ws.xz-uShoreAt.xy)); col = mix(col, dome(0.,nm)+aura(vec3(rd.x,.02,rd.z),nm)*.7, hz*hz*(3.-2.*hz));
   }
 
   // ---- only the chieftain keeps a line, fine and soft, so that he is never lost in the crowd
@@ -351,7 +352,7 @@ void main(){
   #if LIGHT == 0
   if(uFront.x>0. && uFront.x<420. && uFront.y!=uFront.z && !afar){
     float n = texture(tNoise, gp.xz*.021).r*.6 + texture(tNoise, gp.xz*.09).g*.4, lick = texture(tNoise, gp.xz*.16+vec2(uTime*.35,-uTime*.22)).g;
-    float fd = uFront.x-(length(gp.xz)+(n-.5)*7.);
+    float fd = uFront.x-(length(gp.xz-uFrontAt)+(n-.5)*7.);
     float thin = 1./(1.+max(uFront.x-60.,0.)*.03);         // far away a metre is less than a pixel
     float hot = exp(-fd*fd*3.5*thin*thin), wide = exp(-abs(fd)*.5*thin)*smoothstep(.25,.7,lick);
     col = mix(col, vec3(13.,4.6,.75), hot*.95);

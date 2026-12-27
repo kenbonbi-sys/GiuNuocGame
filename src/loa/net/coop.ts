@@ -82,6 +82,10 @@ export class Coop {
     if (!l) return
     this.home = null
     if (!this.sim) { l.send({ m: 'cho' }); this.set('doi'); return }
+    // two together keep to Cổ Loa for now: the country beyond is made round one alone
+    const { land, s } = this.sim.w, me = s.self
+    land.shut = true
+    if (!land.open(me.x, me.z)) { me.x = 2; me.z = 7; this.sim.w.roam.settle() }
     this.sim.join()
     this.home = new Home(this.sim, { text: m => l.send(m), men: b => l.men(b), load: () => l.load() })
     this.home.hello()
@@ -99,6 +103,7 @@ export class Coop {
     const l = this.link, was = this.home
     this.link = null; this.home = null
     if (l) { l.ears = null; l.close() }
+    if (this.sim) this.sim.w.land.shut = false
     if (was) { this.sim?.leave(); this.field.tell('Người bạn đã rời thành') }
     if (this.door) this.set('cho')
   }
@@ -172,6 +177,7 @@ export class Coop {
     this.link?.send({ m: 'bye' })
     const guest = this.view.guest
     if (!guest && this.home) this.sim?.leave()
+    if (!guest && this.sim) this.sim.w.land.shut = false
     this.shut(); this.far = null; this.view.guest = false
     if (guest) this.code = ''
     if (Coop.asked) history.replaceState(null, '', location.pathname)

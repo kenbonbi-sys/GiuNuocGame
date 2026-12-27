@@ -3,8 +3,11 @@
  * the ways people wear into it, and the marks of the hand while something is being placed.
  *
  * What a pixel is made of is decided in the shader (LAND and TUFT in render/uber.ts) from four small maps made here:
- * two of what grows where, one of what people have done to it, one of the cells under the hand. Nothing is built while
- * the game runs; walking only moves the middle of a square of grass that repeats for ever.
+ * two of what grows where, one of what people have done to it, one of the cells under the hand.
+ *
+ * The country is far too large to be there all at once. What is there is a window of eight by eight pieces round the point
+ * the camera looks at. The maps go round and round: a piece always lies on the same spot of them as the pieces 256 units
+ * from it, so that walking on only replaces the row that was left behind by the row that comes in sight, one piece a frame.
  */
 import * as THREE from 'three'
 import { LITE, U, uber, type UberMaterial } from '../../render/uber.ts'
@@ -17,10 +20,12 @@ import { WORK } from '../core/data.ts'
 const CUT = 16, SLICES = N / CUT
 /** texels along one side of the map of wear, one to a unit */
 const W = 256
+/** how many units a piece is wide; how far the camera may get from the middle of the window, in pieces */
+const PIECE = CUT * CELL, LOOSE = 0.8
 /** the bed goes on beyond the world and sinks out of sight */
 const APRON = 64, FLOOR = -26
-/** the square the distance to dry land is known for, one texel to a unit, and what full white stands for */
-const SHORE = 320, FAR = 20
+/** one texel of the map of the shore to a unit, and what full white stands for: farther than that nobody asks */
+const SHORE = SIZE, FAR = 20
 /** seconds until a scorch has grown over, and until a new way has been worn in */
 const HEAL = 55, WEAR = 1.6
 
@@ -33,11 +38,12 @@ const MATTER: Record<Biome, [number, number, number, number, number, number, num
 const map = (data: Uint8Array | Uint16Array, side: number, format: THREE.PixelFormat, type: THREE.TextureDataType = THREE.UnsignedByteType, soft = true) => {
   const t = new THREE.DataTexture(data as Uint8Array<ArrayBuffer>, side, side, format, type)
   t.minFilter = t.magFilter = soft ? THREE.LinearFilter : THREE.NearestFilter
+  t.wrapS = t.wrapT = THREE.RepeatWrapping
   t.unpackAlignment = 1; t.needsUpdate = true
   return t
 }
 
-interface Slice { m: THREE.Mesh; x0: number; z0: number; x1: number; z1: number; lo: number; hi: number }
+interface Slice { m: THREE.Mesh; x0: number; z0: number; x1: number; z1: number; lo: number; hi: number; /** squares of it, 16 units wide, that hold water: a bit each */ wet: number }
 /** Grass or stones: `reach` the side of the square that repeats, `n` how many stand in it */
 interface Patch { m: THREE.Mesh; geo: THREE.InstancedBufferGeometry; at: THREE.Vector4; n: number }
 
@@ -51,15 +57,21 @@ export class Ground {
   private land!: Land
   private mat: UberMaterial
   private slices: Slice[] = []
-  /** corners of the squares, 16 units wide, that hold water */
-  private wet: number[] = []
+  /** which piece of the country lies in each of the 64 places of the window, by a number; the piece in the corner of the window */
+  private lies = new Float64Array(SLICES * SLICES).fill(NaN)
+  private wi = -SLICES / 2
+  private wj = -SLICES / 2
+  private queue: number[] = []
+  /** the bed of the sea beyond the window, for the title */
+  private beyond: Slice[] = []
+  readonly mid = new THREE.Vector2()
   private near_: Patch
   private wide: Patch
   private stones: Patch
   private lush = 1
   private tBio = map(new Uint8Array(N * N * 4), N, THREE.RGBAFormat)
   private tBio2 = map(new Uint8Array(N * N * 4), N, THREE.RGBAFormat)
-  private tHigh = map(new Uint16Array((N + 1) ** 2), N + 1, THREE.RedFormat, THREE.HalfFloatType)
+  private tHigh = map(new Uint16Array(N * N), N, THREE.RedFormat, THREE.HalfFloatType)
 
   /** worn, tilled, burnt, spare: what the card sees; then what it is on the way to */
   private done = new Uint8Array(W * W * 4)
@@ -85,7 +97,7 @@ export class Ground {
   constructor(land: Land) {
     this.tWorn = map(this.done, W, THREE.RGBAFormat)
     this.tCells = map(this.cells, N, THREE.RedFormat, THREE.UnsignedByteType, false)
-    const maps = { tBio: { value: this.tBio }, tBio2: { value: this.tBio2 }, tWorn: { value: this.tWorn }, uSide: { value: SIZE }, tCells: { value: this.tCells }, uHand: { value: this.hand } }
+    const maps = { tBio: { value: this.tBio }, tBio2: { value: this.tBio2 }, tWorn: { value: this.tWorn }, uSide: { value: SIZE }, tCells: { value: this.tCells }, uHand: { value: this.hand }, uMid: { value: this.mid } }
     this.mat = uber({ land: maps, id: 0, side: THREE.FrontSide, fade: false })
     const patch = (geo: THREE.BufferGeometry, side: number, n: number, stone: boolean): Patch => {
       const at = new THREE.Vector4(0, 0, side, 1), g = new THREE.InstancedBufferGeometry(), p = new Float32Array(n * 4), rng = new Rng(side * 7 + n)
@@ -109,19 +121,40 @@ export class Ground {
   }
 
   /** Another land for the same ground: the shaders and the textures stay, so a new game begins without a pause. Forgets all wear and burns. */
-  load(land: Land) {
-    if (this.land === land) return
+  load(land: Land, x = 0, z = 0) {
+    if (this.land === land) { this.go(x, z, true); return }
     this.land = land
-    this.matter(); this.shore()
-    const h = this.tHigh.image.data as unknown as Uint16Array
-    for (let i = 0; i < h.length; i++) h[i] = THREE.DataUtils.toHalfFloat(land.h[i])
-    this.tHigh.needsUpdate = true
-    for (const s of this.slices) { this.mesh.remove(s.m); s.m.geometry.dispose() }
-    this.slices.length = this.wet.length = 0
-    this.cut()
+    if (!this.slices.length) this.cut()
+    for (const s of this.beyond) { this.mesh.remove(s.m); s.m.geometry.dispose() }
+    this.beyond.length = 0
+    this.apron()
     for (const a of [this.cur, this.goal, this.till, this.tillGoal, this.trod, this.burn]) a.fill(0)
+    this.lies.fill(NaN)
+    this.go(x, z, true)
     this.easing = 0; this.burning = false; this.write(0)
   }
+
+  /** The window goes along with the camera. `now`: all that is missing at once, as after a jump; else a piece a frame. */
+  go(x: number, z: number, now = false) {
+    const half = SLICES / 2, i = x / PIECE - half, j = z / PIECE - half
+    if (now || Math.abs(i - this.wi) > LOOSE || Math.abs(j - this.wj) > LOOSE) {
+      this.wi = Math.round(i); this.wj = Math.round(j)
+      this.mid.set((this.wi + half) * PIECE, (this.wj + half) * PIECE)
+      this.queue.length = 0
+      for (let b = 0; b < SLICES; b++) for (let a = 0; a < SLICES; a++) { const p = this.wi + a, q = this.wj + b; if (this.lies[spot(p, q)] !== num(p, q)) this.queue.push(p, q) }
+      // the nearest first; the queue is emptied from its end
+      const all: [number, number][] = []
+      for (let k = 0; k < this.queue.length; k += 2) all.push([this.queue[k], this.queue[k + 1]])
+      all.sort((p, q) => Math.hypot(q[0] + 0.5 - x / PIECE, q[1] + 0.5 - z / PIECE) - Math.hypot(p[0] + 0.5 - x / PIECE, p[1] + 0.5 - z / PIECE))
+      this.queue = all.flat()
+    }
+    if (!this.queue.length) return
+    do { const q = this.queue.pop()!, p = this.queue.pop()!; this.dress(p, q) } while (now && this.queue.length)
+    this.tBio.needsUpdate = this.tBio2.needsUpdate = this.tHigh.needsUpdate = this.shoreTex.needsUpdate = true
+    this.stale = true; this.wait = 0
+  }
+  /** pieces still on their way, for the tools */
+  get owing() { return this.queue.length / 2 }
 
   /** How much grass, 0..1: for machines that are short of breath */
   get grass() { return this.lush }
@@ -137,94 +170,110 @@ export class Ground {
 
   // ------------------------------------------------------------------ made once
 
+  /** Puts a piece of the country into its place: shape, growth, shore. */
+  private dress(pi: number, pj: number) {
+    const { land } = this, k = spot(pi, pj), x0 = pi * PIECE, z0 = pj * PIECE, tx = wrap(pi * CUT, N), tz = wrap(pj * CUT, N)
+    this.lies[k] = num(pi, pj)
+    // ---- heights, with one more to every side for the slopes
+    const R = CUT + 3, h = HIGH
+    for (let b = 0; b < R; b++) for (let a = 0; a < R; a++) h[b * R + a] = land.y(x0 + (a - 1) * CELL, z0 + (b - 1) * CELL)
+    const s = this.slices[k], P = s.m.geometry.attributes.position.array as Float32Array, V = s.m.geometry.attributes.normal.array as Float32Array, Q = CUT + 1, mid = !LITE, th = this.tHigh.image.data as unknown as Uint16Array
+    let lo = 1e9, hi = -1e9
+    s.wet = 0
+    for (let z = 0; z < Q; z++) for (let x = 0; x < Q; x++) {
+      const c = (z + 1) * R + x + 1, i = (z * Q + x) * 3, y = h[c]
+      P[i] = x0 + x * CELL; P[i + 1] = y; P[i + 2] = z0 + z * CELL
+      const nx = h[c - 1] - h[c + 1], nz = h[c - R] - h[c + R], l = 1 / Math.hypot(nx, 2 * CELL, nz)
+      V[i] = nx * l; V[i + 1] = 2 * CELL * l; V[i + 2] = nz * l
+      if (y < lo) lo = y; if (y > hi) hi = y
+      if (y < WATER) s.wet |= (x <= 8 ? (z <= 8 ? 1 : 0) | (z >= 8 ? 4 : 0) : 0) | (x >= 8 ? (z <= 8 ? 2 : 0) | (z >= 8 ? 8 : 0) : 0)
+      if (x < CUT && z < CUT) th[(tz + z) * N + tx + x] = THREE.DataUtils.toHalfFloat(y)
+    }
+    if (mid) for (let z = 0; z < CUT; z++) for (let x = 0; x < CUT; x++) {
+      const i = (Q * Q + z * CUT + x) * 3, a = (z * Q + x) * 3, b = a + 3, c = a + Q * 3, d = c + 3
+      P[i] = x0 + (x + 0.5) * CELL; P[i + 1] = (P[a + 1] + P[b + 1] + P[c + 1] + P[d + 1]) / 4; P[i + 2] = z0 + (z + 0.5) * CELL
+      const nx = V[a] + V[b] + V[c] + V[d], ny = V[a + 1] + V[b + 1] + V[c + 1] + V[d + 1], nz = V[a + 2] + V[b + 2] + V[c + 2] + V[d + 2], l = 1 / Math.hypot(nx, ny, nz)
+      V[i] = nx * l; V[i + 1] = ny * l; V[i + 2] = nz * l
+    }
+    s.m.geometry.attributes.position.needsUpdate = s.m.geometry.attributes.normal.needsUpdate = true
+    s.x0 = x0; s.z0 = z0; s.x1 = x0 + PIECE; s.z1 = z0 + PIECE; s.lo = lo; s.hi = hi
+    this.matter(x0, z0, tx, tz); this.shore(x0, z0, tx * CELL, tz * CELL, lo)
+  }
+
   /** The two maps of what grows where: a cell to a texel, softened, so that the shader has something to fray. */
-  private matter() {
-    const K = 7, b = this.land.biome
-    let f = new Float32Array(N * N * K), g = new Float32Array(N * N * K)
-    for (let i = 0; i < N * N; i++) f.set(MATTER[BIOMES[b[i]]], i * K)
-    for (let pass = 0; pass < 3; pass++) for (const step of [1, N]) {
-      for (let i = 0; i < N * N; i++) {
-        const c = step === 1 ? i % N : (i / N) | 0, l = c > 0 ? i - step : i, r = c < N - 1 ? i + step : i
+  private matter(x0: number, z0: number, tx: number, tz: number) {
+    const { land } = this, K = 7, E = 3, S = CUT + E * 2
+    let f = SOFT[0], g = SOFT[1]
+    for (let b = 0; b < S; b++) for (let a = 0; a < S; a++) f.set(MATTER[land.biomeAt(x0 + (a - E) * CELL + 1, z0 + (b - E) * CELL + 1)], (b * S + a) * K)
+    for (let pass = 0; pass < 3; pass++) for (const step of [1, S]) {
+      for (let i = 0; i < S * S; i++) {
+        const c = step === 1 ? i % S : (i / S) | 0, l = c > 0 ? i - step : i, r = c < S - 1 ? i + step : i
         for (let k = 0; k < K; k++) g[i * K + k] = f[i * K + k] * 0.5 + (f[l * K + k] + f[r * K + k]) * 0.25
       }
       [f, g] = [g, f]
     }
-    const a = this.tBio.image.data as unknown as Uint8Array, c = this.tBio2.image.data as unknown as Uint8Array
-    for (let i = 0; i < N * N; i++) for (let k = 0; k < K; k++) (k < 4 ? a : c)[i * 4 + (k & 3)] = Math.round(f[i * K + k] * 255)
-    this.tBio.needsUpdate = this.tBio2.needsUpdate = true
+    const A = this.tBio.image.data as unknown as Uint8Array, B = this.tBio2.image.data as unknown as Uint8Array
+    for (let b = 0; b < CUT; b++) for (let a = 0; a < CUT; a++) { const i = ((b + E) * S + a + E) * K, o = ((tz + b) * N + tx + a) * 4; for (let k = 0; k < K; k++) (k < 4 ? A : B)[o + (k & 3)] = Math.round(f[i + k] * 255) }
   }
 
-  /** How far from dry land every place of the sea is, in units: to a part of a unit at the very edge, where foam draws it. And where water stands still: the pools of the marsh. */
-  private shore() {
-    const S = SHORE, d = new Float32Array(S * S).fill(99), h = new Float32Array(S * S), D = Math.SQRT2, out = this.shoreTex.image.data as unknown as Uint8Array
-    for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) h[j * S + i] = this.deep(i + 0.5 - S / 2, j + 0.5 - S / 2) - WATER
+  /** How far from dry land every place of the water is, in units: to a part of a unit at the very edge, where foam draws it. And where water stands still: the pools of the marsh. */
+  private shore(x0: number, z0: number, tx: number, tz: number, lo: number) {
+    const { land } = this, out = this.shoreTex.image.data as unknown as Uint8Array, E = FAR, S = PIECE + E * 2, D = Math.SQRT2
+    if (lo >= WATER + 0.02) { for (let b = 0; b < PIECE; b++) out.fill(0, ((tz + b) * SHORE + tx) * 2, ((tz + b) * SHORE + tx + PIECE) * 2); return }
+    const d = DIST, h = BED
+    for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) { h[j * S + i] = land.y(x0 + i - E + 0.5, z0 + j - E + 0.5) - WATER; d[j * S + i] = 99 }
     for (let j = 1; j < S - 1; j++) for (let i = 1; i < S - 1; i++) {
-      const k = j * S + i
-      if (h[k] >= 0) { d[k] = 0; continue }
-      for (const q of [k - 1, k + 1, k - S, k + S]) if (h[q] >= 0) d[k] = Math.min(d[k], h[k] / (h[k] - h[q] - 1e-6))
+      const k = j * S + i, y = h[k]
+      if (y >= 0) { d[k] = 0; continue }
+      if (h[k - 1] >= 0) d[k] = Math.min(d[k], y / (y - h[k - 1] - 1e-6))
+      if (h[k + 1] >= 0) d[k] = Math.min(d[k], y / (y - h[k + 1] - 1e-6))
+      if (h[k - S] >= 0) d[k] = Math.min(d[k], y / (y - h[k - S] - 1e-6))
+      if (h[k + S] >= 0) d[k] = Math.min(d[k], y / (y - h[k + S] - 1e-6))
     }
     for (let j = 1; j < S; j++) for (let i = 1; i < S - 1; i++) { const k = j * S + i; d[k] = Math.min(d[k], d[k - 1] + 1, d[k - S] + 1, d[k - S - 1] + D, d[k - S + 1] + D) }
     for (let j = S - 2; j >= 0; j--) for (let i = S - 2; i > 0; i--) { const k = j * S + i; d[k] = Math.min(d[k], d[k + 1] + 1, d[k + S] + 1, d[k + S + 1] + D, d[k + S - 1] + D) }
-    const reeds = BIOMES.indexOf('dam'), b = this.land.biome
-    for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
-      const k = j * S + i, cx = Math.floor((i + 0.5 - S / 2 + HALF) / CELL), cz = Math.floor((j + 0.5 - S / 2 + HALF) / CELL)
-      out[k * 2] = Math.min(255, (d[k] / FAR) * 255)
+    // reeds: counted once a cell
+    const still = STILL
+    for (let b = 0; b < CUT; b++) for (let a = 0; a < CUT; a++) {
       let n = 0
-      for (let z = cz - 2; z <= cz + 2; z++) for (let x = cx - 2; x <= cx + 2; x++) if (x >= 0 && z >= 0 && x < N && z < N && b[z * N + x] === reeds) n++
-      out[k * 2 + 1] = 255 * smooth(4, 13, n)
+      for (let q = -2; q <= 2; q++) for (let p = -2; p <= 2; p++) if (land.biomeAt(x0 + (a + p) * CELL + 1, z0 + (b + q) * CELL + 1) === 'dam') n++
+      still[b * CUT + a] = 255 * smooth(4, 13, n)
     }
-    this.shoreTex.needsUpdate = true
+    for (let b = 0; b < PIECE; b++) for (let a = 0; a < PIECE; a++) { const o = ((tz + b) * SHORE + tx + a) * 2; out[o] = Math.min(255, (d[(b + E) * S + a + E] / FAR) * 255); out[o + 1] = still[(b >> 1) * CUT + (a >> 1)] }
   }
 
-  /** the ground, and beyond the edge of the world the bed of the sea going down */
+  /** the ground, and beyond the edge of the square of Cổ Loa the bed of a sea going down: only the title sees that far */
   private deep(x: number, z: number) {
-    // faster here and slower there, or the edge of the world would show as a straight line in the water
+    // faster here and slower there, or the edge would show as a straight line in the water
     const o = (Math.max(Math.abs(x), Math.abs(z)) - HALF) * (0.8 + 0.4 * Math.sin(x * 0.083 + z * 0.057) + 0.3 * Math.sin(x * 0.031 - z * 0.044 + 2))
     return o <= 0 ? this.land.y(x, z) : lerp(this.land.y(clamp(x, -HALF, HALF), clamp(z, -HALF, HALF)), FLOOR, smooth(0, APRON, o) ** 1.6)
   }
 
+  private add(g: THREE.BufferGeometry): Slice {
+    const m = new THREE.Mesh(g, this.mat)
+    m.matrixAutoUpdate = false; m.frustumCulled = false
+    // after everything that stands on it: what they hide need not be painted
+    m.renderOrder = 1
+    this.mesh.add(m)
+    return { m, x0: 0, z0: 0, x1: 0, z1: 0, lo: 0, hi: 0, wet: 0 }
+  }
+  /** the 64 sheets, once and for all */
   private cut() {
-    const h = this.land.h, M = N + 1, nor = new Float32Array(M * M * 3), at = (x: number, z: number) => h[clamp(z, 0, N) * M + clamp(x, 0, N)]
-    const v = new THREE.Vector3()
-    for (let z = 0; z < M; z++) for (let x = 0; x < M; x++) v.set(at(x - 1, z) - at(x + 1, z), 2 * CELL, at(x, z - 1) - at(x, z + 1)).normalize().toArray(nor, (z * M + x) * 3)
     // a point in the middle of every cell, or a slope would show which way its cells are halved. Telephones do without
     const Q = CUT + 1, mid = !LITE, idx: number[] = []
     for (let z = 0; z < CUT; z++) for (let x = 0; x < CUT; x++) {
       const a = z * Q + x, b = a + 1, c = a + Q, d = c + 1, m = Q * Q + z * CUT + x
       if (mid) idx.push(a, m, b, b, m, d, d, m, c, c, m, a); else idx.push(a, c, b, b, c, d)
     }
-    const index = new THREE.Uint16BufferAttribute(idx, 1)
-    const add = (g: THREE.BufferGeometry) => {
-      g.computeBoundingBox(); g.computeBoundingSphere()
-      const m = new THREE.Mesh(g, this.mat), b = g.boundingBox!
-      m.matrixAutoUpdate = false
-      // after everything that stands on it: what they hide need not be painted
-      m.renderOrder = 1
-      this.mesh.add(m)
-      this.slices.push({ m, x0: b.min.x, z0: b.min.z, x1: b.max.x, z1: b.max.z, lo: b.min.y, hi: b.max.y })
+    const index = new THREE.Uint16BufferAttribute(idx, 1), n = Q * Q + (mid ? CUT * CUT : 0)
+    for (let k = 0; k < SLICES * SLICES; k++) {
+      const g = new THREE.BufferGeometry()
+      g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage)); g.setIndex(index)
+      this.slices.push(this.add(g))
     }
-    for (let sz = 0; sz < SLICES; sz++) for (let sx = 0; sx < SLICES; sx++) {
-      const n = Q * Q + (mid ? CUT * CUT : 0), P = new Float32Array(n * 3), R = new Float32Array(n * 3), g = new THREE.BufferGeometry()
-      for (let z = 0; z < Q; z++) for (let x = 0; x < Q; x++) {
-        const cx = sx * CUT + x, cz = sz * CUT + z, i = (z * Q + x) * 3, j = cz * M + cx
-        P[i] = cx * CELL - HALF; P[i + 1] = h[j]; P[i + 2] = cz * CELL - HALF
-        for (let k = 0; k < 3; k++) R[i + k] = nor[j * 3 + k]
-      }
-      if (mid) for (let z = 0; z < CUT; z++) for (let x = 0; x < CUT; x++) {
-        const cx = sx * CUT + x, cz = sz * CUT + z, i = (Q * Q + z * CUT + x) * 3, j = cz * M + cx
-        P[i] = (cx + 0.5) * CELL - HALF; P[i + 1] = (h[j] + h[j + 1] + h[j + M] + h[j + M + 1]) / 4; P[i + 2] = (cz + 0.5) * CELL - HALF
-        v.set(0, 0, 0); for (const q of [j, j + 1, j + M, j + M + 1]) { v.x += nor[q * 3]; v.y += nor[q * 3 + 1]; v.z += nor[q * 3 + 2] }
-        v.normalize().toArray(R, i)
-      }
-      g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(R, 3)); g.setIndex(index)
-      add(g)
-    }
-    for (let z = 0; z < N; z += 8) for (let x = 0; x < N; x += 8) {
-      let lo = 9
-      for (let j = 0; j <= 8; j++) for (let i = 0; i <= 8; i++) lo = Math.min(lo, at(x + i, z + j))
-      if (lo < WATER) this.wet.push(x * CELL - HALF, z * CELL - HALF)
-    }
-    // the bed beyond the world, one band to each side; bands meet along the diagonals
+  }
+  /** the bed beyond the square of Cổ Loa, one band to each side; bands meet along the diagonals */
+  private apron() {
     const out = [0, 5, 12, 20, 30, 44, APRON], along = N / 4
     for (let s = 0; s < 4; s++) {
       const P: number[] = [], R: number[] = [], I: number[] = [], c = [1, 0, -1, 0][s], d = [0, 1, 0, -1][s]
@@ -237,30 +286,34 @@ export class Ground {
       })
       const g = new THREE.BufferGeometry()
       g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(R, 3)); g.setIndex(I)
-      add(g)
+      g.computeBoundingBox()
+      const b = g.boundingBox!, q = this.add(g)
+      Object.assign(q, { x0: b.min.x, z0: b.min.z, x1: b.max.x, z1: b.max.z, lo: b.min.y, hi: b.max.y })
+      this.beyond.push(q)
     }
   }
 
   // ------------------------------------------------------------------ every frame
 
-  /** Leaves out the slices nobody sees and whose shadow nobody sees. Also finds out whether any water is in the picture. Call after `Sight.look`. */
-  see() {
-    const sun = U.uSun.value
+  /** Leaves out the slices nobody sees and whose shadow nobody sees. Also finds out whether any water is in the picture. `far`: the title, which looks out over the sea. Call after `Sight.look`. */
+  see(far = false) {
+    const sun = U.uSun.value, lo = WATER - 0.6, hi = WATER + 0.3
+    let any = far
     for (const s of this.slices) {
       // a hill stands in the light of what lies behind it, as far as it is high
       const x = (-sun.x / sun.y) * Math.max(0, s.hi), z = (-sun.z / sun.y) * Math.max(0, s.hi)
       s.m.visible = Sight.box(s.x0 + Math.min(0, x), s.lo - 0.5, s.z0 + Math.min(0, z), s.x1 + Math.max(0, x), s.hi + 0.5, s.z1 + Math.max(0, z))
+      if (!any && s.wet && s.m.visible) for (let k = 0; k < 4 && !any; k++) if (s.wet & (1 << k)) { const a = s.x0 + (k & 1) * 16, b = s.z0 + (k >> 1) * 16; any = Sight.box(a, lo, b, a + 16, hi, b + 16) }
     }
-    const w = this.wet, lo = WATER - 0.6, hi = WATER + 0.3, e = HALF - 2, f = 700
-    let any = Sight.box(-f, lo, -f, f, hi, -e) || Sight.box(-f, lo, e, f, hi, f) || Sight.box(-f, lo, -f, -e, hi, f) || Sight.box(e, lo, -f, f, hi, f)
-    for (let i = 0; i < w.length && !any; i += 2) any = Sight.box(w[i], lo, w[i + 1], w[i] + 16, hi, w[i + 1] + 16)
+    for (const s of this.beyond) s.m.visible = far && this.mid.x === 0 && this.mid.y === 0
     this.water = any
   }
 
   /** Call every frame with the point the camera looks at. `zoom`: 1 is the usual distance of 62, 0.45 close, 1.9 far. */
-  near(x: number, z: number, zoom: number, time: number) {
+  near(x: number, z: number, zoom: number, time: number, far = false) {
     const dt = this.time < 0 ? 0 : clamp(time - this.time, 0, 0.1)
     this.time = time
+    if (far) this.go(0, 0); else this.go(x, z)
     // the camera looks from the south: there is more to see behind the point than before it
     const back = z - 5 * zoom
     this.near_.at.set(x, z - 1.5, 42, smooth(0.92, 0.62, zoom))
@@ -285,7 +338,14 @@ export class Ground {
     let hot = false
     if (this.burning) for (let i = 0; i < burn.length; i++) if (burn[i] > 0) { burn[i] = Math.max(0, burn[i] - dt / HEAL); hot = true }
     this.burning = hot; this.stale = false
-    for (let i = 0, j = 0; i < cur.length; i++, j += 4) { const w = Math.max(cur[i], trod[i]); done[j] = w * 255; done[j + 1] = till[i] * 255; done[j + 2] = burn[i] * 255 }
+    // what people have done is known for the square of Cổ Loa alone; where another piece lies in the window the ground is untouched
+    for (let b = 0; b < SLICES; b++) for (let a = 0; a < SLICES; a++) {
+      const home = this.lies[b * SLICES + a] === num(a - SLICES / 2, b - SLICES / 2)
+      for (let z = b * PIECE; z < (b + 1) * PIECE; z++) for (let x = a * PIECE, i = z * W + x, j = i * 4; x < (a + 1) * PIECE; x++, i++, j += 4) {
+        if (!home) { done[j] = done[j + 1] = done[j + 2] = 0; continue }
+        const w = Math.max(cur[i], trod[i]); done[j] = w * 255; done[j + 1] = till[i] * 255; done[j + 2] = burn[i] * 255
+      }
+    }
     this.tWorn.needsUpdate = true
   }
 
@@ -393,6 +453,12 @@ export class Ground {
   }
 }
 const NONE: number[] = []
+const wrap = (v: number, n: number) => (((v + n / 2) % n) + n) % n
+/** the place of a piece in the window, and a number of its own */
+const spot = (i: number, j: number) => (((j + SLICES / 2) % SLICES + SLICES) % SLICES) * SLICES + (((i + SLICES / 2) % SLICES + SLICES) % SLICES)
+const num = (i: number, j: number) => i * 4096 + j
+// room to work in, so that nothing is made while the game runs
+const HIGH = new Float32Array((CUT + 3) ** 2), SOFT = [0, 1].map(() => new Float32Array((CUT + 6) ** 2 * 7)), DIST = new Float32Array((PIECE + FAR * 2) ** 2), BED = new Float32Array((PIECE + FAR * 2) ** 2), STILL = new Uint8Array(CUT * CUT)
 
 /** A tuft one unit high: blades leaning out from the middle, and a flower that most of them hide. `fine`: blades that bend. */
 function tuft(blades: number, fine: boolean) {

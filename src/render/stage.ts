@@ -112,11 +112,11 @@ export class Stage {
     this.rtS.depthTexture = sd
     U.tShadow.value = sd
 
-    const light = { uTime: U.uTime, uFront: U.uFront, tNoise: U.tNoise, uWaterY: U.uWaterY, uSun: U.uSun, uKeyD: U.uKeyD, uKeyN: U.uKeyN, uSkyD: U.uSkyD, uSkyN: U.uSkyN, uLowD: U.uLowD, uLowN: U.uLowN, uStorm: U.uStorm }
+    const light = { uTime: U.uTime, uFront: U.uFront, uFrontAt: U.uFrontAt, tNoise: U.tNoise, uWaterY: U.uWaterY, uSun: U.uSun, uKeyD: U.uKeyD, uKeyN: U.uKeyN, uSkyD: U.uSkyD, uSkyN: U.uSkyN, uLowD: U.uLowD, uLowN: U.uLowN, uStorm: U.uStorm }
     const scene = { tInfo: { value: null }, tDepth: { value: null }, uInvVP: { value: new THREE.Matrix4() }, uCam: { value: new THREE.Vector3() }, uReach: { value: new THREE.Vector2() } }
     this.mComp = full(COMPOSITE, {
       ...light, ...scene, tSkin: U.tSkin, tCol: { value: null }, tAir: { value: null }, tHalo: { value: null }, tMirror: { value: null },
-      tShore: this.tShore, uShore: U.uShore, uMirVP: { value: new THREE.Matrix4() }, uMirror: { value: 0 },
+      tShore: this.tShore, uShore: U.uShore, uShoreAt: U.uShoreAt, uMirVP: { value: new THREE.Matrix4() }, uMirror: { value: 0 },
       uPx: { value: new THREE.Vector2() }, uAirPx: { value: new THREE.Vector2() }, uInk: { value: 1.5 }, uFlash: { value: 0 },
       uFlashCol: { value: new THREE.Vector3(1, 0.95, 0.8) }, uDusk: { value: 0 },
       uDisc: { value: new THREE.Vector3(0.2, 0.2, 0.075) },
@@ -128,7 +128,7 @@ export class Stage {
     this.mAir.defines = { LIGHT: 0 }
     this.mSmooth = full(AIR_SMOOTH, { tIn: { value: null }, uPx: u.uAirPx })
     this.fxU = {
-      uTime: U.uTime, uFront: U.uFront, tNoise: U.tNoise, uWaterY: U.uWaterY, uStorm: U.uStorm, tDepth: u.tDepth,
+      uTime: U.uTime, uFront: U.uFront, uFrontAt: U.uFrontAt, tNoise: U.tNoise, uWaterY: U.uWaterY, uStorm: U.uStorm, tDepth: u.tDepth,
       uInvVP: u.uInvVP, uCam: u.uCam, uPx: u.uPx, tBand: U.tBand, tFace: U.tFace,
     }
     this.mPre = full(BLOOM_PRE, { tIn: { value: null }, uPx: { value: new THREE.Vector2() } })
@@ -210,7 +210,7 @@ export class Stage {
    */
   setShore(tex: THREE.Texture | null, x = 0, z = 0, side = 160, max = 20) {
     this.tShore.value = tex ?? this.shore.tex
-    U.uShore.value.set(x, z, side, max)
+    U.uShore.value.set(x, z, side, max); U.uShoreAt.value.set(0, 0, 0)
   }
 
   private pass(m: THREE.ShaderMaterial, target: THREE.WebGLRenderTarget | null) {

@@ -48,7 +48,7 @@ export class Turn {
     if (R < 1.5 || R > 80 || f.y === f.z || dt <= 0) return
     const night = f.y > f.z
     for (this.owed = Math.min(this.owed + dt * 230 * (0.35 + 0.65 * p.quality), 40); this.owed >= 1; this.owed--) {
-      const a = rnd(0, TAU), c = Math.cos(a), s = Math.sin(a), r = R + rnd(-0.8, 0.6), x = c * r, z = s * r
+      const a = rnd(0, TAU), c = Math.cos(a), s = Math.sin(a), r = R + rnd(-0.8, 0.6), x = U.uFrontAt.value.x + c * r, z = U.uFrontAt.value.y + s * r
       if (!p.sees(x, z)) continue
       const y = p.top(x, z), q = Math.random()
       if (night) {

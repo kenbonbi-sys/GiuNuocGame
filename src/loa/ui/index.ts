@@ -303,6 +303,8 @@ export class LoaUi implements UiPart {
     replay(this.no.n, 'lac')
   }
 
+  /** he has come to a place that has a name */
+  place(name: string) { this.news.ribbon('noi' + name, 'co', name, 2.6, 6, 40) }
   /** something about the friend, on the same ribbon as the news */
   tell(v: string) { this.news.ribbon('ban', 'dan', v, 2.8, 8) }
   /** the page about playing together comes up by itself: something went wrong */

@@ -69,6 +69,7 @@ export class Far extends Sim {
     s.self.load ??= []
     // whose game it is, is here
     s.pals[0].gone = false
+    w.land.shut = true
   }
 
   private ask(c: Asked, a: unknown[]) {

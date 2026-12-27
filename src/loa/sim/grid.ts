@@ -14,6 +14,7 @@ import { NODE, WORK } from '../core/data.ts'
 import { CELL, HALF, N, type Grid, type Wild, type Work, type WorkKind, type World } from '../core/types.ts'
 import { WADE } from './land.ts'
 import { isOut } from './roam.ts'
+import { postNear } from './roads.ts'
 
 /**
  * How many points of a wall weigh as much as one cell of walking: new bamboo is worth a way round of 75 steps, rammed
@@ -369,6 +370,7 @@ export function makeGrid(w: World): Ways {
       for (let j = Math.max(0, j0 - 1); j <= Math.min(N - 1, j0 + 1); j++) for (let i = Math.max(0, i0 - 1); i <= Math.min(N - 1, i0 + 1); i++) for (let q = head[j * N + i]; q >= 0; q = next[q]) past(wilds![q])
       if (Math.abs(ox) > HALF - 4 || Math.abs(oz) > HALF - 4) for (const t of trunks) if (Math.abs(t.x - ox) < 4 && Math.abs(t.z - oz) < 4) past(t)
       for (const L of w.s.lairs) if (Math.abs(L.x - ox) < 16 && Math.abs(L.z - oz) < 16) for (const q of L.props) if (q.what !== 'moDat') round(q, q.r)
+      if (Math.abs(ox) > HALF || Math.abs(oz) > HALF) { const q = postNear(ox, oz); if (q) round(q, 1.7) }
       // whatever pushed, it never pushes into a wall or into the river
       if (pushed && !clearOf(r)) continue
       if (fence[cz(put_.z) * N + cx(put_.x)] || (!land.open(put_.x, put_.z) && land.open(ox, oz))) continue

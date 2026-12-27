@@ -30,7 +30,7 @@ const BREATHE = 0.3
 /** foes nearer than this to the chieftain: a press of the button is a blow, not a question; and nearer than that nobody picks up sticks */
 const ALARM = 20, CLOSE = 9
 /** nobody plays while these are up */
-const STILL: Screen[] = ['cay', 'tuong', 'sach', 'dung']
+const STILL: Screen[] = ['banDo', 'cay', 'tuong', 'sach', 'dung']
 
 // ------------------------------------------------------------------ the game
 
@@ -461,6 +461,8 @@ export class Game implements Host {
     const h = this.sim.s.self, out = Math.hypot(h.x, h.z) - this.sim.w.lairs.reach()
     // a step or two to and fro on the border is no news
     if (this.out ? out < -5 : out > 5) { this.out = !this.out; this.ui.border(this.out) }
+    const { goal } = this.sim.s
+    if (goal && Math.hypot(goal.x - h.x, goal.z - h.z) < 14) this.sim.s.goal = null
     let name = ''
     for (const p of PLACES) if (Math.abs(p.x - h.x) < p.r && Math.abs(p.z - h.z) < p.r) name = p.name
     if (name !== this.at) { const was = this.at; this.at = name; if (name && (was || name !== 'Cổ Loa')) this.ui.place(name) }

@@ -5,6 +5,7 @@
 import { NODE } from '../core/data.ts'
 import { HALF, type State, type Wild, type World } from '../core/types.ts'
 import { OUT_ID, PIECE } from './world.ts'
+import { cleared } from './roads.ts'
 
 /** pieces to each side that are there; one is let go when it is this much farther */
 const REACH = 3, SPARE = 1
@@ -20,7 +21,8 @@ export function makeRoam(w: World): Roam {
   const bring = (i: number, j: number) => {
     const k = key(i, j)
     if (here.has(k)) return
-    const list = w.land.wide.wilds(i, j)
+    // nothing grows where somebody has his hearth or a horse stands
+    const list = w.land.wide.wilds(i, j).filter(n => !cleared(n.x, n.z, 5.5))
     for (const n of list) {
       const c = s.cut[n.id]
       if (!c) continue

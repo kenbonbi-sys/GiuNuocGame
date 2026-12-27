@@ -211,6 +211,9 @@ export class Marks {
     }
 
     this.rim(dt, fire)
+    // where he means to go, then which way is home
+    const goal = s.goal
+    if (goal) { const p = host.project(goal.x, land.y(me.x, me.z) + 2, goal.z), dx = p.x - this.kit.w / 2, dy = p.y - this.kit.h / 2; if (!p.on) this.arrow(dx, dy, 1.25, `${goal.name} ${Math.round(Math.hypot(goal.x - me.x, goal.z - me.z) / 10) * 10}`, SON) }
     // out in the country: which way is home
     if (me.x * me.x + me.z * me.z > 120 * 120) { const p = host.project(0, 2, 0), dx = p.x - this.kit.w / 2, dy = p.y - this.kit.h / 2; if (!p.on && !this.taken(dx, dy)) this.arrow(dx, dy, 1.15, `Cổ Loa ${Math.round(Math.hypot(me.x, me.z) / 10) * 10}`, GOLD) }
 

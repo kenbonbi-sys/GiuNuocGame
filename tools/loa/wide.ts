@@ -48,8 +48,10 @@ ok('all kinds of land are met', BIOMES.every(q => kinds.has(q)), [...kinds].join
   let far = 0
   for (let t = 0; t < 75; t += STEP) { const dx = 330 - me.x, dz = 150 - me.z, l = Math.hypot(dx, dz), q = Math.sin(t * 0.9) * (t % 9 > 6 ? 1.3 : 0.2), an = Math.atan2(dz, dx) + q; w.input.mx = l > 8 ? Math.cos(an) : 0; w.input.mz = l > 8 ? Math.sin(an) : 0; sim.step(STEP); sim.drain(); if (t > 60) far = Math.max(far, ...mates.map(m => Math.hypot(m.x - me.x, m.z - me.z))) }
   ok('he is well out in the country', Math.hypot(me.x, me.z) > 200, `${me.x | 0} ${me.z | 0}`); ok('his followers are with him', far < 45, `${mates.length} of them, at most ${far.toFixed(0)} away`)
-  for (let t = 0; t < 60 && s.phase !== 'thua'; t += STEP) { sim.step(STEP); sim.drain() }
-  ok('meanwhile the enemy has come to Cổ Loa', s.phase === 'giac' && s.foes.n > 0, `${s.phase}, ${s.foes.n} foes`)
+  if (s.phase === 'sang') { const a = s.left; for (let t = 0; t < 5; t += STEP) { me.hp = me.maxHp; sim.step(STEP); sim.drain() } ok('the morning is longer out there', Math.abs(a - s.left - 2) < 0.1, `${(a - s.left).toFixed(1)} s in 5`) }
+  for (let t = 0; t < 150 && s.phase === 'sang'; t += STEP) { me.hp = me.maxHp; sim.step(STEP); sim.drain() }
+  for (let t = 0; t < 8; t += STEP) { me.hp = me.maxHp; sim.step(STEP); sim.drain() }
+  ok('meanwhile the enemy has come to Cổ Loa', s.phase === 'giac' && w.army.raiders() > 0, `${s.phase}, ${s.foes.n} foes`)
 }
 // two together keep to Cổ Loa, and it opens again when the friend has gone
 {

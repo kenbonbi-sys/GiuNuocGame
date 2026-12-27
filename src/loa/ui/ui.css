@@ -337,3 +337,7 @@
 .l-tay-dat .l-o { width: calc(64px * var(--c)); height: calc(64px * var(--c)); align-content: center; justify-items: center; font-size: 13px; font-weight: 800; line-height: 1.2 } .l-tay-dat .ic { font-size: calc(30px * var(--c)) } .l-tay-dat .l-dat { width: calc(88px * var(--c)); height: calc(88px * var(--c)); color: var(--giay-chu); font-size: 17px } .l-tay-dat .l-dat .ic { font-size: calc(40px * var(--c)); color: var(--giay-chu) } .l-dat.mo-di > :not(.sk-bg) { opacity: .45 }
 .loa.doc .l-tay-dat { bottom: calc(70px + var(--sb)) } .doc.l-dang-dat .l-duoi { bottom: calc(172px + var(--sb)) !important } .thap.l-dang-dat .l-duoi { bottom: calc(62px + var(--sb)); right: 250px !important; left: 160px !important }
 :is(.doc, .thap) .l-viec > .l-the:not(.rong) { width: 106px } :is(.doc, .thap) .l-viec .l-the:not(.rong) .gia { gap: 0 3px } :is(.doc, .thap) .l-viec .l-the:not(.rong) .g { font-size: 13px; gap: 1px } .thap .l-viec .l-the.rong { width: 238px } .thap .l-viec:not(.l-che) .l-the { height: 98px }
+
+/* on horseback from one end of the country to the other */
+.l-man { position: absolute; inset: 0; z-index: 7; display: grid; place-items: center; background: #1a0f0a; pointer-events: none; animation: l-man 1.4s ease-in forwards }
+.l-man b { color: #ffe7ae; font-weight: 900; font-size: max(24px, calc(38 * var(--u))) } @keyframes l-man { 45% { opacity: 1 } 100% { opacity: 0 } }

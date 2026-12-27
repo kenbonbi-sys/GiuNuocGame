@@ -191,6 +191,9 @@ export function makeBand(w: World): Band {
     seats()
     if (taken() >= s.seats) return speak(m, 'Trong thành hết chỗ rồi. Dựng thêm nhà khách, ta về ngay.', true)
     m.state = 'theo'; m.order = 'theo'; m.cd = 0
+    // whoever was fetched from far away has seen more of the world
+    const way = Math.hypot(m.x, m.z), far = Math.min(9, 1 + (way > 150 ? 2 : 0) + Math.floor(way / 500))
+    if (far > m.level) { m.points += far - m.level; m.level = far }
     health(m); m.hp = m.maxHp
     called(id); muster()
     w.say({ t: 'theo', hero: id })

@@ -3,6 +3,8 @@
  * rivers, mountains. One unit of the game is two hundred metres, so the way from Lũng Cú to Cà Mau is some eight thousand.
  * Cổ Loa lies at (0, 0); north is -z.
  */
+import type { HeroId } from './types.ts'
+
 const LON = 105.87, LAT = 21.11, KX = 527, KZ = 554.5
 export type P2 = [x: number, z: number]
 export const at = (lon: number, lat: number): P2 => [(lon - LON) * KX, (LAT - lat) * KZ]
@@ -59,8 +61,19 @@ export const RANGES: Range[] = [
 export const PLACES: { name: string; x: number; z: number; r: number }[] = ([
   ['Cổ Loa', 105.87, 21.11, 60], ['Phong Châu', 105.32, 21.40, 60], ['Vạn Kiếp', 106.37, 21.13, 55], ['Yên Tử', 106.72, 21.16, 45], ['Cửa Bạch Đằng', 106.80, 20.83, 55], ['Vân Đồn', 107.40, 21.08, 60], ['Chi Lăng', 106.55, 21.66, 50], ['Lạng Sơn', 106.75, 21.85, 60],
   ['Cao Bằng', 106.26, 22.67, 70], ['Đồng Văn', 105.36, 23.27, 60], ['Tuyên Quang', 105.21, 21.82, 60], ['Quy Hóa', 103.97, 22.48, 60], ['Mường Thanh', 103.02, 21.39, 65], ['Mộc Châu', 104.65, 20.85, 60], ['Tam Đảo', 105.60, 21.52, 35], ['Tản Viên', 105.36, 21.06, 40], ['Hoa Lư', 105.91, 20.29, 45], ['Thiên Trường', 106.17, 20.43, 50],
+  ['Đường Lâm', 105.47, 21.14, 40], ['Võ Ninh', 106.20, 21.15, 34], ['Phù Ủng', 106.12, 20.83, 34], ['Thiên Mạc', 105.93, 20.70, 34], ['Hạ Bì', 106.28, 20.87, 34],
   ['Dạ Trạch', 105.98, 20.80, 32], ['Lam Sơn', 105.40, 19.93, 50], ['Núi Nưa', 105.64, 19.68, 32], ['Sa Nam', 105.50, 18.70, 50], ['Đèo Ngang', 106.49, 17.95, 38], ['Phong Nha', 106.28, 17.58, 45], ['Thuận Hóa', 107.58, 16.46, 55], ['Hải Vân', 108.13, 16.20, 38], ['Hội An', 108.33, 15.88, 45], ['Trà Khúc', 108.80, 15.12, 45],
   ['Tây Sơn', 108.92, 13.93, 50], ['Đồ Bàn', 109.10, 13.90, 40], ['Pleiku', 108.00, 13.98, 60], ['Buôn Ma Thuột', 108.04, 12.67, 70], ['Lang Biang', 108.44, 11.98, 60], ['Mũi Né', 108.28, 10.95, 45], ['Gia Định', 106.70, 10.78, 60], ['Bà Đen', 106.17, 11.38, 35], ['Thất Sơn', 104.99, 10.53, 45], ['Mũi Cà Mau', 104.76, 8.64, 60],
 ] as [string, number, number, number][]).map(([name, a, b, r]) => { const [x, z] = at(a, b); return { name, x, z, r } })
+/** Where each general waits: the land he came from, or the one his name belongs to. Those not named here are at home in Cổ Loa itself: Cao Lỗ, the sisters of Mê Linh, and Lý Thường Kiệt of Thăng Long, all within its square. */
+export const HOMES: Partial<Record<HeroId, { place: string; lon: number; lat: number }>> = {
+  phungHung: { place: 'Đường Lâm', lon: 105.455, lat: 21.165 }, ngoQuyen: { place: 'Đường Lâm', lon: 105.485, lat: 21.11 }, tranQuocToan: { place: 'Võ Ninh', lon: 106.21, lat: 21.16 },
+  phamNguLao: { place: 'Phù Ủng', lon: 106.12, lat: 20.82 }, trieuQuangPhuc: { place: 'Dạ Trạch', lon: 105.97, lat: 20.80 }, tranBinhTrong: { place: 'Thiên Mạc', lon: 105.93, lat: 20.69 }, yetKieu: { place: 'Hạ Bì', lon: 106.28, lat: 20.86 },
+  tranHungDao: { place: 'Vạn Kiếp', lon: 106.36, lat: 21.12 }, nguyenTrai: { place: 'Côn Sơn', lon: 106.42, lat: 21.17 }, dinhBoLinh: { place: 'Hoa Lư', lon: 105.90, lat: 20.29 }, leHoan: { place: 'Hoa Lư', lon: 105.96, lat: 20.27 },
+  baTrieu: { place: 'Núi Nưa', lon: 105.65, lat: 19.69 }, leLoi: { place: 'Lam Sơn', lon: 105.40, lat: 19.93 }, maiThucLoan: { place: 'Sa Nam', lon: 105.50, lat: 18.70 },
+  nguyenHue: { place: 'Tây Sơn', lon: 108.91, lat: 13.93 }, buiThiXuan: { place: 'Tây Sơn', lon: 108.97, lat: 13.95 },
+}
 /** the archipelagos, for the chart: too far out for anybody on foot */
 export const ISLES: { name: string; at: P2 }[] = [{ name: 'Hoàng Sa', at: at(112.0, 16.5) }, { name: 'Trường Sa', at: at(114.0, 9.8) }]
+/** and the great islands near the coast: half their length */
+export const NEARER: { name: string; at: P2; r: number }[] = [{ name: 'Phú Quốc', at: at(103.98, 10.22), r: 70 }, { name: 'Côn Đảo', at: at(106.61, 8.69), r: 30 }, { name: 'Lý Sơn', at: at(109.12, 15.38), r: 18 }, { name: 'Cát Bà', at: at(107.02, 20.79), r: 26 }]

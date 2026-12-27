@@ -391,7 +391,7 @@ export function wildStump(kind: NodeKind): BufferGeometry | null {
 
 // ------------------------------------------------------------------ the rest of the land
 
-export type Prop = 'thuyenGiac' | 'ai' | 'trai' | 'xeXac' | 'bia' | 'coc' | 'nam' | 'hoa' | 'lau' | 'sen' | 'buiCay' | 'cayDo' | 'daRong' | 'diaPhuong' | 'cocMoc' | 'thungTen' | 'leuGiac' | 'moDat' | 'hangThu' | 'coBien' | 'bepTrai'
+export type Prop = 'thuyenGiac' | 'ai' | 'trai' | 'xeXac' | 'bia' | 'coc' | 'nam' | 'hoa' | 'lau' | 'sen' | 'buiCay' | 'cayDo' | 'daRong' | 'diaPhuong' | 'cocMoc' | 'thungTen' | 'leuGiac' | 'moDat' | 'hangThu' | 'coBien' | 'bepTrai' | 'tramNgua'
 interface Made { g: Geo; height: number; lamps?: V3[] }
 
 /** A fire over a heap of logs or in a bowl; `r` its width. It is drawn by fx/blaze.ts, here are only its coals. */
@@ -692,6 +692,32 @@ function leuGiac(): Made {
   return { g, height: 4.3 }
 }
 
+/** A post of the old royal roads: a roof of thatch on four posts, a saddled horse under it, a trough, a red pennant to be seen from afar. */
+function tramNgua(): Made {
+  const g = new Geo(), w = 1.75
+  for (const x of [-w, w]) for (const z of [-1.15, 1.15]) rod(g, [x, 0, z], [x * 0.98, 2.25, z], 0.1, 0.085, 6, 'go', { cap: false })
+  for (const z of [-1.15, 1.15]) rod(g, [-w - 0.25, 2.24, z], [w + 0.25, 2.24, z], 0.08, 0.075, 5, 'tre'); rod(g, [-w - 0.2, 3.1, 0], [w + 0.2, 3.1, 0], 0.08, 0.08, 5, 'tre')
+  const S: Slope = (s, v) => [lerp(-w - 0.45, w + 0.45, s), lerp(2.02, 3.16, v) + 0.04 * Math.sin(s * 9), lerp(1.75, 0, v)]
+  for (const q of [S, turned(S)]) clad(g, q, { rows: 4, n: 9, top: 'rom', under: 'romSam', alt: 'caoLong', jag: 0.8, lift: 0.12, bite: 0.7, cols: 5, rng: new Rng(23) })
+  g.at([0.25, 0, -0.1], () => postHorse(g), [0, 1.35, 0])
+  g.box(1.3, 0.34, 0.5, 'goSam', { p: [-0.95, 0.42, 0.55] }); g.box(1.1, 0.08, 0.34, 'rom', { p: [-0.95, 0.6, 0.55] }); for (const x of [-1.4, -0.5]) g.box(0.12, 0.3, 0.46, 'go', { p: [x, 0.14, 0.55] })
+  for (const [x, z, r] of [[1.35, -0.8, 0.36], [1.0, -0.95, 0.3], [1.3, -0.35, 0.28]]) g.at([x, r * 0.8, z], () => rod(g, [-0.36, 0, 0], [0.36, 0, 0], r, r, 8, 'rom'), [0, 0.4 + x, 0])
+  // the pennant on its own tall pole, and a board with the sun of the drums
+  bamboo_(g, [2.35, 0, 1.2], [2.4, 4.6, 1.2])
+  const fly: Sway = (x, y) => { const k = Math.max(0, x - 2.4); return [0, 0.1 * k, 0.28 * k, -x * 2.6 + y] }
+  g.tris([2.42, 4.5, 1.2, 2.42, 3.3, 1.2, 4.0, 3.95, 1.2], 'son', { anim: fly }); g.tris([2.42, 4.24, 1.22, 2.42, 3.58, 1.22, 3.2, 3.93, 1.22], 'vang', { anim: fly })
+  return { g, height: 4.7 }
+}
+/** brown, saddled in red, head over the trough */
+function postHorse(g: Geo) {
+  const barrel = (z: number, y: number, a: number, b: number) => Array.from({ length: 8 }, (_, i): V3 => { const q = (i / 8) * TAU; return [Math.sin(q) * a, y + Math.cos(q) * b, z] })
+  loft(g, [barrel(-0.98, 1.02, 0.12, 0.16), barrel(-0.8, 1.0, 0.3, 0.33), barrel(-0.2, 0.96, 0.33, 0.36), barrel(0.5, 1.0, 0.31, 0.37), barrel(0.82, 1.08, 0.2, 0.28)], 'dai')
+  loft(g, [barrel(0.62, 1.12, 0.19, 0.28), barrel(0.98, 1.4, 0.14, 0.2), barrel(1.2, 1.56, 0.12, 0.15)], 'dai'); loft(g, [barrel(1.08, 1.6, 0.11, 0.13), barrel(1.3, 1.48, 0.12, 0.13), barrel(1.62, 1.26, 0.08, 0.09)], 'dai'); g.box(0.15, 0.14, 0.12, 'trau', { p: [0, 1.24, 1.64], r: [0.6, 0, 0] })
+  for (const s of [1, -1]) { spike(g, [s * 0.07, 1.7, 1.12], [s * 0.2, 1, -0.1], 0.05, 0.2, 4, 'dai'); for (const z of [0.58, -0.76]) { rod(g, [s * 0.19, 0.9, z], [s * 0.19, 0.42, z + 0.04], 0.12, 0.075, 5, 'dai', { cap: false }); rod(g, [s * 0.19, 0.44, z + 0.04], [s * 0.19, 0.05, z], 0.07, 0.07, 5, 'toc', { cap: false }) } }
+  g.tris([-0.05, 1.36, 0.62, 0.05, 1.36, 0.62, 0, 1.78, 1.06, -0.05, 1.5, 0.56, 0.05, 1.5, 0.56, 0, 1.92, 1.0], 'toc'); rod(g, [0, 1.1, -0.98], [0, 0.45, -1.18], 0.07, 0.11, 5, 'toc')
+  sheet(g, [-0.4, 0.32].map(z => [-0.35, -0.22, 0, 0.22, 0.35].map((x): V3 => [x, 1.36 - Math.abs(x) ** 2 * 3.6, z])), 'son'); g.box(0.3, 0.13, 0.5, 'goSam', { p: [0, 1.4, -0.04] })
+}
+
 /** The fire of a camp, a cauldron over it on three spears, logs to sit on. */
 function bepTrai(): Made {
   const g = new Geo()
@@ -743,7 +769,7 @@ function coBien(): Made {
 const bamboo_ = (g: Geo, a: V3, b: V3) => { rod(g, a, b, 0.07, 0.05, 6, 'tre'); for (let i = 1; i < 6; i++) { const p = mix(a, b, i / 6); rod(g, p, add(p, [0, 0.06, 0]), 0.085, 0.085, 6, 'treNon', { cap: false }) } }
 
 const PROP: Record<Prop, () => Made> = {
-  leuGiac, moDat, hangThu, coBien, bepTrai,
+  leuGiac, moDat, hangThu, coBien, bepTrai, tramNgua,
   thuyenGiac, ai, trai, xeXac, bia, coc, nam, buiCay, cayDo, daRong, diaPhuong, cocMoc, thungTen,
   hoa: () => ({ g: hoaDong(), height: 0.8 }), lau: () => ({ g: lau(), height: 3.1 }), sen: () => ({ g: sen(), height: 1.1 }),
 }

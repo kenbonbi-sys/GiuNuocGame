@@ -20,6 +20,7 @@ export interface LKit {
 /** Photographs of buildings, generals and foes, taken from the game's own models by tools/loa-pictures.mjs: pics/<kind>.webp */
 const FILES = import.meta.glob<string>('./pics/*.webp', { eager: true, query: '?url', import: 'default' })
 export const hasPic = (k: string) => `./pics/${k}.webp` in FILES
+export const picUrl = (k: string) => FILES[`./pics/${k}.webp`] ?? ''
 /** Puts a photograph on an element as its background; without one the element gets the class `khong-anh` and its first letters show. */
 export function pic(n: HTMLElement, k: string) {
   if (n.dataset.k === k) return

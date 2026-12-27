@@ -5,6 +5,7 @@ import { HEROES, RES, type Commands, type Ev, type Foes, type HeroId, type Mate,
 import { makeLand } from './land.ts'
 import { isOut, makeRoam } from './roam.ts'
 import { makeLairs } from './lairs.ts'
+import { makeRoads } from './roads.ts'
 import { makeGrid } from './grid.ts'
 import { makeArmy, newFoes } from './army.ts'
 import { makeFire } from './fire.ts'
@@ -29,7 +30,7 @@ function fresh(seed: number, foes: Foes): State {
     seed, phase: 'sang', day: 1, endless: false, t: 0, left: Infinity, length: Infinity, time: 0,
     stock: Object.fromEntries(RES.map(r => [r, 0])) as Stock, room: ROOM,
     self: newSelf(), pals: [],
-    mates: HEROES.map(newMate), seats: SEATS, folk: [], wilds: [], cut: {}, works: [], dens: {}, lairs: [], foes, chiefs: [], bodies: [],
+    mates: HEROES.map(newMate), seats: SEATS, folk: [], wilds: [], cut: {}, works: [], dens: {}, lairs: [], known: [], been: [], goal: null, foes, chiefs: [], bodies: [],
     forecast: { day: 1, title: '', foes: [], gates: [], boss: null }, toCome: 0, killed: 0,
     report: { day: 0, killed: 0, gathered: 0, rose: 0, coins: 0, xp: 0, quiet: false, early: 0 },
     open: ['loi'], marks: {},
@@ -71,16 +72,17 @@ export class Sim implements Commands {
     w.land = made.land
     if (!old) s.wilds = made.wilds
     w.grid = makeGrid(w); w.army = makeArmy(w); w.fire = makeFire(w); w.dead = makeDead(w); w.town = makeTown(w); w.band = makeBand(w); w.me = makeMe(w); w.crew.push({ self: s.self, me: w.me, input: w.input })
-    s.self.who = 0; s.pals ??= []; s.cut ??= {}; s.dens ??= {}; s.lairs = []
+    s.self.who = 0; s.pals ??= []; s.cut ??= {}; s.dens ??= {}; s.lairs = []; s.known ??= []; s.been ??= []; s.goal ??= null
     // a friend of another day; he stands nowhere until he comes again
     for (const p of s.pals) { p.gone = true; p.load = []; this.sit(p) }
     w.days = makeDays(w)
     w.roam = makeRoam(w)
     w.lairs = makeLairs(w)
+    w.roads = makeRoads(w)
     for (const b of s.works) if (!b.ruined) w.grid.put(b)
     s.forecast = w.days.forecast(s.day)
     s.self.y = w.land.y(s.self.x, s.self.z)
-    w.roam.settle()
+    w.roads.settle(); w.roam.settle()
   }
 
   get s() { return this.w.s }
@@ -104,7 +106,7 @@ export class Sim implements Commands {
     w.land.shut = true
     if (!w.land.open(me.x, me.z)) { me.x = 2; me.z = 7; me.y = w.land.y(2, 7) }
     for (const m of s.mates) if (!w.land.open(m.x, m.z)) { m.x = me.x + 1.5; m.z = me.z + 1; w.grid.walk(m, 0.01, 0.01, 0.5) }
-    w.roam.settle(); w.lairs.clear()
+    w.roam.settle(); w.lairs.clear(); w.roads.settle()
     let p = s.pals[0]
     if (!p) {
       p = newSelf(1)
@@ -126,7 +128,7 @@ export class Sim implements Commands {
   }
   leave() {
     const { w } = this, p = w.s.pals[0]
-    if (w.land.shut) { w.land.shut = false; w.roam.settle() }
+    if (w.land.shut) { w.land.shut = false; w.roads.settle(); w.roam.settle() }
     if (!p || p.gone) return
     w.as(1, () => { for (const id of p.load) { const b = w.s.bodies.find(q => q.id === id); if (b) w.dead.drop(b, p.x, p.z) } })
     p.load = []; p.gone = true; Object.assign(w.crew[1].input, { mx: 0, mz: 0, fire: false, hasAim: false })
@@ -140,7 +142,7 @@ export class Sim implements Commands {
     const { w } = this, s = w.s
     s.time += dt; s.t += dt
     if (s.phase === 'thua') return
-    w.grid.step(dt); w.days.step(dt); w.roam.step(); w.lairs.step(dt)
+    w.grid.step(dt); w.days.step(dt); w.roam.step(); w.lairs.step(dt); w.roads.step()
     for (let i = 0; i < w.crew.length; i++) if (!w.crew[i].self.gone) { if (i) w.as(i, () => w.me.step(dt)); else w.me.step(dt) }
     w.band.step(dt); w.town.step(dt); w.army.step(dt); w.fire.step(dt); w.dead.step(dt)
   }
@@ -177,6 +179,7 @@ export class Sim implements Commands {
   order(...a: Parameters<Commands['order']>) { return this.w.band.order(...a) }
   train(hero: HeroId, coins: number) { return this.w.band.train(hero, coins) }
   learn(who: HeroId | 'self', talent: string) { return who === 'self' ? this.w.me.learn(talent) : this.w.band.learn(who, talent) }
+  ride(to: string) { return this.w.roads.ride(to) }
   horn() { return this.w.days.horn() }
   next() { return this.w.days.next() }
 }

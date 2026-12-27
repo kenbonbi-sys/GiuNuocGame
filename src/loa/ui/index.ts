@@ -166,7 +166,7 @@ export class LoaUi implements UiPart {
     if (this.now !== 'choi') {
       if (this.screens.key(e)) return true
       if (e.repeat || !this.inGame) return false
-      const back = c === 'Escape' || (this.now === 'dung' && c === 'KeyP') || (this.now === 'cay' && c === 'KeyK') || (this.now === 'tuong' && c === 'KeyT')
+      const back = c === 'Escape' || (this.now === 'dung' && c === 'KeyP') || (this.now === 'cay' && c === 'KeyK') || (this.now === 'tuong' && c === 'KeyT') || (this.now === 'banDo' && c === 'KeyM')
       if (back) { this.kit.tap('dong'); host.show('choi') }
       return back
     }
@@ -194,6 +194,7 @@ export class LoaUi implements UiPart {
       case 'KeyB': if (this.tray.hammer.hidden && !this.tray.spread) return false; this.kit.tap('mo'); this.tray.toggle(); return true
       case 'KeyK': host.show('cay'); return true
       case 'KeyT': host.show('tuong'); return true
+      case 'KeyM': this.kit.tap('mo'); host.show('banDo'); return true
       case 'KeyV': this.skills.swap(); return true
       case 'KeyZ': this.skills.call(0); return true
       case 'KeyX': this.skills.call(1); return true
@@ -279,7 +280,7 @@ export class LoaUi implements UiPart {
     switch (e.t) {
       case 'pha':
         if (e.phase === 'sang') this.greet(e.day)
-        else if (e.phase === 'giac') news.chapter(`Ngày ${e.day}`, 'Giặc tới')
+        else if (e.phase === 'giac') { news.chapter(`Ngày ${e.day}`, 'Giặc tới'); if (Math.hypot(s.self.x, s.self.z) > 170) news.ribbon('veNgay', 'giac', this.kit.touch ? 'Giặc đánh Cổ Loa. Mở bản đồ để phi ngựa về' : 'Giặc đánh Cổ Loa. Bấm M để phi ngựa về', 5, 20, 5) }
         else if (e.phase === 'chieu') news.chapter(`Chiều ngày ${e.day}`, s.bodies.length ? 'Gom xác' : 'Yên rồi')
         else if (e.phase === 'dem') news.chapter(`Đêm ${e.day}`, s.report.quiet ? 'Đêm yên' : 'Xác dậy')
         else news.clear()
@@ -289,6 +290,8 @@ export class LoaUi implements UiPart {
       case 'bossDen': news.boss(e.kind); break
       case 'chet': if (e.kind === 'toaDo' || e.kind === 'oMaNhi' || e.kind === 'thoatHoan') news.ribbon('ha', 'co', `Hạ được ${NAME[e.kind]}`, 2.8, 6); else if (e.kind === 'xacKhong') news.ribbon('haKhong', 'co', 'Xác Khổng Lồ đã ngã', 2, 4); break
       case 'xacDay': if (e.big) news.ribbon('khongLo', 'xacDay', 'Cả đống xác dậy thành một', 2, 4, 12); break
+      case 'toiNoi': news.ribbon('noi' + e.name, 'co', `Đã tới ${e.name}, có ngựa trạm`, 2.8, 6, 40); break
+      case 'phi': this.veil(e.to ? `Phi ngựa tới ${e.to}` : 'Phi ngựa về Cổ Loa'); break
       case 'thay': { const say = SEEN[e.kind] ?? 'Trại giặc thấy ta rồi'; news.ribbon('thay' + say, isDead(e.kind) ? 'xacDay' : 'giac', say, 1.6, 2, 14); break }
       case 'haO': news.ribbon('haO', 'co', `Dẹp xong ${LAIR_NAME[e.kind].toLowerCase()}`, 2.4, 5, 1); break
       case 'xay': if (e.kind === 'loi' && e.level > 1 && TERRITORY[e.level] > TERRITORY[e.level - 1]) news.ribbon('diaBan', 'co', 'Địa bàn mở rộng thêm', 2.4, 14, 5); break
@@ -314,6 +317,8 @@ export class LoaUi implements UiPart {
 
   /** he has come to a place that has a name */
   place(name: string) { this.news.ribbon('noi' + name, 'co', name, 2.6, 6, 40) }
+  /** the road goes by in the dark; the land is another one when it lifts */
+  private veil(say: string) { const n = el('div', 'l-man', this.play); el('b', 'fd', n, say); setTimeout(() => n.remove(), 1500) }
   border(out: boolean) { this.news.ribbon(out ? 'bienRa' : 'bienVe', out ? 'giac' : 'co', out ? 'Ra khỏi địa bàn' : 'Về tới địa bàn', 1.9, 3, 20) }
   /** something about the friend, on the same ribbon as the news */
   tell(v: string) { this.news.ribbon('ban', 'dan', v, 2.8, 8) }

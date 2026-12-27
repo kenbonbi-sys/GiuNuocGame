@@ -127,6 +127,9 @@ function probe(x: number, z: number) {
   return G
 }
 
+/** the same for the chart, from far above: how high, of what kind; `out`: beyond the border */
+export const sketch = (x: number, z: number) => { const g = probe(x, z), S = { y: g.y, kind: 'dong' as Biome, out: g.edge < -6 && g.sea > 0 }; S.kind = kindOf(x, z, g.y, g.hill > 9 ? 0.4 : 0.1, g.hill, g.river, g.sea, g.flat); return S }
+
 // ------------------------------------------------------------------ pieces
 
 export interface Piece {

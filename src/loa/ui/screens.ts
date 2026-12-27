@@ -12,6 +12,7 @@ import type { Ev, HeroId, Screen, UiPart } from '../core/types.ts'
 import { layBands } from '../../ui/bands.ts'
 import { el } from '../../ui/dom.ts'
 import { wordShop } from '../../ui/words.ts'
+import { Chart } from './chart.ts'
 import { Generals } from './generals.ts'
 import type { LKit } from './kit.ts'
 import { Menus } from './menus.ts'
@@ -20,16 +21,16 @@ import { SkillTree, strikeMedals } from './tree.ts'
 export { SIGNS, sign, skillSign } from './tree.ts'
 export { COIN, wishText } from './generals.ts'
 
-export type Screens = UiPart & { el: HTMLElement; key(e: KeyboardEvent): boolean; /** show the generals, this one first */ general(id: HeroId): void; /** the page about playing together */ friend(): void; warm(): void }
+export type Screens = UiPart & { el: HTMLElement; chart: Chart; key(e: KeyboardEvent): boolean; /** show the generals, this one first */ general(id: HeroId): void; /** the page about playing together */ friend(): void; warm(): void }
 
 export function makeScreens(kit: LKit): Screens {
   const { host } = kit, box = el('div', 'mh')
   let now: Screen = 'choi', from: Screen = 'choi', since = 0, form = '', w = 0, first: HeroId | null = null
   // back to the page this one was opened from; how to play can lie over the title and over the pause
   const back = () => { kit.tap('dong'); host.show(from) }
-  const menus = new Menus(kit, box, back), tree = new SkillTree(kit, back), men = new Generals(kit, back)
-  box.append(tree.el, men.el)
-  tree.el.hidden = men.el.hidden = true
+  const menus = new Menus(kit, box, back), tree = new SkillTree(kit, back), men = new Generals(kit, back), chart = new Chart(kit, back)
+  box.append(tree.el, men.el, chart.el)
+  tree.el.hidden = men.el.hidden = chart.el.hidden = true
 
   const fit = () => {
     if (kit.form !== form) { if (form) box.classList.remove(form); form = kit.form; box.classList.add(form) }
@@ -55,12 +56,12 @@ export function makeScreens(kit: LKit): Screens {
   }
 
   return {
-    el: box,
+    el: box, chart,
     screen(s) {
       if (s !== now) {
         // whoever opens a page makes the sound of it
         if (s === 'sach') from = now === 'mo' || now === 'dung' ? now : 'choi'
-        else if (s === 'cay' || s === 'tuong' || s === 'dung') from = 'choi'
+        else if (s === 'cay' || s === 'tuong' || s === 'banDo' || s === 'dung') from = 'choi'
         since = performance.now()
       }
       now = s
@@ -69,14 +70,14 @@ export function makeScreens(kit: LKit): Screens {
       if (s !== 'choi' && document.activeElement instanceof HTMLElement && document.activeElement !== document.body) document.activeElement.blur()
       fit()
       box.classList.toggle('mh-mo-ra', s !== 'choi')
-      tree.el.hidden = s !== 'cay'; men.el.hidden = s !== 'tuong'
+      tree.el.hidden = s !== 'cay'; men.el.hidden = s !== 'tuong'; chart.el.hidden = s !== 'banDo'; chart.screen(s)
       menus.screen(s); tree.screen(s); men.screen(s, first ?? (s === 'tuong' ? host.talking() : null))
       first = null
     },
     update(dt) {
       if (now === 'choi') return
       if (kit.form !== form || kit.w !== w || box.classList.contains('tay') !== kit.touch) fit()
-      menus.update(dt); tree.update(dt); men.update(dt)
+      menus.update(dt); tree.update(dt); men.update(dt); chart.update(dt)
     },
     on(e: Ev) { tree.on(e); men.on(e) },
     key(e) {
@@ -88,6 +89,10 @@ export function makeScreens(kit: LKit): Screens {
       if (now === 'cay') {
         if (!e.repeat && (esc || e.code === 'KeyK')) { back(); return true }
         return tree.key(e)
+      }
+      if (now === 'banDo') {
+        if (!e.repeat && (esc || e.code === 'KeyM')) { back(); return true }
+        return chart.key(e)
       }
       if (now === 'tuong') {
         if (!e.repeat && esc) { if (!men.back()) back(); return true }

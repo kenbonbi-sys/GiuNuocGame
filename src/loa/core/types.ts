@@ -156,6 +156,20 @@ export interface Lair {
   /** what stands there: nobody walks through it. `r`: how wide */
   props: { what: 'leuGiac' | 'moDat' | 'hangThu' | 'cayDo'; x: number; z: number; yaw: number; s: number; r: number }[]
 }
+/** Knowing the country, see sim/roads.ts. A place is called by its name, home by ''. */
+export interface Roads {
+  /** puts the generals who still wait where they belong */
+  settle(): void
+  /** '' when he may ride there now; else why not: together, down, enemies near, there already, never been there, no horse here */
+  may(to: string): '' | 'chung' | 'nga' | 'giac' | 'day' | 'la' | 'xa'
+  /** the post he stands at, '' at the fire, null elsewhere */
+  mount(): string | null
+  knows(x: number, z: number): boolean
+  been(name: string): boolean
+  post(name: string): { x: number; z: number } | null
+  ride(to: string): boolean
+  step(): void
+}
 export interface Lairs {
   /** how far the territory reaches from the fire */
   reach(): number
@@ -347,6 +361,8 @@ export interface State {
   dens: Record<number, [number, number]>
   /** those near by just now */
   lairs: Lair[]
+  /** squares of the chart that have been seen, places with a name that have been visited; where he means to go */
+  known: number[]; been: string[]; goal: { name: string; x: number; z: number } | null
   foes: Foes
   chiefs: Chief[]
   bodies: Body[]
@@ -399,6 +415,8 @@ export type Ev = (
   | { t: 'bossDen'; kind: BossKind; x: number; y: number; z: number } | { t: 'bossDon'; kind: BossKind; act: string; x: number; y: number; z: number; r: number; dx: number; dz: number }
   | { t: 'thay'; kind: FoeKind; x: number; y: number; z: number; n: number }          // those of a lair have seen somebody
   | { t: 'haO'; kind: LairKind; x: number; y: number; z: number; coins: number }     // a lair is empty
+  | { t: 'toiNoi'; name: string; x: number; y: number; z: number }                  // a place seen for the first time
+  | { t: 'phi'; to: string; x: number; y: number; z: number }                       // ridden there; '' is home
   | { t: 'tuVa'; early: number }                                                   // the horn: come and try
   | { t: 'pha'; phase: Phase; day: number }
   | { t: 'khong'; why: 'thieu' | 'cho' | 'cung' | 'day' | 'diem' | 'hoi' | 'xa' | 'khac' } // refused: too poor, bad place, tool too soft, full, no points, not ready, too far, other
@@ -441,6 +459,8 @@ export interface Commands {
   craft(what: 'dungCu' | Weapon): boolean
   /** at the market: negative n sells */
   trade(res: Res, n: number): boolean
+  /** by post-horse to a place he knows, '' home */
+  ride(to: string): boolean
   /** the horn: let them come now */
   horn(): boolean
   /** straight on from a finished dusk or a quiet night */
@@ -605,13 +625,13 @@ export interface World {
   land: Land
   rng: Rng
   input: Input
-  grid: Grid; army: Army; fire: Fire; dead: Dead; town: Town; band: Band; me: Me; days: Days; lairs: Lairs
+  grid: Grid; army: Army; fire: Fire; dead: Dead; town: Town; band: Band; me: Me; days: Days; lairs: Lairs; roads: Roads
   say(e: Ev): void
 }
 
 // ------------------------------------------------------------------ what the page gives the interface
 
-export type Screen = 'mo' /* title */ | 'choi' /* playing */ | 'dung' /* paused */ | 'cay' /* skill tree */ | 'tuong' /* generals */ | 'sach' /* how to play */ | 'thang' | 'thua'
+export type Screen = 'banDo' /* the chart */ | 'mo' /* title */ | 'choi' /* playing */ | 'dung' /* paused */ | 'cay' /* skill tree */ | 'tuong' /* generals */ | 'sach' /* how to play */ | 'thang' | 'thua'
 export interface Settings { music: number; sfx: number; quality: 'auto' | 'thap' | 'cao'; shake: boolean; fps: boolean }
 
 /** what is being placed: kind, quarter turns, where the hand is, whether it may stand there, the first cell of a line being drawn */

@@ -299,8 +299,24 @@ export class Bot {
   }
 
   /** Is there somebody worth a walk? True while we are on the way. */
+  /** A walk into the country is not walked: he stands there for as long as the way takes, and then it is settled. */
+  private trip: { id: HeroId; until: number } | null = null
+  private away(): boolean {
+    const { sim, trip } = this, { s, band, roads } = sim.w, me = s.self
+    if (!trip) return false
+    const m = band.mate(trip.id), x = 2, z = 7
+    if (s.phase !== 'sang') { this.trip = null; me.x = x; me.z = z; return false }
+    if (s.time < trip.until) { me.x = m.x + 1; me.z = m.z + 1; sim.w.input.mx = sim.w.input.mz = 0; return true }
+    for (let i = 0; i < 3 && (m.state === 'xa' || m.state === 'gap'); i++) band.talk(m.id)
+    me.x = x; me.z = z
+    if ((m.state as string) === 'theo') { m.x = x + 1; m.z = z + 1 }
+    roads.step(); this.went.add(trip.id); this.trip = null; this.visitWait = 5
+    return false
+  }
+  private went = new Set<HeroId>()
   private call(): boolean {
     const { sim } = this, { s, band } = sim.w
+    if (this.away()) return true
     if (this.visit) {
       const m = band.mate(this.visit.id)
       if (s.time > this.visit.until || s.phase !== 'sang') { this.visit = null; return false }
@@ -316,8 +332,10 @@ export class Bot {
     const seats = s.seats - s.mates.filter(m => m.state === 'theo' || m.state === 'nga').length
     for (const m of s.mates) {
       if (m.state !== 'xa' && m.state !== 'gap') continue
-      const wish = HERO[m.id].wish, d = this.near(m.x, m.z), left = isFinite(s.left) ? s.left : 99
-      if (d / 5 + 8 > left - (this.skill > 0.5 ? 0 : 20) || d > 40 + s.day * 14) continue
+      const wish = HERO[m.id].wish, out = Math.max(Math.abs(m.x), Math.abs(m.z)) > 126, left = isFinite(s.left) ? s.left : 99
+      // there on foot the first time, by horse after that; home always by horse
+      const d = out ? (this.went.has(m.id) ? 40 : this.near(m.x, m.z)) : this.near(m.x, m.z)
+      if ((d / 5) * (out ? 0.4 : 1) + 8 > left - (this.skill > 0.5 ? 0 : 20) || (!out && d > 40 + s.day * 14) || (out && (this.skill < 0.5 || s.stock.go < 20))) continue
       if (m.state === 'gap') {
         if (seats <= 0) continue
         const done = m.done >= wish.n || (wish.t === 'gop' && s.stock[wish.res] >= (wish.n - m.done) * (wish.res === 'tien' ? 1.5 : 1)) || (wish.t === 'cap' && s.self.level >= wish.n) || (wish.t === 'xay' && s.works.filter(b => b.kind === wish.kind && b.level >= wish.level && !b.ruined).length >= wish.n)
@@ -327,6 +345,7 @@ export class Bot {
       if (v < bd) { bd = v; best = m }
     }
     if (!best) return false
+    if (Math.max(Math.abs(best.x), Math.abs(best.z)) > 126) { this.trip = { id: best.id, until: s.time + (this.went.has(best.id) ? 8 : this.near(best.x, best.z) / 5 + 4) }; return true }
     this.visit = { id: best.id, until: s.time + this.near(best.x, best.z) / 3 + 10 }
     return true
   }

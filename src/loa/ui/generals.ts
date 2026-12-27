@@ -8,6 +8,7 @@ import { el, flag, text } from '../../ui/dom.ts'
 import { icon } from '../../ui/icons.ts'
 import { dial, print, seal, sheet, type Ground } from '../../ui/paint.ts'
 import { FOE, FOLLOW, NEXT_XP_MATE, RES_NAME, WORK } from '../core/data.ts'
+import { HOMES } from '../core/viet.ts'
 import { HERO, tellSkill } from '../core/heroes.ts'
 import { HEROES, type Biome, type Ev, type HeroId, type Mate, type UiPart, type Wish } from '../core/types.ts'
 import { GROW } from '../sim/band.ts'
@@ -271,7 +272,7 @@ export class Generals implements UiPart {
     const q = this.way(this.who), far = Math.max(10, Math.round(q.far / 10) * 10)
     if (!ours) {
       n.needle.style.transform = `rotate(${q.a.toFixed(3)}rad)`
-      put.hint(known ? `Đợi ${q.land} phía ${q.wind}, cách lửa thiêng chừng ${far} bước.` : `Có người ${q.land} phía ${q.wind}, cách lửa thiêng chừng ${far} bước.`)
+      put.hint(known ? `Đợi ${HOMES[this.who] ? `ở ${HOMES[this.who]!.place}, ` : ''}${q.land} phía ${q.wind}, cách lửa thiêng chừng ${far} bước.` : `Có người ${HOMES[this.who] ? `ở ${HOMES[this.who]!.place}, ` : ''}${q.land} phía ${q.wind}, cách lửa thiêng chừng ${far} bước.`)
     }
     if (m.state === 'gap') {
       const full = with_ >= s.seats && m.done >= h.wish.n

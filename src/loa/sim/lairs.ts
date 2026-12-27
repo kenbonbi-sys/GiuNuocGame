@@ -8,6 +8,7 @@
  */
 import { Rng } from '../../core/math.ts'
 import { heart } from '../core/data.ts'
+import { settled } from './roads.ts'
 import { HALF, type FoeKind, type Lair, type LairKind, type Lairs, type Res, type World } from '../core/types.ts'
 
 const LOT = 64
@@ -38,6 +39,8 @@ export function lairAt(w: World, i: number, j: number): Omit<Lair, 'left' | 'mad
   if (!rng.chance(FULL)) return null
   for (let t = 0; t < 14; t++) {
     const x = i * LOT + rng.range(10, LOT - 10), z = j * LOT + rng.range(10, LOT - 10), pick = rng.next(), yaw = rng.range(-Math.PI, Math.PI)
+    // a day's quiet round every hearth and every post
+    if (settled(x, z, 46)) continue
     if (!land.open(x, z) || land.y(x, z) < 0.5 || land.slope(x, z) > 0.3) continue
     let room = true
     for (let a = 0; a < 8 && room; a++) room = land.open(x + Math.sin(a * 0.785) * 5, z + Math.cos(a * 0.785) * 5)

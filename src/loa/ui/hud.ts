@@ -84,6 +84,7 @@ export class Hud {
   private boss: { n: HTMLElement; pic: HTMLElement; name: (v: string) => void; title: (v: string) => void; hp: (v: number) => void; id: number }
   private mute: HTMLButtonElement
   private people: HTMLButtonElement
+  private chart: HTMLButtonElement
   private due: (v: boolean) => void
   private vol = { music: 0.7, sfx: 0.85 }
 
@@ -157,6 +158,8 @@ export class Hud {
     }
     this.people = small('Danh tướng', icon('co'), () => host.show('tuong'), () => ['Danh tướng', 'Ai ở đâu, nhờ việc gì, học được gì.'])
     keycap(kit, this.people, 'T'); this.people.hidden = true; this.due = flag(this.people, 'l-sang')
+    this.chart = small('Bản đồ', icon('banDo'), () => { kit.tap('mo'); host.show('banDo') }, () => ['Bản đồ', 'Nơi đã tới, ai đợi ở đâu, ngựa trạm.'])
+    keycap(kit, this.chart, 'M'); this.chart.hidden = true
     this.mute = small('Tắt tiếng', '', () => this.toggle(), () => ['Âm thanh', host.settings.music || host.settings.sfx ? 'Bấm để tắt tiếng.' : 'Bấm để bật tiếng.'])
     small('Tạm dừng', icon('dung'), () => host.show('dung'), () => ['Tạm dừng', kit.touch ? 'Nghỉ, cách chơi, cài đặt.' : 'Phím Esc. Nghỉ, cách chơi, cài đặt.'])
     this.sound()
@@ -265,6 +268,9 @@ export class Hud {
     let met = false, due = false
     for (const m of s.mates) if (m.state !== 'xa') { met = true; if (m.state !== 'gap' && m.points > 0) due = true }
     if (this.people.hidden === met) this.people.hidden = !met
+    // nobody needs a chart before there is a fire to come home to
+    const roam = this.fire.work !== null || s.known.length > 60
+    if (this.chart.hidden === roam) this.chart.hidden = !roam
     this.due(due)
   }
 

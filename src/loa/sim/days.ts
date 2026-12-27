@@ -1,9 +1,11 @@
 /** The clock: morning, invasion, dusk, night, dawn; who comes on which day, through which gate and in how many bodies. */
 import { Rng } from '../../core/math.ts'
 import { DAYS, LENGTH, QUIET_XP, heart } from '../core/data.ts'
-import { isBoss, type BossKind, type Days, type FoeKind, type Forecast, type Gate, type Phase, type World } from '../core/types.ts'
+import { HALF, isBoss, type BossKind, type Days, type FoeKind, type Forecast, type Gate, type Phase, type World } from '../core/types.ts'
 import { fieldMax, risers } from './dead.ts'
 
+/** how fast the morning goes by while he is out in the country */
+const AFIELD = 0.4
 /** seconds of the first morning once the first tasks are done */
 const FIRST = 60
 /** seconds between the last blow and the next part of the day, so that one can take a breath and look */
@@ -239,7 +241,9 @@ export function makeDays(w: World): Days {
     },
 
     step(dt) {
-      if (isFinite(s.left)) s.left = Math.max(0, s.left - dt)
+      // out in the country the morning is longer: nobody should have to choose between a journey and his walls
+      const p = w.crew[0].self, slow = s.phase === 'sang' && !w.land.shut && Math.max(Math.abs(p.x), Math.abs(p.z)) > HALF ? AFIELD : 1
+      if (isFinite(s.left)) s.left = Math.max(0, s.left - dt * slow)
       if (s.phase === 'thua' || s.phase === 'thang') return
       // the fire is out
       if ((s.phase === 'giac' || s.phase === 'dem') && !heart(s)) { enter('thua', Infinity); return }

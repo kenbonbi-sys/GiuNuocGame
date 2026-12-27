@@ -10,6 +10,8 @@ import { critterModel, type Critter } from '../../models/world.ts'
 import { CELL, HALF, N, WATER, type Biome, type NodeKind, type Wild, type World } from '../core/types.ts'
 import { NODE } from '../core/data.ts'
 import { PIECE } from '../sim/world.ts'
+import { cleared, postOf } from '../sim/roads.ts'
+import { PLACES } from '../core/viet.ts'
 import { propModel, wildModel, wildStump, type Prop } from '../models/wild.ts'
 import { Cover, Pool, Pools, STILL, lay } from './crowd.ts'
 
@@ -85,8 +87,8 @@ export class Wilds {
 
   *build() {
     for (const k of KINDS) { for (const v of [0, 1, 2]) { const p = this.pools.get(`w${k}-${v}`); if (TALL[k]) p.thin(); yield k + v } if (this.stumps(k)) this.pools.get(`s${k}-0`) }
-    for (const k of new Set([...SOW.map(q => q[0]), 'trai', 'ai', 'thuyenGiac', 'leuGiac', 'moDat', 'hangThu', 'coBien', 'bepTrai'])) { this.pools.get(`p${k}-0`); yield k }
-    for (const k of ['buiCay', 'lau', 'leuGiac', 'hangThu']) this.pools.get(`p${k}-0`).thin()
+    for (const k of new Set([...SOW.map(q => q[0]), 'trai', 'ai', 'thuyenGiac', 'leuGiac', 'moDat', 'hangThu', 'coBien', 'bepTrai', 'tramNgua'])) { this.pools.get(`p${k}-0`); yield k }
+    for (const k of ['buiCay', 'lau', 'leuGiac', 'hangThu', 'tramNgua']) this.pools.get(`p${k}-0`).thin()
     for (const k of [...HERD.map(h => h[0]), 'co']) { this.pools.get(`c${k}-0`); yield k }
   }
   private has = new Map<NodeKind, boolean>()
@@ -167,7 +169,7 @@ export class Wilds {
     }
     // never into what can be gathered
     const wild = land.wide.wilds(a, b)
-    this.strewn.set((a + 512) * 4096 + b + 512, out.filter(o => !o.r || !wild.some(n => (n.x - o.m[12]) ** 2 + (n.z - o.m[14]) ** 2 < 3)))
+    this.strewn.set((a + 512) * 4096 + b + 512, out.filter(o => !cleared(o.m[12], o.m[14], 5)).filter(o => !o.r || !wild.some(n => (n.x - o.m[12]) ** 2 + (n.z - o.m[14]) ** 2 < 3)))
   }
 
   /** Something was built or has fallen: what is soft gives way, and the animals look for their houses. */
@@ -206,7 +208,9 @@ export class Wilds {
       const q = all[i], c = q.r ? Cover.by(q.m[12], q.m[13], q.m[14], q.r, q.h) : 0
       if (c > 0.02) q.pool.thin().copy(q.m, 0, i * 1.7, 0, 0, c * 0.85); else q.pool.copy(q.m, 0, i * 1.7)
     }
-    this.camps(w, dt, time)
+    this.camps(w, dt, time, x, z)
+    // the post of every place with a name
+    for (const q of PLACES) if (Math.abs(q.x - x) < 170 && Math.abs(q.z - z) < 170) { const o = postOf(w, q.name); if (o) { const y = w.land.y(o.x, o.z), c = Cover.by(o.x, y, o.z, 2.2, 3.2), p = this.pools.get('ptramNgua-0'); (c > 0.02 ? p.thin() : p).put(o.x, y - 0.05, o.z, 0.4, 1, 1, 1, 0, o.x, 0, c * 0.8) } }
     this.lairs(w, dt, time, x, z)
     this.fleet(w, dt, time)
     this.animals(w, dt, time, x, z, dist > 52)
@@ -280,14 +284,14 @@ export class Wilds {
   /** trees keep their size longer than heaps do */
   private share(n: Wild) { return n.left <= 0 ? 0 : TALL[n.kind] ? 0.84 + 0.16 * (n.left / n.max) : 0.6 + 0.4 * (n.left / n.max) }
 
-  private camps(w: World, dt: number, time: number) {
+  private camps(w: World, dt: number, time: number, x: number, z: number) {
     const { camps } = w.land, p = this.pools.get('ptrai-0')
     this.lamps.length = 0
     for (let i = 0; i < camps.length; i++) {
       const c = camps[i], m = w.s.mates.find(q => q.id === c.hero), here = !m || m.state === 'xa' || m.state === 'gap' ? 1 : 0
       // he has folded his mat and come along
       const g = (this.camp[i] = this.camp[i] < 0 ? here : damp(this.camp[i], here, 2.5, dt))
-      if (g < 0.03) continue
+      if (g < 0.03 || Math.abs(c.x - x) > 130 || Math.abs(c.z - z) > 130) continue
       const y = w.land.y(c.x, c.z)
       p.put(c.x, y - 0.03, c.z, c.yaw, g, g, g, 0, i)
       const sn = sin(c.yaw), cs = cos(c.yaw)

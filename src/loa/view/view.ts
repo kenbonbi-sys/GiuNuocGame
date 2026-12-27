@@ -46,6 +46,8 @@ export class View implements ViewApi {
   private shotT = 0
   /** the fire leaps when it is struck and when somebody comes home */
   private jolt = 0
+  /** he has ridden somewhere: the eye is there at once */
+  private leap = false
   private look_ = { x: 0, z: 0, sec: 0, all: 1 }
   private phase: Phase | null = null
   /** how dark it was when this hour began */
@@ -110,6 +112,7 @@ export class View implements ViewApi {
     this.fx.on(e); this.wilds.on(e)
     switch (e.t) {
       case 'xacThieu': this.works.feed(e.n); break
+      case 'phi': this.leap = true; break
       case 'danhNha': if (e.kind === 'loi') this.jolt = min(1, this.jolt + 0.45); break
       case 'gop': this.jolt = min(0.5, this.jolt + 0.1); break
       case 'pha': if (e.phase === 'dem' || e.phase === 'rangDong') this.jolt = 1; break
@@ -291,6 +294,7 @@ export class View implements ViewApi {
     const cam = this.stage.camera, n = r.dist < 34 ? 1.6 : 4
     if (cam.near !== n) { cam.near = n; cam.updateProjectionMatrix() }
     // carried home from far away he is there at once, and so is the eye
+    if (this.leap) { this.leap = false; snap = true; this.beat.forget(); this.look_.sec = 0 }
     if (snap || (this.shot !== 'tua' && hypot(x - r.x, z - r.z) > 260)) { Object.assign(r, { x, y, z, dist, pitch, yaw }); return }
     r.follow(x, y, z, dt, rate)
     const k = this.shot === 'choi' || this.shot === 'xem' ? 3.4 : 1.1

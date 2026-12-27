@@ -232,3 +232,16 @@
 @media (max-height: 700px) { .doc .mh-het-than { padding-top: calc(24px + var(--st)); gap: 8px } .doc .mh-hang-tuong .mh-hinh { width: 46px; height: 46px } .doc .mh-luoi { grid-auto-rows: minmax(104px, 1fr) } .doc .mh-ky > .mh-to { grid-template-rows: auto minmax(0, 1fr) 150px auto } .doc .mh-o-phim { --d: 48px } }
 
 @media (prefers-reduced-motion: reduce) { .mh *, .mh *::before, .mh *::after { animation-duration: .01s !important; animation-iteration-count: 1 !important; transition-duration: .01s !important } }
+
+/* ---------------------------------------------------------------- the chart */
+.mh > .mh-do { background: #c9d3c4; --giay-chu: #fbf0d6 }
+.mh-do-ve { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab } .mh-do-ve:active { cursor: grabbing }
+.mh-do .mh-dong { right: calc(16 * var(--u) + var(--sr)); top: calc(16 * var(--u) + var(--st)) }
+.mh-do-to { position: absolute; right: calc(16 * var(--u) + var(--sr)); top: calc(84 * var(--u) + var(--st)); display: grid; gap: 8px }
+.mh-do-nho { width: max(44px, calc(48 * var(--u))); height: max(44px, calc(48 * var(--u))); display: grid; place-items: center; font-weight: 900; font-size: max(24px, calc(27 * var(--u))); line-height: 1 }
+.mh-do-chan { position: absolute; left: calc(16px + var(--sl)); right: calc(16px + var(--sr)); bottom: calc(16px + var(--sb)); display: flex; align-items: flex-end; justify-content: center; gap: 14px; flex-wrap: wrap; pointer-events: none } .mh-do-chan > * { pointer-events: auto }
+.mh-do-the { position: relative; display: flex; align-items: center; gap: calc(14 * var(--u)); max-width: 100%; padding: calc(12 * var(--u)) calc(20 * var(--u)) calc(16 * var(--u)); animation: mh-len .22s var(--e-out) } .mh-do-the[hidden] { display: none }
+.mh-do-anh { flex: none; width: max(52px, calc(64 * var(--u))); aspect-ratio: 1; background: center / contain no-repeat } .mh-do-anh[hidden] { display: none } .mh-do-anh.la { filter: grayscale(1); opacity: .7 }
+.mh-do-loi { min-width: 0 } .mh-do-loi b { display: block; font-weight: 900; font-size: max(20px, calc(25 * var(--u))); line-height: 1.3 } .mh-do-loi span { display: block; font-size: max(14px, calc(15.5 * var(--u))); max-width: 300px }
+.mh-do .mh-nut { width: auto; white-space: nowrap } .mh-do .mh-nut[hidden] { display: none } .mh-do .mh-nut:hover { transform: none } .mh-do .mh-nut.to { font-size: max(18px, calc(22 * var(--u))); padding: calc(9 * var(--u)) calc(22 * var(--u)) calc(13 * var(--u)) }
+.mh.doc .mh-do-the { flex-wrap: wrap; justify-content: center; width: 100% } .mh.doc .mh-do-loi { flex: 1 1 60% }

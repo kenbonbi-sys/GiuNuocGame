@@ -31,6 +31,8 @@ export const NODE: Record<NodeKind, NodeInfo> = {
 }
 /** seconds between two blows of the chieftain at a wild thing */
 export const CHOP = 0.62
+/** and between two of a villager */
+export const FOLK_BLOW = 1.15
 export const TOOL_NAME: Record<Tier, string> = { 0: 'Tay không', 1: 'Rìu đá', 2: 'Rìu đồng', 3: 'Rìu sắt' }
 /** the first axe is made at the fire, the others at the workshop of that level */
 export const TOOL_COST: Record<1 | 2 | 3, Cost> = { 1: { go: 4, da: 3 }, 2: { go: 12, dong: 10 }, 3: { go: 20, sat: 14, tien: 60 } }

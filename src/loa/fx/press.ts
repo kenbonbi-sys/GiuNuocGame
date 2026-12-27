@@ -18,6 +18,7 @@ import type { MarkOpts } from '../../fx/ground.ts'
 import { Dust, type Matter } from './dust.ts'
 import { Volley } from './volley.ts'
 import { Veil } from './veil.ts'
+import { Blaze } from './blaze.ts'
 import { Zones, type MarkKind } from './zones.ts'
 
 export { COLD, RED, TAU, WARM, clamp, pick, rnd, type InkName, type Rgb, type Shape }
@@ -50,6 +51,7 @@ export class LoaPress extends Press {
   readonly air: Dust
   readonly fly: Volley
   readonly veil: Veil
+  readonly blaze: Blaze
   readonly zones: Zones
   private main: Sprites
   private crowd: Sprites
@@ -64,8 +66,8 @@ export class LoaPress extends Press {
     stage.fx.remove(this.sh.mesh)
     this.main = this.sp; this.crowd = new Sprites(stage)
     this.crowd.mesh.renderOrder = 4
-    this.air = new Dust(stage); this.fly = new Volley(stage); this.veil = new Veil(stage); this.zones = new Zones(stage)
-    stage.fx.add(this.air.mesh, this.crowd.mesh, this.fly.mesh, this.veil.mesh, this.zones.mesh)
+    this.air = new Dust(stage); this.fly = new Volley(stage); this.veil = new Veil(stage); this.zones = new Zones(stage); this.blaze = new Blaze(stage)
+    stage.fx.add(this.air.mesh, this.crowd.mesh, this.fly.mesh, this.veil.mesh, this.zones.mesh, this.blaze.mesh)
     // Numbers looks for a foe among these to ride over its head; the shape is that of the old game, of which it reads id and place
     this.foes = this.tags as unknown as Enemy[]
   }
@@ -137,14 +139,14 @@ export class LoaPress extends Press {
     this.low(false)
     this.crowd.hero.copy(this.sp.hero); this.crowd.drum.copy(this.sp.drum)
     const lit = super.update()
-    this.crowd.flush(); this.air.flush(); this.fly.flush(); this.veil.flush(); this.zones.flush()
+    this.crowd.flush(); this.air.flush(); this.fly.flush(); this.veil.flush(); this.zones.flush(); this.blaze.flush()
     return lit
   }
 
   clear() {
     this.low(false)
     super.clear()
-    this.crowd.clear(); this.air.clear(); this.fly.clear(); this.veil.clear(); this.zones.clear()
+    this.crowd.clear(); this.air.clear(); this.fly.clear(); this.veil.clear(); this.zones.clear(); this.blaze.clear()
     // a pool emptied and written to in the same frame sends only what was written: say that all of it is new
     const all = (q: object, n: number) => { const r = (q as { ring: Ring }).ring; for (let i = 0; i < n; i++) r.touch(i, false) }
     all(this.main, 8); all(this.crowd, 8); all(this.gr, 2); all(this.num, 1)

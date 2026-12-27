@@ -12,6 +12,8 @@
   html, body { margin: 0; height: 100%; overflow: hidden; background: #f1e2bf; overscroll-behavior: none; }
   #c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
   #boot { position: fixed; inset: 0; z-index: 50; display: grid; place-content: center; justify-items: center; gap: 22px; background: #f1e2bf; color: #3a2a20; font: 600 17px/1.5 'Be Vietnam Pro', system-ui, sans-serif; text-align: center; opacity: .996; /* not quite solid: what plays behind it must really be drawn */ transition: opacity .7s ease; }
+  #canh { position: fixed; inset: 0; opacity: .996; background: #7c8a63 center / cover; transition: opacity .7s; }
+  #canh.done { opacity: 0; }
   #boot.done { opacity: 0; pointer-events: none; }
   /* two pictures one over the other, each moved as a whole: so they go on moving while the page is busy */
   #boot div { display: grid; }

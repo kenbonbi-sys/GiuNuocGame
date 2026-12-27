@@ -1,6 +1,6 @@
 /** The town: goods, prices, what is built and what falls, tools and weapons, the market, the wild that grows back, and the villagers. */
 import { clamp, damp, wrapAngle } from '../../core/math.ts'
-import { LEVEL_NEEDS, NODE, PRICE, ROOM, ROOM_KHO, SELL, TOOL_COST, WEAPON, WORK, WORK_ORDER, heart } from '../core/data.ts'
+import { FOLK_BLOW, LEVEL_NEEDS, NODE, PRICE, ROOM, ROOM_KHO, SELL, TOOL_COST, WEAPON, WORK, WORK_ORDER, heart } from '../core/data.ts'
 import { CELL, HALF, N, RES, type Body, type Cost, type Ev, type Folk, type Level, type Res, type Tier, type Town, type Wild, type Work, type WorkKind, type World } from '../core/types.ts'
 
 /** part of a level's price that a ruin costs to stand up again; what is only damaged costs its share of that */
@@ -395,7 +395,7 @@ const SPEED = 3.4, GIRTH = 0.4
 /** they run from foes nearer than this, and come out again after so many quiet seconds */
 const FEAR = 14, CALM = 2.5
 /** seconds between two blows of theirs; the most one carries of goods and of bodies */
-const PACE = 1.15, LOAD = 10, BODIES = 2
+const PACE = FOLK_BLOW, LOAD = 10, BODIES = 2
 /** no farther from the fire than this for goods, for bodies while the enemy is still about, and for mending */
 const FAR = 115, FAR_BODY = 60, FAR_MEND = 44
 /** What is commonly paid while the fire has that level, beside the next level of the fire itself: bamboo at first, then what rammed earth takes, then stone and metal. */

@@ -190,11 +190,11 @@ export class Wilds {
       if (timber) {
         const t = min(1, fell[i] / TIMBER), u = smooth(TIMBER + CLEARED, TIMBER + 0.12, fell[i]), a = t * t * 1.5 + (t >= 1 ? 0.03 * sin((fell[i] - TIMBER) * 30) * u : 0)
         M.makeRotationAxis(AXIS.set(cos(this.lean[i]), 0, -sin(this.lean[i])), a).multiply(R.makeRotationY(n.yaw)).scale(S.setScalar(max(0.001, g * u))).setPosition(n.x, y + 0.3 * (1 - t), n.z)
-        which[i].copy(M.elements, 0, i * 1.3, k * 0.3)
+        which[i].copy(M.elements, 0, i * 1.3)
         if (fell[i] >= TIMBER + CLEARED) grown[i] = 0
       } else if (g > 0.04) {
-        const lean = sin(n.hitT * 42) * k * (tall ? 0.05 : 0.09)
-        which[i].put(n.x, y, n.z, n.yaw, g, g * (1 + k * 0.07), g, k * 0.4, i * 1.3, 0, 0, 0, lean)
+        const lean = sin(n.hitT * 42) * k * (tall ? 0.06 : 0.16)
+        which[i].put(n.x, y, n.z, n.yaw, g * (1 + k * 0.05), g * (1 - k * 0.09 * cos(n.hitT * 30)), g * (1 + k * 0.05), 0, i * 1.3, 0, 0, lean * 0.6, lean)
         if (g === want && !hit) { still[i] = 1; lay(m, i * 16, n.x, y, n.z, n.yaw, g) }
       }
     }

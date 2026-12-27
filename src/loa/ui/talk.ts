@@ -32,9 +32,9 @@ export function wishDone(s: State, m: Mate): number {
 }
 
 const ORDERS = [
-  { id: 'theo', name: 'Theo ta', art: 'chan', say: 'Đi cùng, đánh cùng. Nhiều nhất ba người.' },
-  { id: 'giu', name: 'Giữ chỗ này', art: 'khien', say: 'Đứng gác ngay đây.' },
-  { id: 'lam', name: 'Lo việc làng', art: 'bua', say: '' },
+  { id: 'theo', name: 'Theo ta', art: 'chan' },
+  { id: 'giu', name: 'Giữ chỗ này', art: 'khien' },
+  { id: 'lam', name: 'Lo việc làng', art: 'bua' },
 ] as const
 
 export class Talk {
@@ -48,7 +48,7 @@ export class Talk {
   private wish: { n: HTMLElement; art: HTMLElement; say: (v: string) => void; bar: (v: number) => void; num: (v: string) => void }
   private main: { n: HTMLButtonElement; say: (v: string) => void; off: (v: boolean) => void }
   private bye: (v: string) => void
-  private orders: { n: HTMLElement; on: ((v: boolean) => void)[]; note: (v: string) => void }
+  private orders: { n: HTMLElement; on: ((v: boolean) => void)[] }
   private who: HeroId | null = null
   private last = ''
   private told = ''
@@ -78,7 +78,7 @@ export class Talk {
       n.insertAdjacentHTML('beforeend', `${icon(q.art)}<span class="fd">${q.name}</span>`)
       return flag(n, 'chon')
     })
-    this.orders = { n: o, on, note: text(el('p', 'l-lenh-loi', o)) }
+    this.orders = { n: o, on }
 
     const foot = el('div', 'l-noi-nut', body), m = press('l-nut-chu to', foot, 'Trả lời', () => this.answer())
     skins.add(m, seal({ inset: 4, line: 1.6 }))
@@ -114,7 +114,7 @@ export class Talk {
       if (this.told !== id) this.last = ''
     }
     const done = wishDone(s, m), n = info.wish.n, met = m.state === 'gap', ours = m.state === 'theo' || m.state === 'nga'
-    if (m.state !== this.state) { this.state = m.state; this.el.dataset.y = m.state; this.wish.n.hidden = !met; this.orders.n.hidden = m.state !== 'theo'; this.bye(ours ? 'Đi thôi' : met ? 'Để ta lo' : 'Thôi') }
+    if (m.state !== this.state) { this.state = m.state; this.el.dataset.y = m.state; this.wish.n.hidden = !met; this.wordsN.hidden = m.state === 'theo'; this.orders.n.hidden = m.state !== 'theo'; this.bye(ours ? 'Đi thôi' : met ? 'Để ta lo' : 'Thôi') }
     // he says first who he is and then what he needs, in one breath
     this.words(this.last ? (met && done < n && this.last === info.say.gap[0] ? [...info.say.gap, info.say.nho].join(' ') : this.last)
       : m.state === 'xa' ? info.say.gap[0] : met ? (done >= n ? 'Xong việc rồi đấy.' : s.marks[`nho.${id}`] ? info.say.cho : info.say.nho) : m.state === 'nga' ? 'Để tôi nghỉ một đêm. Mai lại dậy.' : info.say.theo)
@@ -127,7 +127,7 @@ export class Talk {
     } else word = m.points > 0 ? `Học thêm: ${m.points} điểm` : 'Xem kỹ năng'
     if (this.main.n.hidden !== !word) this.main.n.hidden = !word
     if (word) { this.main.say(word); this.main.off(off) }
-    if (m.state === 'theo') { ORDERS.forEach((q, i) => this.orders.on[i](m.order === q.id)); this.orders.note(m.order === 'lam' ? info.craft.text : ORDERS.find(q => q.id === m.order)!.say) }
+    if (m.state === 'theo') { ORDERS.forEach((q, i) => this.orders.on[i](m.order === q.id)) }
     return true
   }
 

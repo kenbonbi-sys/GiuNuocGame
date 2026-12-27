@@ -3,11 +3,13 @@ import * as THREE from 'three'
 import { Geo } from '../../render/geo.ts'
 import { pal } from '../../render/palette.ts'
 import { Sight } from '../../render/sight.ts'
-import { clamp, smooth } from '../../core/math.ts'
+import { clamp, lerp, smooth } from '../../core/math.ts'
 import { makeHero, type AnyHero } from '../../models/hero.ts'
 import { bundleModel, villagerModel } from '../../models/world.ts'
 import type { Res as OldRes } from '../../core/types.ts'
-import { CHOP, NODE } from '../core/data.ts'
+import { CHOP, FOLK_BLOW, NODE } from '../core/data.ts'
+import { toolModel, type ToolName } from '../models/tools.ts'
+import { Life, stroke } from './life.ts'
 import { HEROES, WATER, type HeroId, type Mate, type Res, type Self, type World } from '../core/types.ts'
 import { heroModel } from '../models/heroes.ts'
 import { swingAt, type Swing } from '../models/figure.ts'
@@ -16,6 +18,8 @@ import { Pool, Pools, STILL, Walkers, later, type Beat } from './crowd.ts'
 const { sin, cos, max, min, abs, exp, PI } = Math
 /** goods for which there is no bundle of their own go on the shoulder as the nearest there is */
 const BUNDLE: Record<Exclude<Res, 'tien'>, OldRes> = { go: 'tre', tre: 'tre', rom: 'lua', lua: 'lua', da: 'da', dong: 'dong', sat: 'dong' }
+/** how far a bundle sinks when it is put down, so that it stands on the ground */
+const DOWN: Record<string, number> = { da: 0.27, tre: 1.02, lua: 0.62 }
 /** seconds between two blows at loose things, as in sim/me.ts; of a blow of a general; of his skill */
 const PLUCK = 0.3, BLOW = 0.45, SKILL = 0.95
 /** a general who fell: seconds until he lies, until he is lifted */
@@ -59,6 +63,10 @@ export class People {
   private me = new Walkers(2)
   private men = new Walkers(HEROES.length)
   private folk = new Walkers(256)
+  private folkLife = new Life(256)
+  private menLife = new Life(HEROES.length)
+  /** 1 while what he carries stands on the ground */
+  private low = new Float32Array(256)
   private pools: Pools<string>
   private pace = new Map<string, number>()
   private sw: Swing = { x: 0, y: 0, z: 0, push: 0 }
@@ -74,6 +82,7 @@ export class People {
       if (what === 'body') { const m = heroModel(id as HeroId); this.pace.set(id, m.body.pace); return new Pool(scene, m.body.geo, 1) }
       if (what === 'arm') return new Pool(scene, heroModel(id as HeroId).arm.geo, 1)
       if (what === 'folk') { const m = villagerModel(+id as 0 | 1 | 2 | 3); this.pace.set(k, m.pace); return new Pool(scene, m.geo, 16) }
+      if (what === 'tool') return new Pool(scene, toolModel(id as ToolName), 16)
       if (what === 'load') return new Pool(scene, bundleModel(id as OldRes), 16)
       return new Pool(scene, what === 'mat' ? matRoll() : stretcher(), 16)
     })
@@ -83,11 +92,12 @@ export class People {
     for (const id of HEROES) { this.pools.get(`body-${id}`); this.pools.get(`arm-${id}`); yield id }
     for (const v of [0, 1, 2, 3]) { this.pools.get(`folk-${v}`); yield v }
     for (const r of ['tre', 'da', 'dong', 'lua']) this.pools.get(`load-${r}`)
+    for (const t of ['riu', 'cuoc', 'liem', 'bua']) this.pools.get(`tool-${t}`)
     this.pools.get('mat-0'); this.pools.get('cang-0'); yield 'mang'
     this.hero.build(); yield 'thuLinh'
   }
 
-  clear() { this.me.forget(); this.men.forget(); this.folk.forget(); this.job[0] = this.job[1] = -1 }
+  clear() { this.me.forget(); this.men.forget(); this.folk.forget(); this.folkLife.forget(); this.menLife.forget(); this.job[0] = this.job[1] = -1 }
 
   /** `lead`: is the chieftain in the picture? Not in the title */
   sync(w: World, beat: Beat, dt: number, time: number, night: number, lead: boolean) {
@@ -166,21 +176,22 @@ export class People {
     const body = this.pools.get(`body-${m.id}`), arm = this.pools.get(`arm-${m.id}`), model = heroModel(m.id), flash = hurt < 0.09 ? 0.6 : 0
     if (m.state === 'nga') { this.fallen(m, q, i, body, arm, model.arm.pivot, dt, time, late); return }
     const phase = q.stride(i, late ? 0 : min(m.speed / 4.6, 1.8) * (this.pace.get(m.id) ?? 10), dt)
-    let up = 0, pitch = 0, roll = 0, sy = 1
+    const o = this.menLife.step(i, late ? 0 : m.speed, face, phase, i * 1.7, time, late ? 0 : dt, s.foes.n === 0 && s.phase !== 'thang')
+    let up = o.up, pitch = o.pitch, roll = o.roll, sy = o.sy
     const skill = m.skillT + late < SKILL, t = skill ? (m.skillT + late) / SKILL : (m.hitT + late) / BLOW
     // his great move: he leaps into it, and the weapon comes from high above
-    if (skill) { up = 0.55 * sin(min(1, t / 0.42) * PI); pitch = -0.16 * sin(min(1, t / 0.4) * PI) + 0.24 * smooth(0.3, 0.42, t) * (1 - smooth(0.6, 1, t)) }
-    else if (t < 1) pitch = (model.swing === 'ban' ? -0.07 : 0.17) * smooth(0.1, 0.4, t) * (1 - smooth(0.5, 1, t))
+    if (skill) { up = 0.7 * sin(min(1, t / 0.42) * PI); sy = 1 + 0.12 * sin(min(1, t / 0.42) * PI) - 0.2 * exp(-max(0, t - 0.42) * 14) * (t > 0.42 ? 1 : 0); pitch = -0.16 * sin(min(1, t / 0.4) * PI) + 0.24 * smooth(0.3, 0.42, t) * (1 - smooth(0.6, 1, t)) }
+    else if (t < 1) { const hit = smooth(0.24, 0.38, t) * (1 - smooth(0.55, 1, t)), back = smooth(0, 0.2, t) * (1 - smooth(0.24, 0.36, t)); pitch += model.swing === 'ban' ? -0.13 * hit : 0.3 * hit - 0.17 * back; sy += 0.06 * back - 0.09 * hit * (1 - smooth(0.4, 0.6, t)) }
     if (hurt < 0.5) { const k = exp(-hurt * 12); pitch -= 0.2 * k; sy -= 0.12 * k }
-    if (m.speed > 0.4) pitch += min(0.12, m.speed * 0.014)
-    else if (s.phase === 'thang') { up = abs(sin(time * 4.2 + i)) * 0.35 } else sy += 0.008 * sin(time * 1.9 + i * 2)
+    if (m.speed <= 0.4 && s.phase === 'thang') { const j = abs(sin(time * 4.2 + i)); up = j * 0.4; sy = 0.93 + 0.13 * j }
     swingAt(skill && model.swing === 'vung' ? 'chem' : model.swing, skill || t < 1 ? t : 9, this.sw)
     if (s.phase === 'thang' && t >= 1) this.sw.x = -2.2
-    if (!body.put(x, y + up, z, face, 1, sy, 1, flash, phase, STILL, 0, pitch, roll)) return
-    this.limb(arm, model.arm.pivot, x, y + up, z, face, pitch, roll, sy, phase, flash)
+    const wide = 1 + (1 - sy) * 0.5, f = face + (t < 1 ? 0 : o.yaw)
+    if (!body.put(x, y + up, z, f, wide, sy, wide, flash, phase, STILL, 0, pitch, roll)) return
+    this.limb(arm, model.arm.pivot, x, y + up, z, f, pitch, roll, sy, phase, flash)
     // by the side of the road he helps to bring them in
     let n = 0
-    for (let k = 0; k < s.bodies.length; k++) { const b = s.bodies[k]; if (b.by === 3 && abs(b.x - m.x) < 0.05 && abs(b.z - m.z) < 0.05) this.onShoulder(x, y, z, face, n++) }
+    for (let k = 0; k < s.bodies.length; k++) { const b = s.bodies[k]; if (b.by === 3 && abs(b.x - m.x) < 0.05 && abs(b.z - m.z) < 0.05) this.onShoulder(x, y + o.bob, z, f, n++) }
   }
   /** The weapon arm hangs on the body and goes with it. */
   private limb(arm: Pool, p: readonly number[], x: number, y: number, z: number, yaw: number, pitch: number, roll: number, sy: number, phase: number, flash: number) {
@@ -212,19 +223,54 @@ export class People {
   // ---------------------------------------------------------------- the villagers
 
   private village(w: World, beat: Beat, dt: number, time: number) {
-    const s = w.s, q = this.folk, glad = s.phase === 'thang'
+    const s = w.s, q = this.folk, glad = s.phase === 'thang', low = this.low
     for (let k = 0; k < s.folk.length; k++) {
-      const v = s.folk[k], i = v.id & 255
+      const v = s.folk[k], i = v.id & 255, kind = v.id & 3
       q.at(i, v.id, v.x, v.y, v.z, v.face, beat)
+      const work = v.state === 'lam'
+      // while he works what he has gathered stands on the ground beside him
+      low[i] += ((work ? 1 : 0) - low[i]) * (1 - exp(-9 * dt))
       // indoors
       if (v.state === 'tron' && v.t > 0.4) continue
-      const { x, y, z, face } = q, pool = this.pools.get(`folk-${v.id % 4}`), pace = this.pace.get(`folk-${v.id % 4}`)!, size = v.state === 'tron' ? 1 - smooth(0, 0.4, v.t) : 1
-      const work = v.state === 'lam', phase = q.stride(i, min(v.speed / 3, 2) * pace, dt), beatT = time * 5.4 + v.id
-      if (!pool.put(x, y + (glad ? abs(sin(time * 5 + v.id)) * 0.5 : 0), z, face, size, size, size, 0, phase, STILL, 0, work ? 0.12 + abs(sin(beatT)) * 0.32 : v.state === 'tron' && v.speed > 0.2 ? 0.2 : 0)) continue
+      const { x, y, z, face } = q, size = v.state === 'tron' ? 1 - smooth(0, 0.4, v.t) : 1, late = later(s), speed = late ? 0 : v.speed
+      if (!Sight.reaches(x, y, z, 3.4)) continue
+      const pool = this.pools.get(`folk-${kind}`), pace = this.pace.get(`folk-${kind}`)!, step = q.stride(i, min(speed / 3, 2) * pace, dt)
+      const o = this.folkLife.step(i, speed, face, step, v.id, time, late ? 0 : dt, v.state === 'ranh' && !glad)
+      let up = o.up, pitch = o.pitch, roll = o.roll, sy = o.sy, phase = step, tool: ToolName | null = null, turn = 0
+      if (glad) { const t = abs(sin(time * 5 + v.id)); up = t * 0.5; sy = 0.93 + 0.13 * t }
+      else if (v.state === 'tron' && speed > 0.2) pitch += 0.14
+      else if (work && !late) {
+        if (v.job === 'xac') { const t = min(1, v.t / 0.5); pitch = 0.75 * sin(t * PI); sy = 1 - 0.1 * sin(t * PI) }
+        else if (v.job === 'ruong') { const t = sin(time * 2.6 + v.id * 1.7); pitch = 0.42 + 0.13 * t; sy = 1 + 0.03 * t; tool = 'liem'; turn = 0.7 + 0.45 * t; phase = PI / 2 * t }
+        else {
+          const h = stroke((v.t % FOLK_BLOW) / FOLK_BLOW)
+          pitch = h.pitch; sy = h.sy; up = h.up; turn = h.tool; phase = -h.arm * (PI / 2)
+          tool = v.job === 'sua' ? 'bua' : this.toolFor(w, v.target)
+        }
+      }
+      const f = face + o.yaw, wide = size * (1 + (1 - sy) * 0.55)
+      if (!pool.put(x, y + up, z, f, wide, size * sy, wide, 0, phase, STILL, 0, pitch, roll)) continue
+      const small = kind === 3 ? 0.8 : 1
+      if (tool) {
+        // in the right fist, and it goes wherever the body goes
+        A.makeRotationFromEuler(E.set(pitch, f, roll, 'YXZ')).setPosition(x, y + up, z)
+        B.makeRotationFromEuler(E.set(turn, 0, 0.12, 'YXZ')).setPosition(-0.38 * small, 0.57 * small, (0.08 + 0.2 * sin(phase)) * small)
+        this.pools.get(`tool-${tool}`).copy(A.multiply(B).elements, 0, 0)
+      }
       if (!v.carry) continue
-      if (v.carry === 'xac') for (let n = 0; n < max(1, v.load); n++) this.onShoulder(x, y - 0.06, z, face, n)
-      else if (v.carry !== 'tien') this.pools.get(`load-${BUNDLE[v.carry]}`).put(x, y, z, face, 1, 1, 1, 0, v.id)
+      if (v.carry === 'xac') { for (let n = 0; n < max(1, v.load); n++) this.onShoulder(x, y - 0.06 - (1 - small) * 1.1 + o.bob, z, f, n); continue }
+      if (v.carry === 'tien') continue
+      const b = BUNDLE[v.carry], load = this.pools.get(`load-${b}`), d = b === 'dong' ? 0 : low[i], sn = sin(f), cs = cos(f)
+      // a basket on the back goes with the back; a pole lies on the shoulder beside the neck, whoever carries it
+      if (b === 'dong') { load.put(x, y + up, z, f, small, small * sy, small, 0, v.id, 0, 0, pitch, roll); continue }
+      const side = d * 0.6 + (kind === 3 ? 0.1 : 0.05), sink = lerp(kind === 3 ? -0.03 : 0.02, DOWN[b] * small, d)
+      load.put(x + side * cs, y + (up * 0.7 + o.bob) * (1 - d) - sink, z - side * sn, f, small, small, small, 0, v.id, 0, 0, o.sway * (1 - d) + 0.04 * (1 - d), roll * 0.5 * (1 - d))
     }
+  }
+  /** seen from what he works at */
+  private toolFor(w: World, id: number): ToolName | null {
+    for (const n of w.s.wilds) if (n.id === id) return n.kind === 'tranh' || n.kind === 'luaMa' ? 'liem' : n.kind === 'cay' || n.kind === 'lim' || n.kind === 'tre' ? 'riu' : n.kind === 'da' || n.kind === 'dong' || n.kind === 'sat' ? 'cuoc' : null
+    return null
   }
 }
 const A = new THREE.Matrix4(), B = new THREE.Matrix4(), E = new THREE.Euler()

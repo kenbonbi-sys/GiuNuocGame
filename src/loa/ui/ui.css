@@ -165,7 +165,7 @@
 .l-noi-ten { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 calc(10 * var(--u)) } .l-noi-ten b { font-weight: 900; font-size: calc(27 * var(--u)); line-height: 1.25 } .l-noi-ten span { color: var(--dim); font-size: var(--t13) }
 .loa .l-noi-loi { margin: calc(3 * var(--u)) 0 calc(10 * var(--u)); font-size: max(15px, calc(16.5 * var(--u))); line-height: 1.45; text-wrap: pretty } .l-noi-loi.vao { animation: l-len .3s var(--e-out) }
 .l-nho-viec { display: flex; align-items: center; gap: calc(11 * var(--u)); margin-bottom: calc(12 * var(--u)) } .l-nho-viec .ic { font-size: calc(36 * var(--u)) } .l-nho-viec > div { flex: 1 } .l-nho-viec div b { display: block; font-weight: 800; font-size: calc(17 * var(--u)); line-height: 1.4 } .l-nho-so { font-weight: 800; font-size: calc(20 * var(--u)); line-height: 1 } .l-nho-viec .l-thanh i { background: var(--la) } .l-nho-viec.nhan { animation: l-nhun .3s }
-.l-lenh { display: flex; flex-wrap: wrap; gap: calc(8 * var(--u)); margin-bottom: calc(12 * var(--u)) } .l-lenh-nut { position: relative; display: flex; align-items: center; gap: calc(6 * var(--u)); min-height: max(38px, calc(38 * var(--u))); padding: 0 calc(13 * var(--u)) calc(2 * var(--u)) calc(9 * var(--u)); font-weight: 800; font-size: max(14px, calc(16 * var(--u))) } .l-lenh-nut .ic { font-size: calc(23 * var(--u)) } .l-lenh-nut.chon { outline: calc(2.8 * var(--u)) solid var(--son) } .l-lenh-loi { flex-basis: 100%; font-size: var(--t13); color: var(--dim) }
+.l-noi[data-y='theo'] .l-lenh { margin-top: calc(12 * var(--u)) } .l-lenh { display: flex; flex-wrap: wrap; gap: calc(8 * var(--u)); margin-bottom: calc(12 * var(--u)) } .l-lenh-nut { position: relative; display: flex; align-items: center; gap: calc(6 * var(--u)); min-height: max(38px, calc(38 * var(--u))); padding: 0 calc(13 * var(--u)) calc(2 * var(--u)) calc(9 * var(--u)); font-weight: 800; font-size: max(14px, calc(16 * var(--u))) } .l-lenh-nut .ic { font-size: calc(23 * var(--u)) } .l-lenh-nut.chon { outline: calc(2.8 * var(--u)) solid var(--son) } .l-lenh-loi { flex-basis: 100%; font-size: var(--t13); color: var(--dim) }
 .l-noi-nut { display: flex; gap: calc(12 * var(--u)) }
 .l-nut-chu { position: relative; display: flex; align-items: center; justify-content: center; min-height: max(44px, calc(44 * var(--u))); padding: 0 calc(22 * var(--u)) calc(3 * var(--u)); font-weight: 800; font-size: max(16px, calc(18 * var(--u))); white-space: nowrap; transition: transform .14s var(--e-out) } .l-nut-chu.to { color: var(--giay-chu); min-width: calc(180 * var(--u)) } .l-nut-chu:hover { transform: translateY(-2px) } .l-nut-chu:active { transform: scale(.97) } .l-nut-chu.ngheo > span:not(.sk-bg) { opacity: .6 } .l-nut-chu.lac { animation: l-lac .4s }
 .loa:not(.tay) .l-nut-chu:not(.to):has(> .cap) { padding-left: calc(38 * var(--u)) } .l-nut-chu .cap { position: absolute; left: calc(-7 * var(--u)); top: calc(-9 * var(--u)) }
@@ -185,7 +185,7 @@
 .l-dang-noi .l-chieu { display: none }
 
 .l-an { position: absolute; right: calc(24 * var(--u) + var(--sr)); bottom: calc(24 * var(--u) + var(--sb)); width: calc(122 * var(--u)); height: calc(124 * var(--u)); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(2 * var(--u)); text-align: center; color: var(--giay-chu); rotate: -2deg; transition: transform .14s var(--e-out) }
-.l-an .ic { font-size: calc(52 * var(--u)) } .l-an .fd { max-width: calc(90 * var(--u)); font-weight: 900; font-size: calc(22 * var(--u)); line-height: 1.12 } .l-an .cap { position: absolute; left: calc(-7 * var(--u)); top: calc(-9 * var(--u)) }
+.l-an .ic { font-size: calc(52 * var(--u)) } .l-an .fd { white-space: pre-line; font-weight: 900; font-size: calc(22 * var(--u)); line-height: 1.12 } .l-an .cap { position: absolute; left: calc(-7 * var(--u)); top: calc(-9 * var(--u)) }
 .l-an:hover { transform: scale(1.05) } .l-an:active { transform: scale(.96) } .l-an.gap { animation: l-dap 1s infinite }
 
 /* ---------------------------------------------------------------- in the world */
@@ -272,7 +272,7 @@
 :is(.doc, .thap) .l-hang .l-the:has(.gia.nhieu) .l-the-anh { height: 30px } :is(.doc, .thap) .l-tab { min-width: 76px; height: 38px; font-size: 15px } :is(.doc, .thap) .l-dong-khay { min-width: 44px } :is(.doc, .thap) .l-nhom { margin-bottom: 7px }
 :is(.doc, .thap) .l-goi-y { font-size: 14px }
 :is(.doc, .thap) .l-trum .l-trum-ten b { font-size: 16px } :is(.doc, .thap) .l-trum .l-thanh { height: 7px }
-:is(.doc, .thap) .l-an { width: 80px; height: 80px } :is(.doc, .thap) .l-an .ic { font-size: 31px } :is(.doc, .thap) .l-an .fd { font-size: 15px; max-width: 70px }
+:is(.doc, .thap) .l-an { width: 80px; height: 80px } :is(.doc, .thap) .l-an .ic { font-size: 31px } :is(.doc, .thap) .l-an .fd { font-size: 15px }
 /* what lies open has the foot of the page for itself */
 :is(.doc, .thap, .tay):is(.l-dang-xay, .l-dang-noi) :is(.l-minh, .l-an, .l-chieu, .l-mach), :is(.doc, .thap, .tay).l-dang-xay .l-can { display: none !important }
 

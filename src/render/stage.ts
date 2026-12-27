@@ -290,8 +290,9 @@ export class Stage {
   /**
    * Every shader and every shape is handed to the graphics card before the game begins. What is left for later is left
    * for the moment it is first seen, and that moment then stands still for a tenth of a second or three.
+   * `slow`: one thing after the other with a breath in between, for when somebody is looking at the page meanwhile.
    */
-  async warm() {
+  async warm(slow = false) {
     const r = this.renderer, hidden: THREE.Object3D[] = [], was = Light.now, sun = U.uFront.value.clone()
     for (const s of [this.scene, this.fx]) s.traverse(o => { if (!o.visible) hidden.push(o) })
     const show = (v: boolean) => { for (const o of hidden) o.visible = v }
@@ -306,6 +307,8 @@ export class Stage {
     show(false)
     const ready = () => (r.info.programs as unknown as { isReady(): boolean }[]).every(p => p.isReady())
     for (const end = performance.now() + 9000; !ready() && performance.now() < end; ) await new Promise(done => setTimeout(done, 12))
+    performance.mark('bien dich nen')
+    if (slow) await this.singly()
     // some drivers finish the work only when a shader first draws into its real target
     for (const l of [0, 1, 2] as const) for (const s of [true, false]) {
       show(s)
@@ -316,6 +319,32 @@ export class Stage {
     await this.drawn()
     U.uFront.value.copy(sun); Light.set(was)
     r.setRenderTarget(null); r.setClearColor(0x000000, 0); r.clear(true, false, false)
+  }
+
+  /**
+   * On Windows a shader that paints into two pictures at once is built a second time when it first does so, and never two
+   * at a time. Here every such first time gets a frame of its own, so that the page can still answer in between.
+   */
+  private async singly() {
+    const r = this.renderer, all: [THREE.Object3D, boolean][] = [], done = new Set<unknown>(), one: THREE.Mesh[] = []
+    this.scene.traverse(o => { all.push([o, o.visible]); const m = o as THREE.InstancedMesh; if (m.isMesh && (!m.isInstancedMesh || m.count > 0)) one.push(m) })
+    for (const [o] of all) o.visible = !(o as THREE.Mesh).isMesh
+    // what the shaders read has to be there, or the card refuses to draw at all
+    for (const t of [this.rtS, this.rtM, this.rtG]) { r.setRenderTarget(t); r.clear(true, true, false) }
+    for (const l of [0, 1, 2] as const) {
+      Light.set(l)
+      for (const m of one) {
+        const k = (r.properties.get(m.material as THREE.Material) as { programs?: Map<string, unknown> }).programs
+        const key = `${l} ${(m.material as THREE.Material).uuid} ${(m as unknown as THREE.InstancedMesh).isInstancedMesh ?? false}`
+        if (!k || done.has(key)) continue
+        done.add(key)
+        m.visible = true
+        r.setRenderTarget(this.rtG); r.render(this.scene, this.camera)
+        m.visible = false
+        await this.drawn()
+      }
+    }
+    for (const [o, v] of all) o.visible = v
   }
 
   /** Waits until the card has really finished all it was given: a shader it is still building would otherwise hold up the game later. */

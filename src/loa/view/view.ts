@@ -13,6 +13,7 @@ import { Beat, Cover, Crowd } from './crowd.ts'
 import { People } from './people.ts'
 import { Wilds } from './wilds.ts'
 import { Works } from './works.ts'
+import { Fires } from '../fx/blaze.ts'
 import type { Shot, ViewApi } from './types.ts'
 
 const { sin, cos, max, min, hypot, atan2 } = Math
@@ -84,6 +85,8 @@ export class View implements ViewApi {
     this.built(true)
   }
 
+  /** the title begins where the picture was taken that stands in for it while the game gets ready */
+  begin() { this.time = 0; this.setShot('tua', true) }
   setShot(shot: Shot, snap = false) {
     if (shot !== this.shot) { this.shot = shot; this.shotT = 0 }
     if (snap) { this.people.track(this.w, this.beat); this.aim(0, true) }
@@ -142,6 +145,7 @@ export class View implements ViewApi {
     const p = this.shot === 'choi' ? this.plan : null
     ground.plan(p, p && !p.from ? w.grid.cover(p.kind, p.x, p.z, p.turn).cells : p ? this.works.line(w, p) : null)
 
+    Fires.begin()
     this.works.opened = this.opened
     this.works.sync(w, dt, this.time, p)
     this.wilds.sync(w, dt, this.time, ax, az, rig.dist)

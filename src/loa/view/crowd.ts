@@ -6,6 +6,7 @@
  * too; `Beat` tells how far the picture stands between two steps of the rules, which come only thirty times a second.
  */
 import * as THREE from 'three'
+import { Fires } from '../fx/blaze.ts'
 import { LITE, addInstanceAttr, uber, type UberMaterial, type Who } from '../../render/uber.ts'
 import { Sight } from '../../render/sight.ts'
 import { weld } from '../../render/weld.ts'
@@ -67,6 +68,8 @@ export class Pool {
   private veil: Pool | null = null
   private idea: Pool | null = null
   private gauze = false
+  /** the fires that burn on it: place in it and height, four numbers each */
+  private fires: readonly number[] | null = null
 
   /** `like`: the same shape once more in the thin coat, see `thin` */
   constructor(scene: THREE.Object3D, geo: THREE.BufferGeometry, cap = 8, o: PoolOpts = {}, like?: Pool) {
@@ -76,9 +79,11 @@ export class Pool {
       for (const k in from.attributes) if (k !== 'iA') g.setAttribute(k, from.attributes[k])
       g.setIndex(from.index)
       this.reach = like.reach; this.shade = like.shade; this.gauze = true
+      if (!o.noShade) this.fires = like.fires
       this.mesh = this.make(g)
       return
     }
+    this.fires = geo.userData.fires ?? null
     const p = geo.attributes.position; let far = 0
     for (let i = 0; i < p.count; i++) far = max(far, p.getX(i) ** 2 + p.getY(i) ** 2 + p.getZ(i) ** 2)
     this.reach = sqrt(far) + 0.3
@@ -140,6 +145,8 @@ export class Pool {
     e[i + 12] = x; e[i + 13] = y; e[i + 14] = z
     a[j] = flash; a[j + 1] = phase; a[j + 2] = pace; a[j + 3] = gone
     this.n++
+    const f = this.fires
+    if (f && gone < 0.5) for (let k = 0; k < f.length; k += 4) Fires.add(x + f[k] * e[i] + f[k + 1] * e[i + 4] + f[k + 2] * e[i + 8], y + f[k] * e[i + 1] + f[k + 1] * e[i + 5] + f[k + 2] * e[i + 9], z + f[k] * e[i + 2] + f[k + 1] * e[i + 6] + f[k + 2] * e[i + 10], f[k + 3] * sy, phase + k)
     return true
   }
 

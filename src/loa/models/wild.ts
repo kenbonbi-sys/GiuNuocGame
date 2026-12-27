@@ -394,12 +394,10 @@ export function wildStump(kind: NodeKind): BufferGeometry | null {
 export type Prop = 'thuyenGiac' | 'ai' | 'trai' | 'xeXac' | 'bia' | 'coc' | 'nam' | 'hoa' | 'lau' | 'sen' | 'buiCay' | 'cayDo' | 'daRong' | 'diaPhuong' | 'cocMoc' | 'thungTen'
 interface Made { g: Geo; height: number; lamps?: V3[] }
 
-/** Tongues of fire over a heap of logs or in a bowl; `r` the width of the fire. Each is a drop drawn out upward, licking to its own time. */
+/** A fire over a heap of logs or in a bowl; `r` its width. It is drawn by fx/blaze.ts, here are only its coals. */
 function flames(g: Geo, p: V3, r: number, n = 4) {
-  for (let i = 0; i < n; i++) {
-    const a = i * 2.1 + 0.4, k = i ? 0.62 : 1, q = add(p, polar(i ? r * 0.55 : 0, a)), h = r * 2.5 * k, w = r * 0.62 * k
-    g.lathe([[w * 0.6, 0], [w, h * 0.2], [w * 0.62, h * 0.52], [0.001, h]], 5, 'lua', { p: q, r: [0, i, i ? 0.12 : 0], flat: false, anim: (_x, y) => { const t = Math.max(0, (y - p[1]) / h); return [0.34 * t * t * r, 0.1 * t * r, 0.22 * t * t * r, i * 1.7 - t * 1.5] } })
-  }
+  g.fire(p, r * 2.1)
+  for (let i = 0; i < n; i++) g.ball(r * (0.16 + (i % 2) * 0.05), 0, i % 2 ? 'lua' : 'muc', { p: add(p, polar(i ? r * 0.42 : 0, i * 2.1 + 0.4)), r: [i, i, 0], line: 0 })
 }
 /** A narrow war banner hung from a crossbar: cloth, border, tails. Faces +z from the pole at `p`, `h` high. */
 function banner(g: Geo, p: V3, h: number, w: number, drop: number, c: PalName, edge: PalName, tip: PalName, o: { ph?: number; mark?: PalName; ragged?: boolean; yaw?: number; pole?: PalName } = {}) {

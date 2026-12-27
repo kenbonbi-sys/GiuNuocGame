@@ -232,7 +232,7 @@ export class Game implements Host {
   /** nothing in hand, no board open, no clock out of step */
   private forget() { this.plans = null; this.house.id = -1; this.guest = null; this.endT = -1; this.slow = this.stop = 0; this.pace = 1; this.owed = 0 }
 
-  start() { const sim = this.fresh ?? this.newLand(); this.fresh = null; this.play(sim) }
+  start() { if (this.later(() => this.start())) return; const sim = this.fresh ?? this.newLand(); this.fresh = null; this.play(sim) }
   /** a land for the next beginner, made while the title comes up: the first button then answers at once */
   private fresh: Sim | null = null
   private newLand() { return new Sim((Date.now() % 9973) + 1) }
@@ -246,7 +246,7 @@ export class Game implements Host {
 
   private read(): Saved | null { return store.get<Saved>('ban-luu') }
   saved() { const v = this.read(); return v ? { day: v.day } : null }
-  resume() { const v = this.read(); if (v) this.restore(v) }
+  resume() { if (this.later(() => this.resume())) return; const v = this.read(); if (v) this.restore(v) }
   retry() { if (this.sim instanceof Far) this.coop.beg(); else if (this.morning) this.restore(this.morning) }
   private restore(v: Saved) {
     let sim: Sim
@@ -307,11 +307,13 @@ export class Game implements Host {
 
   // ---- a friend
 
-  room() { const c = this.coop; return Object.assign(this.shown, c.view, { turn: c.turn, able: Coop.able, invited: !!Coop.asked && c.view.state !== 'cung' }) }
+  room() { const c = this.coop; return Object.assign(this.shown, c.view, { ...(this.wish ? { state: this.wish, guest: this.wish === 'vao' } : {}), turn: c.turn, able: Coop.able, invited: !!Coop.asked && c.view.state !== 'cung' }) }
   private shown = {} as ReturnType<Host['room']>
-  invite() { this.coop.open(); this.behind() }
-  enter() { this.coop.enter(Coop.asked) }
-  leave() { const far = this.sim instanceof Far; this.coop.close(); if (far) this.title() }
+  invite() { if (this.later(() => { this.wish = ''; this.invite() }, false)) { this.wish = 'mo'; this.coop.turn++; return } this.coop.open(); this.behind() }
+  enter() { if (this.later(() => { this.wish = ''; this.enter() }, false)) { this.wish = 'vao'; this.coop.turn++; return } this.coop.enter(Coop.asked) }
+  /** a room asked for before everything was ready */
+  private wish: '' | 'mo' | 'vao' = ''
+  leave() { if (this.wish) { this.wish = ''; this.after = []; this.coop.turn++ } const far = this.sim instanceof Far; this.coop.close(); if (far) this.title() }
 
   /** While a friend is in the game it goes on even when this page is not looked at. A page out of sight gets no frames, but a worker still keeps time. */
   private clock: Worker | null = null
@@ -564,54 +566,74 @@ export class Game implements Host {
     if (this.plans && h.down > 0) this.plans = null
   }
 
-  /** Everything that takes time is done here, behind the waiting page, so that nothing has to be made while somebody is playing. */
+  /**
+   * Everything that takes time is done here, so that nothing has to be made while somebody is playing. The title is up
+   * already, over a still picture of the citadel; whoever presses a button that needs the game waits for the rest.
+   */
   async ready(breathe: () => Promise<unknown>, period: number) {
     this.pacer.period = period
+    this.ui.warm()
     this.sound.prepare()
     for (const _ of this.view.build()) await breathe()
-    this.ui.warm()
-    await breathe()
-    await this.view.stage.warm()
+    performance.mark('hinh')
+    await this.view.stage.warm(true)
+    performance.mark('bien dich')
     await this.rehearse(breathe)
+    this.view.begin()
+    this.frame(0.016)
+    this.busy = false
+    for (const f of this.after.splice(0)) f()
+  }
+  /** not everything is ready yet; what is to be done as soon as it is; somebody waits for it */
+  busy = true
+  private after: (() => void)[] = []
+  private hurry = false
+  /** called when somebody has to wait, to say so */
+  waits = () => {}
+  /** true when it has to wait. The last wish counts, one cannot start two games */
+  private later(f: () => void, wait = true) {
+    if (!this.busy) return false
+    this.after = [f]
+    if (wait) { this.hurry = true; this.waits() }
+    return true
   }
 
   /**
-   * A few moments of day, dusk and night, played behind the waiting page. Browser and card get their own drawing of a
+   * A few moments of day, dusk and night, played behind the still picture. Browser and card get their own drawing of a
    * thing ready the first time they see it, and stand still while they do; better here than in the first fight.
+   * The page itself knows nothing of it.
    */
   private async rehearse(breathe: () => Promise<unknown>) {
-    const until = performance.now() + 5500
+    const { view } = this, sim = sampleCity(8, 7), { s, w } = sim, h = s.self, over = performance.now() + 5500
+    // whoever waits is let in as soon as he has seen a little of everything
     const run = async (n: number, dt: number) => {
-      for (let i = 0; i < n && performance.now() < until; i++) {
-        this.frame(dt)
+      for (let i = 0; i < n && performance.now() < over && !(this.hurry && i > 1); i++) {
+        for (let k = Math.round(dt / STEP) || 1; k > 0; k--) sim.step(STEP)
+        for (const e of sim.drain()) view.on(e)
+        view.update(dt)
         await new Promise<void>(r => { requestAnimationFrame(() => r()); setTimeout(r, 120) })
       }
     }
-    store.deaf = true
-    try {
-      await run(2, 0.02)
-      this.startAt(8); await breathe()
-      const { s, w } = this.sim, h = s.self
-      await run(4, 0.05)
-      this.choose('choiNo'); await run(2, 0.05); this.choose(null)
-      this.open(s.works[0].id); await run(2, 0.05); this.open(-1)
-      this.talk('caoLo'); await run(2, 0.05); this.talk(null)
-      this.sim.horn(); await run(6, 0.05)
-      // some of everybody before the gate, the three generals among them, and one of every kind lying down
-      for (const [i, k] of (['bo', 'cung', 'ky', 'khien', 'xe', 'nem', 'phap', 'toaDo', 'oMaNhi', 'thoatHoan'] as const).entries()) { w.army.spawn(k, isBoss(k) ? 1 : 6, h.x - 12 + i * 2.6, h.z + 9, 2); w.dead.fall(k, h.x - 12 + i * 2.6, h.z + 6, 0) }
-      w.army.blast(h.x, h.z + 9, 6, 60, 'phao', true, 1)
-      await run(26, 0.07)
-      s.phase = 'chieu'; s.t = 0; s.left = 9; w.say({ t: 'pha', phase: 'chieu', day: s.day }); await run(4, 0.07)
-      s.phase = 'dem'; s.t = 0; s.left = 40; w.say({ t: 'pha', phase: 'dem', day: s.day })
-      for (const [i, k] of (['xac', 'xacKy', 'xacGiap', 'xacKhong'] as const).entries()) w.army.spawn(k, k === 'xacKhong' ? 1 : 6, h.x - 6 + i * 4, h.z + 10, 2)
-      await run(14, 0.1)
-      // the wave of night has gone over the edge of the land, and later that of the day: the light is worked out in another way before and after
-      s.t = 4.4; await run(8, 0.1)
-      s.phase = 'rangDong'; s.t = 0; s.left = 6; w.army.rout('chay'); w.say({ t: 'pha', phase: 'rangDong', day: s.day }); await run(6, 0.1)
-      s.t = 4.6; await run(4, 0.1)
-      for (const q of ['cay', 'tuong', 'dung'] as const) { this.show(q); await run(1, 0.02) }
-    } finally { this.toTitle(); store.deaf = false }
-    await run(2, 0.02)
+    await breathe()
+    s.left = s.length = 150; s.marks.lite = this.phone ? 1 : 0
+    view.reset(w); view.setShot('choi', true)
+    await run(4, 0.05)
+    view.plan = { kind: 'choiNo', turn: 0, x: h.x + 6, z: h.z + 4, ok: true, from: null, n: 1 }; await run(2, 0.05); view.plan = null
+    view.opened = s.works[0].id; await run(2, 0.05); view.opened = -1
+    sim.horn(); await run(6, 0.05)
+    // some of everybody before the gate, the three generals among them, and one of every kind lying down
+    for (const [i, k] of (['bo', 'cung', 'ky', 'khien', 'xe', 'nem', 'phap', 'toaDo', 'oMaNhi', 'thoatHoan'] as const).entries()) { w.army.spawn(k, isBoss(k) ? 1 : 6, h.x - 12 + i * 2.6, h.z + 9, 2); w.dead.fall(k, h.x - 12 + i * 2.6, h.z + 6, 0) }
+    w.army.blast(h.x, h.z + 9, 6, 60, 'phao', true, 1)
+    await run(26, 0.07)
+    s.phase = 'chieu'; s.t = 0; s.left = 9; w.say({ t: 'pha', phase: 'chieu', day: s.day }); await run(4, 0.07)
+    s.phase = 'dem'; s.t = 0; s.left = 40; w.say({ t: 'pha', phase: 'dem', day: s.day })
+    for (const [i, k] of (['xac', 'xacKy', 'xacGiap', 'xacKhong'] as const).entries()) w.army.spawn(k, k === 'xacKhong' ? 1 : 6, h.x - 6 + i * 4, h.z + 10, 2)
+    await run(14, 0.1)
+    // the wave of night has gone over the edge of the land, and later that of the day: the light is worked out in another way before and after
+    s.t = 4.4; await run(8, 0.1)
+    s.phase = 'rangDong'; s.t = 0; s.left = 6; w.army.rout('chay'); w.say({ t: 'pha', phase: 'rangDong', day: s.day }); await run(6, 0.1)
+    s.t = 4.6; await run(4, 0.1)
+    view.reset(this.sim.w)
   }
 
   run() {
@@ -621,8 +643,10 @@ export class Game implements Host {
       const dt = this.last ? clamp((now - this.last) / 1000, 0, 0.1) : 0.016
       this.gap = this.last ? now - this.last : 16
       this.last = now
-      this.frame(dt)
+      // until all is ready only the page lives
+      if (this.busy) this.ui.update(dt); else this.frame(dt)
     }
     requestAnimationFrame(loop)
   }
+
 }

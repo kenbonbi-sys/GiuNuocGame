@@ -16,7 +16,7 @@ import { Ground, sunSpan } from '../src/loa/view/ground.ts'
 import { makeLand } from '../src/loa/sim/land.ts'
 import { WORK, WORK_ORDER } from '../src/loa/core/data.ts'
 import type { Level, Work, WorkKind } from '../src/loa/core/types.ts'
-import { PYRE, gateDoor, mayDaParts, pyreFire, ruin, wall, workModel } from '../src/loa/models/town.ts'
+import { gateDoor, mayDaParts, ruin, wall, workModel } from '../src/loa/models/town.ts'
 
 type Kind = Exclude<WorkKind, 'luy'>
 const KINDS: Kind[] = ['loi', ...WORK_ORDER.filter((k): k is Kind => k !== 'luy')]
@@ -102,7 +102,7 @@ function ruins(n = 0) { clear(); night(n); (['luy', ...KINDS] as WorkKind[]).for
 /** The beam of the stone thrower on its way, five moments. */
 function throwing(level: 1 | 2 | 3 = 1) { clear(); night(0); const p = mayDaParts(level); for (let i = 0; i < 5; i++) { const x = (i - 2) * 6.4, y = land.y(x, 0), q = i / 4; add(workModel('mayDa', level).base, x, y, 0, 0); add(p.frame.geo, x, y + p.frame.pivot[1], 0, 0.5); const b = turn(x, 0, 0.5, p.beam.pivot); add(p.beam.geo, b[0], y + p.frame.pivot[1] + b[1], b[2], 0.5, q * p.thrown) } show(); cam(0, 0, 40, 0.5, 0, 2) }
 /** The pyre with its fire grown, which the view adds. */
-function burning(n = 0) { clear(); night(n); for (const l of [1, 2, 3] as const) { put('thieu', l, (l - 2) * 8, 0); add(pyreFire(), (l - 2) * 8, land.y((l - 2) * 8, 0) + PYRE[l - 1], 0, 0) } show(); cam(0, 0, 34, 0.7) }
+function burning(n = 0) { clear(); night(n); for (const l of [1, 2, 3] as const) { put('thieu', l, (l - 2) * 8, 0); } show(); cam(0, 0, 34, 0.7) }
 
 // ---- contact sheets
 let after: (() => void)[] = []

@@ -8,8 +8,9 @@ import { clamp, damp, smooth } from '../../core/math.ts'
 import { WORK } from '../core/data.ts'
 import { CELL, N, type Level, type Plan, type Work, type WorkKind, type World } from '../core/types.ts'
 import type { BuildingModel } from '../models/types.ts'
-import { PYRE, gateDoor, mayDaParts, pyreFire, ruin, wall, workModel } from '../models/town.ts'
+import { PYRE, gateDoor, mayDaParts, PYRE_FIRE, ruin, wall, workModel } from '../models/town.ts'
 import { cellLine } from '../sim/town.ts'
+import { Fires } from '../fx/blaze.ts'
 import { Cover, Pool, Pools, later, lay, uThought } from './crowd.ts'
 
 const { sin, cos, max, min, PI } = Math
@@ -45,7 +46,6 @@ export class Works {
   private late = 0
   /** how the pyres burn: more after each body */
   private heat = 0.3
-  private blaze: Pool | null = null
   /** the line of cells being drawn */
   private cells: number[] = []
   private cellsOf = -1
@@ -75,9 +75,7 @@ export class Works {
     for (const l of [1, 2, 3]) { this.pools.get(`post-${l}`); this.pools.get(`arm-${l}`); this.pools.get(`leaf-${l}`); yield 'luy' + l }
     for (const q of ['post-1', 'arm-1', 'leaf-1']) this.pools.get(q).thought()
     this.pools.get('post-1').thought().rehearse()
-    this.flames(); yield 'lua'
   }
-  private flames() { return (this.blaze ??= new Pool(this.scene, pyreFire(), 8, { noShade: true })) }
 
   clear() { this.mark = -1; this.known.clear(); this.seen.length = 0; this.heat = 0.3; this.cellsOf = -1 }
 
@@ -140,13 +138,13 @@ export class Works {
 
   sync(w: World, dt: number, time: number, plan: Plan | null) {
     const p = this.pools
-    p.begin(); this.blaze?.begin()
+    p.begin()
     this.late = later(w.s)
     this.heat = damp(this.heat, w.s.phase === 'chieu' ? 0.5 : 0.3, 0.25, dt)
     if ((this.look -= dt) <= 0) { this.look = 0.15; for (const q of this.seen) if (q.b.kind === 'cong' && !q.b.ruined) q.want = this.friends(w, q.b) ? 1 : 0 }
     for (let i = 0; i < this.seen.length; i++) { const q = this.seen[i]; if (q.parts) this.wall(q, time); else this.house(w, q, dt, time) }
     if (plan) this.ghost(w, plan, time)
-    p.end(); this.blaze?.end()
+    p.end()
   }
 
   /** a friend at the gate, and no foe */
@@ -207,10 +205,10 @@ export class Works {
       leaf.put(b.x + d.span * cs, y, b.z - d.span * sn, yaw + PI - a, 1, up, 1, f, b.id, 0, 0, shake)
     } else if (k === 'thieu') {
       const h = this.heat * (1 + 0.05 * sin(time * 8 + b.id)) * up
-      this.flames().put(b.x, y + PYRE[three(l) - 1] - 0.15, b.z, yaw, h * 0.92, h, h * 0.92, 0, b.id)
+      for (const [x, z, s] of PYRE_FIRE) Fires.add(b.x + x * cs + z * sn, y + PYRE[three(l) - 1] - 0.15, b.z - x * sn + z * cs, s * h, b.id + x)
     } else if (k === 'hoDau' && b.t > 0) {
       const h = min(1, b.t) * (1 + 0.06 * sin(time * 9 + b.id))
-      this.flames().put(b.x, y + 0.1, b.z, time * 0.05, h * 1.35, h, h * 1.35, 0, b.id)
+      for (const [x, z, s] of PYRE_FIRE) Fires.add(b.x + x * 1.35, y + 0.1, b.z + z * 1.35, s * h, b.id + x)
     }
   }
 

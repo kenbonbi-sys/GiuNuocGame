@@ -261,7 +261,7 @@ export class LoaUi implements UiPart {
     const q = this.horn, what = away ? '' : s.phase === 'sang' && (s.marks.firstDay || (s.self.tool > 0 && s.open.length > 1)) ? 'tuVa' : s.phase === 'chieu' ? 'trang' : ''
     if (q.n.hidden !== !what) q.n.hidden = !what
     if (!what) return
-    if (q.what !== what) { q.what = what; q.art.innerHTML = icon(what as IconName); q.say(what === 'tuVa' ? 'Thổi tù và' : 'Vào đêm'); q.n.setAttribute('aria-label', what === 'tuVa' ? 'Thổi tù và' : 'Vào đêm') }
+    if (q.what !== what) { q.what = what; q.art.innerHTML = icon(what as IconName); q.say(what === 'tuVa' ? 'Thổi\ntù và' : 'Vào\nđêm'); q.n.setAttribute('aria-label', what === 'tuVa' ? 'Thổi tù và' : 'Vào đêm') }
     q.hurry(s.left < 10)
   }
 

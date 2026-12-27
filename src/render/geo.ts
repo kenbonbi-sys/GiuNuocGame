@@ -33,6 +33,7 @@ export class Geo {
   private ani: number[] = []
   private lin: number[] = []
   private stack: THREE.Matrix4[] = [new THREE.Matrix4()]
+  private fires: number[] = []
 
   get m() { return this.stack[this.stack.length - 1] }
   /** Run `f` with an extra transform. */
@@ -45,6 +46,9 @@ export class Geo {
     this.stack.pop()
     return this
   }
+
+  /** A fire burns here, `k` tall. It is no shape: whoever draws the finished thing finds the places in `userData.fires`, four numbers each. */
+  fire(p: V3, k: number) { tmpV.set(...p).applyMatrix4(this.m); this.fires.push(tmpV.x, tmpV.y, tmpV.z, k * this.m.getMaxScaleOnAxis()); return this }
 
   /** Add any three.js geometry. It is consumed (disposed). */
   add(geo: THREE.BufferGeometry, color: PalName, o: PartOpts = {}) {
@@ -156,6 +160,7 @@ export class Geo {
 
   build() {
     const g = new THREE.BufferGeometry()
+    if (this.fires.length) g.userData.fires = this.fires
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3))
     g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3))
     g.setAttribute('aPal', new THREE.Float32BufferAttribute(this.pal, 1))

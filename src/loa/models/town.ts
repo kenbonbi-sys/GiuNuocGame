@@ -32,6 +32,8 @@ const four = (f: (sx: number, sz: number) => void) => { for (const sx of [-1, 1]
 function moved(geo: BufferGeometry, p: V3, yaw = 0, s: V3 | number = 1) {
   const m = new THREE.Matrix4().compose(new THREE.Vector3(...p), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw), typeof s === 'number' ? new THREE.Vector3(s, s, s) : new THREE.Vector3(...s))
   geo.applyMatrix4(m)
+  const f = geo.userData.fires as number[] | undefined
+  if (f) geo.userData.fires = f.flatMap((_, i) => { if (i % 4) return []; const q = new THREE.Vector3(f[i], f[i + 1], f[i + 2]).applyMatrix4(m); return [q.x, q.y, q.z, f[i + 3] * m.getMaxScaleOnAxis()] })
   const a = geo.attributes.aAnim, l = new THREE.Matrix3().setFromMatrix4(m), v = new THREE.Vector3()
   for (let i = 0; i < a.count; i++) { v.set(a.getX(i), a.getY(i), a.getZ(i)).applyMatrix3(l); a.setXYZ(i, v.x, v.y, v.z) }
   return geo
@@ -44,6 +46,8 @@ function join(...all: BufferGeometry[]): BufferGeometry {
     for (const g of all) { a.set(g.attributes[k].array as Float32Array, o); o += g.attributes[k].array.length }
     out.setAttribute(k, new THREE.BufferAttribute(a, size))
   }
+  const f = all.flatMap(g => (g.userData.fires as number[] | undefined) ?? [])
+  if (f.length) out.userData.fires = f
   for (const g of all) g.dispose()
   out.computeBoundingSphere()
   return out
@@ -80,13 +84,10 @@ function terrace(g: Geo, w: number, d: number, y0: number, y1: number, z: number
 function steps(g: Geo, x: number, z: number, w: number, n: number, y1: number, run: number, c: PalName, c2: PalName, y0 = 0) {
   for (let i = 0; i < n; i++) { const h = lerp(y0, y1, (n - i) / (n + 1)); g.box(w, h + 0.3, run, i % 2 ? c2 : c, { p: [x, h / 2 - 0.15, z + (i + 0.5) * run] }) }
 }
-/** Tongues of fire standing at p, k tall. */
+/** A fire at p, k tall: the fire itself is drawn by fx/blaze.ts, here lie only the coals it feeds on. */
 export function flame(g: Geo, p: V3, k: number, n = 5, ph = 0) {
-  for (let i = 0; i < n; i++) {
-    const heart = i === n - 1 && n > 3, a = heart ? 0.2 : i * 2.4 + ph, d = heart ? 0.2 * k : i ? 0.36 * k * Math.sqrt(i / n) : 0, h = k * (heart ? 0.42 : i ? 0.82 - 0.34 * (i / n) : 1.15), foot = add(p, polar(d, a))
-    const anim: Sway = (_x, y) => { const t = Math.max(0, (y - p[1]) / k); return [0.15 * k * t, 0.07 * k * t, 0.12 * k * t, i * 1.9 + ph] }
-    g.lathe([[0.1 * k, 0], [0.22 * k, h * 0.24], [0.13 * k, h * 0.6], [0.001, h]], 5, heart ? 'den' : 'lua', { p: foot, anim, line: 0 })
-  }
+  g.fire(p, k)
+  for (let i = 0; i < n; i++) g.ball(k * (0.07 + (i % 3) * 0.02), 0, i % 2 ? 'lua' : 'muc', { p: add(p, polar(i ? 0.2 * k : 0, i * 2.4 + ph, 0.02)), r: [i, i * 2, 0], line: 0 })
 }
 /** Torch on a pole, its light noted down. */
 function torch(g: Geo, lamps: V3[] | null, p: V3, h: number, c: PalName = 'goSam', bowl: PalName = 'dong') {
@@ -680,9 +681,8 @@ const FORGE = (l: L3) => again('loDuc', l, [1.1, 1.06, 1.04][l - 1], { y: 0.08, 
 
 /** Height of the bed the dead are laid on. */
 export const PYRE = [1.1, 1.5, 1.85]
-/** The fire of the pyre at its height, standing on the bed. The view lets it grow with what has been brought. */
-export function pyreFire(): BufferGeometry { return (fire ??= (() => { const g = new Geo(); for (const [x, z, k] of [[0, 0, 1.7], [-0.62, 0.2, 1.15], [0.6, -0.15, 1.2]]) flame(g, [x, 0, z], k, 5, x * 3); return g.build() })()) }
-let fire: BufferGeometry | null = null
+/** The fires of the pyre, standing on the bed. The view lets them grow with what has been brought. */
+export const PYRE_FIRE: readonly (readonly [number, number, number])[] = [[0, 0, 1.7], [-0.62, 0.2, 1.15], [0.6, -0.15, 1.2]]
 /** Plain, clean and square: they were enemies, and they are sent off as the dead should be. */
 function thieu(l: L3): BuildingModel {
   const g = new Geo(), lamps: V3[] = [], top = PYRE[l - 1], y0 = [0.22, 0.5, 0.85][l - 1]

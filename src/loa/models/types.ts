@@ -21,7 +21,8 @@ export interface HeroModel {
 }
 
 /** A foe drawn by the hundred: one shape near, a much lighter one far away, and one lying where it fell. Triangles: near <= 700, far <= 90, fallen <= 220. */
-export interface FoeModel extends SwarmModel { far: THREE.BufferGeometry; fallen: THREE.BufferGeometry }
+/** `arm`: the right arm with what it holds, made round the shoulder at `pivot`; it is missing from `geo` */
+export interface FoeModel extends SwarmModel { arm: { geo: THREE.BufferGeometry; pivot: V3 } | null; far: THREE.BufferGeometry; fallen: THREE.BufferGeometry }
 
 /** What a general of the enemy is doing, for his puppet. */
 export interface BossPose { x: number; y: number; z: number; face: number; speed: number; hp: number; maxHp: number; hurtT: number; hitT: number; age: number; act: string; actT: number }

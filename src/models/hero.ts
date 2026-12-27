@@ -12,7 +12,8 @@ import type { Hero, Weapon } from '../core/types.ts'
 import type { HeroPuppet } from './types.ts'
 import { TAU, clamp, damp, lerp, smooth, wrapAngle } from '../core/math.ts'
 import { Pose, aim, elbow, key, type Track } from './boss/kit.ts'
-import { BONE, JOINT, flap, foot, foreArm, head, hips, shin, thigh, torso, upperArm } from './hero/figure.ts'
+import { BONE, JOINT, flap, foot, foreArm, head, hips, shin, thigh, torso, upperArm, type Rank } from './hero/figure.ts'
+import { pal } from '../render/palette.ts'
 import { Cloak, Feathers, type Fall } from './hero/soft.ts'
 import { ARMS, EMPTY, axe, axeIron, axeStone, type Arm, type Hold } from './hero/arms.ts'
 import { Horse, SADDLE, STIRRUP } from './hero/horse.ts'
@@ -35,6 +36,8 @@ export interface AnyHero extends Omit<Hero, 'weapon'> {
   pluck?: boolean
   /** a dash is a leap on his own feet, not a ride on the iron horse */
   onFoot?: boolean
+  /** what he wears, 1 a loincloth .. 5 all of it; left out, all */
+  rank?: Rank
 }
 export interface AnyHeroPuppet extends Omit<HeroPuppet, 'update'> { update(dt: number, h: AnyHero, night: number): void }
 
@@ -75,12 +78,20 @@ const SWEEP = { turn: [[0, -0.85], [0.06, 0.1, 'in'], [0.17, 1.35, 'out'], [0.3,
 const WINDUP = 0.16
 
 /** `bare`: the chieftain of Loa Thành, who starts with nothing. `build()` then forges the axes of stone and iron too. */
-export function makeHero(o: { bare?: boolean } = {}): AnyHeroPuppet {
+/** `dye` changes one pigment into another on all he wears and carries. */
+export function makeHero(o: { bare?: boolean; dye?: Map<number, number> } = {}): AnyHeroPuppet {
   const group = new THREE.Group(), mat = uber({ who: 2 })
   const inked = new Set<THREE.BufferGeometry>()
+  const inkOn = (geo: THREE.BufferGeometry) => {
+    if (inked.has(geo)) return geo
+    inked.add(geo)
+    const a = geo.attributes.aLine.array, c = geo.attributes.aPal.array
+    for (let i = 0; i < a.length; i++) a[i] *= INK
+    if (o.dye) for (let i = 0; i < c.length; i++) c[i] = o.dye.get(c[i]) ?? c[i]
+    return geo
+  }
   const put = (geo: THREE.BufferGeometry, to: THREE.Object3D = group) => {
-    const m = new THREE.Mesh(geo, mat)
-    if (!inked.has(geo)) { inked.add(geo); const a = geo.attributes.aLine.array; for (let i = 0; i < a.length; i++) a[i] *= INK }
+    const m = new THREE.Mesh(inkOn(geo), mat)
     m.frustumCulled = false; m.rotation.order = 'YXZ'
     to.add(m)
     return m
@@ -92,7 +103,27 @@ export function makeHero(o: { bare?: boolean } = {}): AnyHeroPuppet {
   const legs = [1, -1].map(s => ({ s, a: put(gThigh), b: put(gShin), c: put(gFoot) }))
   const arms = [1, -1].map(s => ({ s, a: put(gUpper), b: put(foreArm(s).build()) }))
   const cloak = new Cloak(), feathers = new Feathers()
-  put(cloak.live.geo); put(feathers.live.geo)
+  const mCloak = put(cloak.live.geo), mFeathers = put(feathers.live.geo)
+  // ---- what he wears, by rank; the last is what he was put together with
+  const dyes = mCloak.geometry.attributes.aPal, full = Float32Array.from(dyes.array), vang = pal.vang
+  type Suit = [THREE.BufferGeometry, THREE.BufferGeometry, THREE.BufferGeometry, THREE.BufferGeometry, THREE.BufferGeometry, THREE.BufferGeometry, THREE.BufferGeometry, THREE.BufferGeometry]
+  const suits = new Map<Rank, Suit>([[5, [mHips.geometry, mChest.geometry, mHead.geometry, mFront.geometry, legs[0].b.geometry, arms[0].a.geometry, arms[0].b.geometry, arms[1].b.geometry]]])
+  const suit = (k: Rank) => { let s = suits.get(k); if (!s) suits.set(k, (s = [hips(k), torso(k), head(k), flap(k), shin(k), upperArm(k), foreArm(1, k), foreArm(-1, k)].map(g => inkOn(g.build())) as Suit)); return s }
+  let rank: Rank = 5
+  const wear = (k: Rank) => {
+    rank = k
+    const s = suit(k)
+    mHips.geometry = s[0]; mChest.geometry = s[1]; mHead.geometry = s[2]; mFront.geometry = mBack.geometry = s[3]
+    for (const l of legs) l.b.geometry = s[4]
+    for (const [i, a] of arms.entries()) { a.a.geometry = s[5]; a.b.geometry = s[6 + i] }
+    mFeathers.visible = k > 1; feathers.wear(k === 2 ? 2 : k === 3 ? 5 : k === 4 ? 7 : 9, k === 5)
+    // the cloak: none, then plain indigo, then red with a border, then with the star of the drums
+    mCloak.visible = k > 2
+    const cloth = pal.cham, red = o.dye?.get(pal.son) ?? pal.son
+    for (let i = 0; i < full.length; i++) dyes.setX(i, k === 3 ? (full[i] === red || full[i] === vang ? cloth : pal.lamSam) : full[i])
+    dyes.needsUpdate = true
+    mCloak.geometry.setDrawRange(0, k < 5 ? cloak.plain : Infinity)
+  }
   const horse = new Horse(), axes = new Map<number, THREE.Mesh>()
   const axeFor = (tier: number) => { let m = axes.get(tier); if (!m) axes.set(tier, (m = put(tier === 1 ? axeStone() : tier === 3 ? axeIron() : axe()))); return m }
   let mAxe = axeFor(2)
@@ -352,6 +383,7 @@ export function makeHero(o: { bare?: boolean } = {}): AnyHeroPuppet {
       }
       if (h.tool !== undefined || mAxe !== axes.get(2)) {
         const m = axeFor(h.tool || (kind === 'riu' ? 1 : 2))
+        if (h.rank && h.rank !== rank) wear(h.rank)
         if (m !== mAxe) { mAxe.visible = false; mAxe = m }
         mAxe.visible = h.tool !== 0 || kind === 'riu'
       }
@@ -423,10 +455,12 @@ export function makeHero(o: { bare?: boolean } = {}): AnyHeroPuppet {
 
       // carried back to the drum by its spirit: burn out here, light up there
       const gone = h.down > RISE ? smooth(1.05, RISE + 0.03, h.down) : smooth(0.32, RISE, h.down)
-      mat.uniforms.uA.value.set(hurt * 0.9, (t * 11) % TAU, 1e-6, gone)
+      // in Loa Thành a blow shows red, not white
+      mat.uniforms.uA.value.set(o.bare ? -hurt * 0.5 : hurt * 0.9, (t * 11) % TAU, 1e-6, gone)
       fresh = false
     },
     build() {
+      if (o.bare) for (const k of [1, 2, 3, 4] as const) suit(k)
       for (const w of Object.keys(ARMS) as Weapon[]) { const u = gunFor(w); if (u !== gun) u.root.visible = false }
       if (o.bare) for (const k of [1, 3]) { const m = axeFor(k); if (m !== mAxe) m.visible = false }
     },

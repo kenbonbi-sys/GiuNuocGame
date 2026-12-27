@@ -614,7 +614,8 @@ export interface Host {
 }
 
 /** One line of guidance. */
-export interface Hint { id: string; text: string; key?: string; at?: { x: number; y: number; z: number } }
+/** `goal`: something to be made next and what it takes; it is shown with its numbers over the fire, and then `text` may be empty. */
+export interface Hint { id: string; text: string; goal?: { name: string; cost: Cost }; key?: string; at?: { x: number; y: number; z: number } }
 
 export interface UiPart {
   screen(s: Screen): void

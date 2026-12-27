@@ -23,7 +23,15 @@ const star = (n: number, r0: number, r1: number, x = 24, y = 24) => 'M' + Array.
 const dart = C('M0 -17V6') + B('M-5.6 3H5.6L0 15.4ZM-4.4 -19 0 -13 4.4 -19V-13.6L0 -8 -4.4 -13.6Z')
 const stake = (x: number, top: number, w = 4.6) => A(`M${x - w} 46.4V${top + 11}L${x} ${top} ${x + w} ${top + 11}V46.4Z`)
 
+/** an axe: a wooden handle, and a head that spreads wide to its edge */
+const WOOD = 'style="fill:#a86a3a"', haft = `<path class="a" ${WOOD} d="M-2.8 -19.6C-1 -21 1.4 -21 3 -19.6L3.4 6C3.8 13 5 17 6.4 21.4L0.4 23.4C-1.6 18 -2.6 12 -2.8 5Z"/>`
+const axe = (head: string, more = '') => at(26, 28.6, 30, haft + head + more, 0.8)
+const steel = (more = '') => axe(A('M4.4 -16.6 9 -17.4V-5.4L4.4 -6.2 -4.6 -5C-11 -3.6 -15 .6 -17.6 6.4 -25.6 -3 -25.8 -18.6 -18.4 -28.4 -15.6 -22.6 -11 -18.4 -4.6 -17.4Z') + P('M-17.6 6.4C-25.6 -3 -25.8 -18.6 -18.4 -28.4 -20.6 -17 -20.4 -5 -17.6 6.4Z'), more)
+
 const SET = {
+  riuDa: axe(A('M5.6 -17.4 7.4 -10.6 4.6 -4.8 -5.4 -4.2C-11 -2.8 -14.6 1.4 -18.4 4.6 -24.4 -2.4 -25 -14.6 -19.4 -24.6 -14 -21.6 -10.4 -18.6 -4.6 -18.2Z') + D('M-19.4 -24.6 -13.4 -13.6 -18.4 4.6M-13.4 -13.6 -6.6 -10.6'), C('M-4.4 -17.4 4.8 -5M4.8 -17.4 -4.4 -5')),
+  riuDong: steel(D('M-3.6 -13.4V-9')),
+  riuSat: steel(D('M-12.4 -15.4 -12.8 -6.4M-3.6 -13.4V-9')),
   // ---- goods
   go: A('M3.4 27.6 28.6 4.4C35 1 46.6 12 43.6 19.6L19.6 44.4Z') + D('M17.6 21.4 33.6 6.8M28.4 31.4 42 17.4') + A('M31 9.6 33.6 1.6 40.4 3.4 38 13Z')
     + `<ellipse class="p" cx="11.4" cy="36" rx="8" ry="11.4" transform="rotate(-43 11.4 36)"/>` + `<ellipse class="d" cx="11.4" cy="36" rx="3.6" ry="5.8" transform="rotate(-43 11.4 36)"/>`,
@@ -68,7 +76,7 @@ type NewName = keyof typeof SET
 export type IconName = NewName | OldName
 
 const TONE: Record<NewName, string> = {
-  go: 'go', rom: 'lua', sat: 'sat', tien: 'vang', xac: 'giay2', giac: 'sat', xacDay: 'linh', tuVa: 'go', lua_: 'son', trang: 'vang', chieu: 'son', sao: 'vang', kiem: 'sat', khien: 'dong', gio: 'giay2', sam: 'vang', la: 'tre', co: 'son',
+  riuDa: 'da', riuDong: 'dong', riuSat: 'sat', go: 'go', rom: 'lua', sat: 'sat', tien: 'vang', xac: 'giay2', giac: 'sat', xacDay: 'linh', tuVa: 'go', lua_: 'son', trang: 'vang', chieu: 'son', sao: 'vang', kiem: 'sat', khien: 'dong', gio: 'giay2', sam: 'vang', la: 'tre', co: 'son',
   voi: 'da', coc: 'go', sach: 'son', chan: 'go', luy: 'tre', nha: 'son', can: 'dong', dam: 'giay2', mua: 'go', lao: 'son', quay: 'son', xuyen: 'son', giam: 'vang',
 }
 export const icon = (k: IconName, cls = '') => (k in SET
@@ -84,7 +92,9 @@ export const talentIcon = (k: string) => icon(TALENT[k] ?? (k in SET || (OLD as 
 const MOVE: Record<MoveKind, IconName> = { mua: 'mua', lao: 'lao', quay: 'quay', xuyen: 'xuyen', giam: 'giam', hich: 'trong', chua: 'tim', khieu: 'khien', coc: 'coc', lua: 'lua_', song: 'song', goi: 'dan' }
 /** what stands on the button of a skill. Helpers with a length to run are elephants */
 export const skillIcon = (s: Skill) => icon(s.move === 'goi' && s.len ? 'voi' : MOVE[s.move])
-export const WEAPON_ICON: Record<Weapon, IconName> = { tay: 'dam', riu: 'ha', no: 'wNo', lienChau: 'wLienChau', hoaHo: 'wHoaHo', sung: 'wSung' }
+/** the axe of each tier */
+export const TOOL_ICON = { 1: 'riuDa', 2: 'riuDong', 3: 'riuSat' } as const
+export const WEAPON_ICON: Record<Weapon, IconName> = { tay: 'dam', riu: 'riuDong', no: 'wNo', lienChau: 'wLienChau', hoaHo: 'wHoaHo', sung: 'wSung' }
 
 /** A photograph of a building, a general or a foe. As long as there is none, two letters stand in for it. */
 export function photo(n: HTMLElement, k: WorkKind | HeroId | FoeKind, name: string) {

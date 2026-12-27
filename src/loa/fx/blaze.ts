@@ -45,6 +45,13 @@ void main(){
 `
 const FRAG = /* glsl */ `
 in vec2 vU; in float vZ; flat in vec3 vS; flat in float vNm;
+/** How much of the fire is really in sight. A crown that lets one see the man behind it is full of holes, and through each of
+    them so bright a thing would shine as if no leaf were there: so the holes are counted, and what is mostly covered is covered. */
+float open_(float z, float soft){
+  float s = 0.;
+  for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++) s += clamp((lin(texture(tDepth, (gl_FragCoord.xy+vec2(x,y)*1.5)*uPx).r)-z)/soft+.02, 0., 1.);
+  return smoothstep(.30,.95,s/9.);
+}
 float hash(float n){ return fract(sin(n*127.1)*43758.5453); }
 void main(){
   float sd = vS.x*.37, t = uTime+vS.x*3.1, x = vU.x, a, cover; vec3 c;
@@ -79,7 +86,7 @@ void main(){
       c = mix(c, vec3(3.2,1.3,.25), s*step(a,.6)); a = max(a, s); 
     }
   }
-  a *= seen(vZ, .22*vS.z+.05);
+  a *= open_(vZ, .22*vS.z+.05);
   if(a<.004) discard;
   oCol = vec4(c*a, a*cover);
 }

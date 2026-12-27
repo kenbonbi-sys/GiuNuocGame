@@ -17,6 +17,7 @@ class Live {
   pos!: Float32Array
   nor!: Float32Array
   get count() { return this.pal.length }
+  get corners() { return this.idx.length }
   vert(c: PalName, line: number) { this.pal.push(pal[c]); this.lin.push(line); return this.pal.length - 1 }
   tri(a: number, b: number, c: number) { this.idx.push(a, b, c) }
   build() {
@@ -86,6 +87,8 @@ export class Cloak {
   private time = 0
   /** a place on the back where things are slung: position, then outward and downward directions */
   private seatAt = 0
+  /** corners of the cloth without the star on its back, which was sewn on last */
+  plain = 0
   readonly seat = { p: new THREE.Vector3(), out: new THREE.Vector3(), down: new THREE.Vector3() }
 
   constructor() {
@@ -98,6 +101,7 @@ export class Cloak {
     // saw teeth cut into the hem
     const n = 13
     for (let i = 0; i < n; i++) this.shape('vang', [[i / n, 1], [(i + 0.5) / n, 1.13], [(i + 1) / n, 1]], 0)
+    this.plain = this.live.corners
     this.sun()
     this.seatAt = this.spot(0.5, 0.2, 0.17)
     this.live.build()
@@ -280,6 +284,12 @@ export class Feathers {
     }
     this.live.build()
   }
+  /** So many of the great ones, from the middle outward, and the short row or not. What is not worn has no width and hides in the hair. */
+  wear(great: number, low: boolean) {
+    this.worn ??= this.plumes.map(q => [q.len, q.w])
+    this.plumes.forEach((q, i) => { const on = i < 9 ? Math.abs(i - 4) * 2 < great : low; q.len = on ? this.worn![i][0] : 0.02; q.w = on ? this.worn![i][1] : 0 })
+  }
+  private worn: number[][] | null = null
   private plume(p: Plume) {
     p.first = this.live.count
     p.paint.forEach(c => {

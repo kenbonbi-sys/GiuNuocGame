@@ -2,7 +2,7 @@
 import { CELL, type EvOf, type Level, type NodeKind, type Res, type WorkKind } from '../core/types.ts'
 import { WORK } from '../core/data.ts'
 import { DRESS, RED, TAU, WARM, pick, rnd, type Dress, type InkName, type LoaPress, type Shape } from './press.ts'
-import { GOLD, WHITE, slam } from './war.ts'
+import { GOLD, WHITE, blood, slam } from './war.ts'
 
 /** the picture that stands for a good, and what flies off when it is worked */
 const GOODS: Record<Res, { icon: Shape; ink: InkName; size: number; bits: readonly Shape[]; bitInk: InkName }> = {
@@ -225,7 +225,7 @@ export function collapse(p: LoaPress, e: EvOf<'sapNha'>) {
 export function hurt(p: LoaPress, e: EvOf<'dau'>) {
   const { x, y, z } = p.sp.hero, s = p.sp, k = Math.min(1.4, 0.6 + e.dmg / 30)
   s.stamp('sang', 'chem', 'mau').at(x, y, z).size(0.35, 1 * k).roll(rnd(0, TAU)).life(0.18, 0.35).put()
-  p.slivers(4 * k, 'mau', x, y, z, 7, 0.15, 0.28)
+  p.slivers(4 * k, 'mau', x, y, z, 7, 0.15, 0.28); blood(p, x, y + 0.1, z, 0, 0, 0.9 * k)
   p.jolt(0.1 + 0.09 * k)
 }
 export function down(p: LoaPress) {

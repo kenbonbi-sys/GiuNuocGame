@@ -6,7 +6,7 @@ import { el, press, text } from '../../ui/dom.ts'
 import { banner, seal, sheet } from '../../ui/paint.ts'
 import { Word } from '../../ui/words.ts'
 import { BOSS_TITLE } from './hud.ts'
-import { WEAPON_ICON, icon, keycap, photo, type IconName } from './icons.ts'
+import { TOOL_ICON, WEAPON_ICON, icon, keycap, photo, type IconName } from './icons.ts'
 import type { LKit } from './kit.ts'
 
 type Plate = 'chuong' | 'trum' | 'qua' | 'nguoi' | 'moi' | 'dai'
@@ -81,7 +81,7 @@ export class News {
     this.push({ id: 'theo' + id, plate: 'nguoi', secs: 3.6, wait: 25, fill: () => { const w = this.words; photo(w.face, id, h.name); w.who.set(h.name); w.who.el.style.setProperty('--n', String(h.name.length)); w.does(`${h.skill.name}. ${h.skill.text}`) } }, true)
   }
   weapon(k: Weapon) { const q = WEAPON[k]; this.gift('vk' + k, WEAPON_ICON[k], 'Có vũ khí mới', q.name, q.blurb) }
-  tool(t: Tier) { this.gift('rd' + t, 'ha', 'Có rìu mới', TOOL_NAME[t], ['', 'Chặt được tre, đốn được cây, đập được đá.', 'Đốn được lim, đào được sắt.', 'Nhát nào cũng được nhiều hơn.'][t]) }
+  tool(t: Tier) { this.gift('rd' + t, TOOL_ICON[(t || 1) as 1 | 2 | 3], 'Có rìu mới', TOOL_NAME[t], ['', 'Chặt được tre, đốn được cây, đập được đá.', 'Đốn được lim, đào được sắt.', 'Nhát nào cũng được nhiều hơn.'][t]) }
   private gift(id: string, art: IconName, from: string, name: string, what: string) {
     this.push({ id, plate: 'qua', secs: 3, wait: 20, fill: () => { const w = this.words; w.art.innerHTML = icon(art); w.from(from); w.name(name); w.what(what) } })
   }

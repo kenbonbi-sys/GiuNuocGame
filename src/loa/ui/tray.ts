@@ -48,6 +48,8 @@ export class Card {
 
 interface Slot { c: Card; kind: WorkKind; group: number; on: (v: boolean) => void; full: (v: boolean) => void; fresh: (v: boolean) => void; cap: (v: string) => void; isNew: boolean }
 
+/** how long it takes to drop, as in ui.css */
+const DROP = 0.2
 export class Tray {
   readonly el: HTMLElement
   /** opens the row where it is folded away */
@@ -127,6 +129,7 @@ export class Tray {
     this.hammer.insertAdjacentHTML('beforeend', icon('bua'))
     keycap(kit, this.hammer, 'B')
     this.hammer.hidden = true
+    this.news = flag(this.hammer, 'moi')
 
     this.hand = el('div', 'l-tay-dat')
     this.hand.hidden = true
@@ -161,7 +164,7 @@ export class Tray {
   /** the nth card from the keyboard */
   key(n: number) {
     if (this.hammer.hidden && this.el.hidden) return
-    if (this.el.hidden) { this.out = true; this.update(this.s!, 0) }
+    if (this.el.hidden) { this.out = this.quick = true; this.update(this.s!, 0) }
     const q = this.shown[n - 1]
     if (q) this.go(q)
   }
@@ -172,7 +175,14 @@ export class Tray {
   /** folds the row away again, where it is not always there; true when there was something to fold */
   get spread() { return !this.el.hidden && this.folds && this.out }
   fold() { const v = this.out; this.out = false; return v && this.folds }
-  private folds = false
+  /** it lies folded away under a hammer unless it is asked for, so that the land is seen and not the cards */
+  private folds = true
+  /** seconds until it has dropped out of sight */
+  private going = 0
+  /** called up by the number of a card: it goes again once that is put down */
+  private quick = false
+  private held = false
+  private news: (v: boolean) => void
   find(k: WorkKind) { return this.slots.find(q => q.kind === k)?.c.n ?? null }
 
   fresh() { this.out = false; this.group = 0; this.sig = ''; this.look = null; for (const q of this.slots) { q.isNew = false; q.fresh(false) } }
@@ -198,12 +208,21 @@ export class Tray {
   /** `busy`: a board or a talk has the place */
   update(s: State, dt: number, busy = false) {
     this.s = s
-    const { host, form, touch } = this.kit, plan = host.plan(), peace = s.phase === 'sang' || s.phase === 'chieu' || s.phase === 'rangDong', any = s.open.length > 1 && s.phase !== 'thua'
-    this.folds = !peace || form !== 'rong' || touch
-    const show = any && !busy && (this.folds ? this.out && !(plan && (touch || form !== 'rong')) : true)
-    if (this.el.hidden === show) { this.el.hidden = !show; this.look = null }
+    const { host, form, touch } = this.kit, plan = host.plan(), any = s.open.length > 1 && s.phase !== 'thua'
+    if (this.quick && this.held && !plan) this.out = this.quick = false
+    this.held = !!plan
+    const show = any && !busy && this.out && !(plan && (touch || form !== 'rong'))
+    // it comes up from the foot of the page and drops back there
+    if (show) this.going = 0
+    else if (!this.el.hidden && !this.going && !busy && !plan && !this.el.classList.contains('chi-dong')) this.going = DROP
+    if (this.going > 0) this.going = Math.max(1e-4, this.going - dt)
+    const gone = !show && !(this.going > 1e-4 && !busy && !plan)
+    this.el.classList.toggle('xuong', !show && !gone)
+    if (this.el.hidden !== gone) { this.el.hidden = gone; this.look = null }
+    if (gone) this.going = 0
+    this.news(!this.out && this.slots.some(q => q.isNew && s.open.includes(q.kind)))
     // the line about what is in the hand stays even where the row is folded away
-    const hammer = any && !busy && this.folds && !plan
+    const hammer = any && !busy && !plan
     if (this.hammer.hidden === hammer) this.hammer.hidden = !hammer
     const hand = !!plan && touch
     if (this.hand.hidden === hand) this.hand.hidden = !hand

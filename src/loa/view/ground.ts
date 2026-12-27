@@ -339,6 +339,8 @@ export class Ground {
         homes.push({ x: b.x, z: b.z, r: 1 })
       } else { box(this.goal, 0.3, 2.2, 0.9); homes.push({ x: b.x, z: b.z, r: Math.min(hw, hd) }) }
     }
+    // before it is lit the place for the fire is trodden bare already, and shows from afar
+    if (!heart) this.lay(this.goal, -5, -5, 5, 5, 2.6, 0.7, (x, z) => Math.hypot(x, z) - 2.6)
     // each place is joined to the nearest that is already joined, and rather to one that lies toward the heart
     if (heart) {
       const net = [{ x: 0, z: 0, r: 4 }]

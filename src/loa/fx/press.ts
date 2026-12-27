@@ -7,7 +7,7 @@ import type { Stage } from '../../render/stage.ts'
 import type { Enemy } from '../../core/types.ts'
 import type { Skill, World } from '../core/types.ts'
 import { FOE } from '../core/data.ts'
-import { FOES } from '../core/types.ts'
+import { FOES, isDead } from '../core/types.ts'
 import { TAU, clamp } from '../../core/math.ts'
 import { COLD, Press, RED, WARM, pick, rnd, type Rgb } from '../../fx/press.ts'
 import type { Ring } from '../../fx/pool.ts'
@@ -110,6 +110,14 @@ export class LoaPress extends Press {
       if (d > r + 0.4) continue
       n++; this.tag(f.id[i], f.x[i], f.y[i] - 0.6, f.z[i]); this.num.add(f.id[i], f.x[i], f.y[i] - 0.6, f.z[i], dmg * (1 - 0.35 * (d / r) ** 2), crit, true)
     }
+  }
+  /** is he of flesh and blood? The dead and the engines are not. One who has just fallen is not in the rows any more: then the hour tells */
+  flesh(id: number) {
+    const w = this.w, i = w ? w.army.row(id) : -1
+    if (!w) return false
+    if (i < 0) return w.s.phase !== 'dem'
+    const k = FOES[w.s.foes.kind[i]]
+    return !isDead(k) && k !== 'xe' && k !== 'nem'
   }
   private tag(id: number, x: number, y: number, z: number) {
     if (id < 0) return

@@ -27,7 +27,7 @@ import { Board } from './board.ts'
 import { Hud } from './hud.ts'
 import { icon, keycap, type IconName } from './icons.ts'
 import type { Form, LKit } from './kit.ts'
-import { Marks, Prompt, Words } from './marks.ts'
+import { Marks, Prompt, Site, Words } from './marks.ts'
 import { Dawn, News } from './news.ts'
 import { makeScreens, type Screens } from './screens.ts'
 import { Skills } from './skills.ts'
@@ -51,6 +51,7 @@ export class LoaUi implements UiPart {
   private dawn: Dawn
   private marks: Marks
   private prompt: Prompt
+  private site: Site
   private words: Words
   private stick: Stick
   private trigger: Trigger
@@ -81,7 +82,7 @@ export class LoaUi implements UiPart {
     this.stick = new Stick(kit); play.append(this.stick.el)
     // it only asks the kit for its size and its dresses
     this.tips = new Tips(kit as unknown as Kit)
-    this.words = new Words(kit); this.prompt = new Prompt(kit); play.append(this.words.el, this.prompt.el)
+    this.words = new Words(kit); this.prompt = new Prompt(kit); this.site = new Site(kit); play.append(this.site.el, this.words.el, this.prompt.el)
     this.hud = new Hud(kit, this.tips); play.append(this.hud.el)
     this.skills = new Skills(kit, this.tips); play.append(this.skills.el)
     this.news = new News(kit); play.append(this.news.el)
@@ -244,7 +245,7 @@ export class LoaUi implements UiPart {
     this.tray.update(s, dt, busy || dawn)
     this.mode.fight(fight); this.mode.plan(plan); this.mode.busy(busy || dawn); this.mode.tray(this.tray.spread && !plan)
     this.trigger.update(s)
-    this.prompt.update(plan || busy || dawn)
+    this.prompt.update(plan || busy || dawn, this.site.update(s, plan || busy || dawn))
     this.words.update(s, dt)
     this.dawn.update(s)
     this.seal(s, busy || dawn || plan)
@@ -309,9 +310,9 @@ export class LoaUi implements UiPart {
 
   hint(h: Hint | null) {
     const r = this.ribbon
-    r.n.hidden = !h
-    this.marks.at = h?.at ?? null
-    if (!h) return
+    this.marks.at = h?.at ?? null; this.site.goal = h?.goal ?? null
+    r.n.hidden = !h?.text
+    if (!h?.text) return
     r.say(h.text); r.key(h.key ?? ''); r.cap.hidden = !h.key
     replay(r.n, 'vao')
   }

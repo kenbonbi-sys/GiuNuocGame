@@ -8,7 +8,7 @@ import { repairPrice, sellPrice } from '../sim/town.ts'
 import { clamp } from '../../core/math.ts'
 import { cssNum, el, flag, press, replay, text } from '../../ui/dom.ts'
 import { banner, print, sheet } from '../../ui/paint.ts'
-import { WEAPON_ICON, icon, keycap, photo, resIcon, short } from './icons.ts'
+import { TOOL_ICON, WEAPON_ICON, icon, keycap, photo, resIcon, short } from './icons.ts'
 import type { LKit } from './kit.ts'
 import { Card } from './tray.ts'
 
@@ -120,7 +120,7 @@ export class Board {
       kit.tap('bam'); if (host.cmd.sell(host.opened())) host.open(-1)
     })
     const dn = el('span', 'l-the-ten fd', undefined, 'Dỡ bỏ')
-    this.down.price.el.before(el('span', 'l-the-anh l-hinh', undefined, icon('ha')), dn); this.ask = text(dn)
+    this.down.price.el.before(el('span', 'l-the-anh l-hinh', undefined, icon('bua')), dn); this.ask = text(dn)
   }
 
   private go(c: Card, act: () => boolean) {
@@ -204,7 +204,7 @@ export class Board {
       m.what = what; m.c.n.hidden = !what
       if (!what) return
       let from = 0, cost: Cost, art: string, name: string, say: string
-      if (what === 'dungCu') { const t = (me.tool + 1) as 1 | 2 | 3; from = t - 1; cost = TOOL_COST[t]; art = icon('ha'); name = TOOL_NAME[t as Tier]; say = TOOL_SAYS[t] }
+      if (what === 'dungCu') { const t = (me.tool + 1) as 1 | 2 | 3; from = t - 1; cost = TOOL_COST[t]; art = icon(TOOL_ICON[t]); name = TOOL_NAME[t as Tier]; say = TOOL_SAYS[t] }
       else { const w = WEAPON[what]; from = w.forge; cost = w.cost; art = icon(WEAPON_ICON[what]); name = w.name; say = w.blurb }
       const far = b.kind !== 'loi' && b.level < from
       m.pic.innerHTML = art; m.name(name); m.line(far ? `Cần ${i.name.toLowerCase()} bậc ${from}` : say)

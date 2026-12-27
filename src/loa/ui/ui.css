@@ -115,7 +115,9 @@
 .l-dang-noi .l-mach { display: none }
 
 .l-khay { display: flex; flex-direction: column; align-items: center; max-width: 100% }
-.l-khay.chi-dong :is(.l-nhom, .l-hang) { display: none }
+.l-khay.chi-dong :is(.l-nhom, .l-hang) { display: none } .l-khay:not(.chi-dong) { animation: l-truot-len .28s var(--e-out) } .l-khay.xuong { animation: l-truot-xuong .2s ease-in forwards; pointer-events: none }
+@keyframes l-truot-len { from { transform: translateY(115%) } } @keyframes l-truot-xuong { to { transform: translateY(125%) } }
+.l-bua.moi::after { content: ''; position: absolute; right: calc(-3 * var(--u)); top: calc(-3 * var(--u)); width: calc(14 * var(--u)); height: calc(14 * var(--u)); min-width: 12px; min-height: 12px; border-radius: 50%; background: #ffd23c; border: 2.5px solid var(--ink); animation: l-dap 1s infinite }
 .l-dong { position: relative; display: flex; align-items: center; justify-content: center; gap: calc(12 * var(--u)); margin-bottom: calc(8 * var(--u)); padding: calc(3 * var(--u)) calc(22 * var(--u)) calc(5 * var(--u)); min-width: calc(260 * var(--u)); min-height: calc(33 * var(--u)) }
 .l-dong-loi { font-size: max(13px, calc(14.5 * var(--u))); line-height: 1.6 } .l-dong-loi.do { color: var(--son); font-weight: 700 }
 .l-tinh { display: flex; align-items: center; gap: calc(8 * var(--u)) } .l-tinh > b { font-weight: 800; font-size: calc(19 * var(--u)); line-height: 1 } .l-tinh > b:empty { display: none }
@@ -189,6 +191,9 @@
 .l-an:hover { transform: scale(1.05) } .l-an:active { transform: scale(.96) } .l-an.gap { animation: l-dap 1s infinite }
 
 /* ---------------------------------------------------------------- in the world */
+.l-bep { position: absolute; left: 0; top: 0; display: grid; justify-items: center; gap: calc(3 * var(--u)); padding: calc(6 * var(--u)) calc(16 * var(--u)) calc(9 * var(--u)); visibility: hidden; pointer-events: none; white-space: nowrap } .l-bep.hien { visibility: visible } .l-bep:not(.hien) .sk-bg canvas { visibility: hidden }
+.l-bep > b { font-weight: 900; font-size: max(15px, calc(18 * var(--u))); line-height: 1.25 } .l-bep > div:last-child { display: flex; gap: calc(14 * var(--u)) }
+.l-bep-mot { display: flex; align-items: center; gap: calc(5 * var(--u)); font-weight: 800; font-size: max(16px, calc(20 * var(--u))); color: var(--son) } .l-bep-mot .ic { font-size: max(24px, calc(28 * var(--u))); color: var(--ink) } .l-bep-mot.du { color: var(--la) } .l-bep-mot.du::after { content: '✓'; font-weight: 900 }
 .l-goi-y { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: calc(8 * var(--u)); padding: calc(5 * var(--u)) calc(14 * var(--u)) calc(7 * var(--u)) calc(6 * var(--u)); font-weight: 800; font-size: max(15px, calc(17 * var(--u))); line-height: 1.3; white-space: nowrap; visibility: hidden; cursor: pointer }
 .l-goi-y.hien { visibility: visible; pointer-events: auto } .l-goi-y:not(.hien) .sk-bg canvas { visibility: hidden } .l-goi-y.chua { color: var(--dim); padding-left: calc(14 * var(--u)) } .l-goi-y.chua .cap { display: none } .loa.tay .l-goi-y { padding-left: calc(14 * var(--u)); pointer-events: none }
 .l-loi-noi { position: absolute; left: 0; top: 0; display: grid; width: max-content; max-width: calc(280 * var(--u)); padding: calc(6 * var(--u)) calc(15 * var(--u)) calc(8 * var(--u)) } .l-loi-noi b { font-weight: 800; font-size: var(--t13); line-height: 1.3; color: var(--son) } .l-loi-noi span:not(.sk-bg) { font-size: max(14px, calc(15 * var(--u))); line-height: 1.35 }

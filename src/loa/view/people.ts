@@ -122,14 +122,7 @@ export class People {
     const m = w.s.pals[0], q = this.me
     if (!m || m.gone || !lead) { if (this.pal) this.pal.group.visible = false; return }
     if (!this.pal) {
-      const p = (this.pal = makeHero({ bare: true })), done = new Set<THREE.BufferGeometry>()
-      p.group.traverse(o => {
-        const g = (o as THREE.Mesh).geometry, a = g?.attributes.aPal
-        if (!a || done.has(g)) return
-        done.add(g)
-        for (let i = 0; i < a.count; i++) { const k = DYE.get(a.getX(i)); if (k !== undefined) a.setX(i, k) }
-        a.needsUpdate = true
-      })
+      const p = (this.pal = makeHero({ bare: true, dye: DYE }))
       p.build(); this.scene.add(p.group)
     }
     q.at(1, m.who, m.x, m.y, m.z, m.face, beat)
@@ -149,6 +142,10 @@ export class People {
     // weapon in hand while anybody is about who means us harm
     h.alert = s.phase === 'giac' || s.foes.n > 0
     h.onFoot = !s.marks.ngua
+    // the citadel dresses its lord: every new house round the fire gives him something more to wear
+    let l = 1
+    for (const b of s.works) if (b.kind === 'loi') l = b.level
+    h.rank = l as 1 | 2 | 3 | 4 | 5
     if (m.work >= 0) {
       if (this.job[n] !== m.work || s.wilds[this.jobAt[n]]?.id !== m.work) { this.job[n] = m.work; this.jobAt[n] = s.wilds.findIndex(o => o.id === m.work) }
       const o = s.wilds[this.jobAt[n]], loose = !!o && NODE[o.kind].need === 0

@@ -770,6 +770,8 @@ void main(){
   float hit = clamp(vI.x,0.,1.);
   col = mix(col, BY(vec3(2.6,2.3,1.7), vec3(2.4,1.5,.65)), hit*.8);
   glow = max(glow, hit*.7);
+  // below nought: wounded, red
+  col = mix(col, BY(vec3(.80,.035,.02), vec3(.85,.05,.03)), clamp(-vI.x,0.,1.)*.72);
 
   #ifdef FADE
   if(vI.w>0.){

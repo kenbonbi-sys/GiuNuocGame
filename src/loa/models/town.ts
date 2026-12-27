@@ -89,6 +89,16 @@ export function flame(g: Geo, p: V3, k: number, n = 5, ph = 0) {
   g.fire(p, k)
   for (let i = 0; i < n; i++) g.ball(k * (0.07 + (i % 3) * 0.02), 0, i % 2 ? 'lua' : 'muc', { p: add(p, polar(i ? 0.2 * k : 0, i * 2.4 + ph, 0.02)), r: [i, i * 2, 0], line: 0 })
 }
+/** What is seen of the first fire before it is lit: the ring of stones, the logs, and flames as one would draw them. */
+export function hearthDream(): BufferGeometry {
+  const g = new Geo()
+  g.at([0, 0.04, 0.9], () => {
+    ring(g, [0, 0, 0], 1.25, 11, 0.34, ['da', 'da', 'da'])
+    for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU + 0.3; rod(g, polar(0.95, a, 0.1), polar(0.12, a + 0.5, 0.66), 0.14, 0.11, 6, 'go') }
+    for (const [x, z, h, w] of [[0, 0, 1.9, 0.36], [-0.3, 0.12, 1.25, 0.26], [0.3, 0.05, 1.4, 0.27]]) g.lathe([[w * 0.5, 0.25], [w, h * 0.36], [w * 0.55, h * 0.68], [0.001, h]], 7, 'giay', { p: [x, 0, z] })
+  })
+  return g.build()
+}
 /** Torch on a pole, its light noted down. */
 function torch(g: Geo, lamps: V3[] | null, p: V3, h: number, c: PalName = 'goSam', bowl: PalName = 'dong') {
   rod(g, add(p, [0, -0.4, 0]), add(p, [0, h, 0]), 0.075, 0.06, 5, c, { cap: false })

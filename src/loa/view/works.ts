@@ -8,7 +8,7 @@ import { clamp, damp, smooth } from '../../core/math.ts'
 import { WORK } from '../core/data.ts'
 import { CELL, N, type Level, type Plan, type Work, type WorkKind, type World } from '../core/types.ts'
 import type { BuildingModel } from '../models/types.ts'
-import { PYRE, gateDoor, mayDaParts, PYRE_FIRE, ruin, wall, workModel } from '../models/town.ts'
+import { PYRE, gateDoor, hearthDream, mayDaParts, PYRE_FIRE, ruin, wall, workModel } from '../models/town.ts'
 import { cellLine } from '../sim/town.ts'
 import { Fires } from '../fx/blaze.ts'
 import { Cover, Pool, Pools, later, lay, uThought } from './crowd.ts'
@@ -49,11 +49,14 @@ export class Works {
   /** the line of cells being drawn */
   private cells: number[] = []
   private cellsOf = -1
+  /** the fire has been lit */
+  private hearth = false
 
   constructor(scene: THREE.Scene) {
     this.scene = scene
     this.pools = new Pools(k => {
       const [what, l] = k.split('-'), kind = what.slice(1) as WorkKind, n = +l as Level
+      if (what === 'mo') return new Pool(scene, hearthDream(), 2)
       const geo = what[0] === 'b' ? workModel(kind as Exclude<WorkKind, 'luy'>, n).base : what[0] === 'h' ? workModel(kind as Exclude<WorkKind, 'luy'>, n).head!.geo : what[0] === 'r' ? ruin(kind)
         : what === 'post' ? wall(three(n)).post : what === 'arm' ? wall(three(n)).arm : what === 'leaf' ? gateDoor(three(n)).leaf : what === 'frame' ? mayDaParts(three(n)).frame.geo : mayDaParts(three(n)).beam.geo
       return new Pool(scene, geo, what === 'post' ? 160 : what === 'arm' ? 320 : kind === 'chong' ? 48 : 4)
@@ -74,7 +77,7 @@ export class Works {
     }
     for (const l of [1, 2, 3]) { this.pools.get(`post-${l}`); this.pools.get(`arm-${l}`); this.pools.get(`leaf-${l}`); yield 'luy' + l }
     for (const q of ['post-1', 'arm-1', 'leaf-1']) this.pools.get(q).thought()
-    this.pools.get('post-1').thought().rehearse()
+    this.pools.get('post-1').thought().rehearse(); this.pools.get('mo-0').thought()
   }
 
   clear() { this.mark = -1; this.known.clear(); this.seen.length = 0; this.heat = 0.3; this.cellsOf = -1 }
@@ -92,6 +95,7 @@ export class Works {
     this.mark = h
     const old = this.known
     this.known = new Map(); this.seen.length = this.lamps.length = 0
+    this.hearth = w.s.works.some(b => b.kind === 'loi')
     for (const b of w.s.works) {
       const was = old.get(b.id), yaw = yawOf(b), y = this.floor(w, b)
       const m = b.kind === 'luy' || b.ruined ? null : workModel(b.kind, b.level)
@@ -144,6 +148,7 @@ export class Works {
     if ((this.look -= dt) <= 0) { this.look = 0.15; for (const q of this.seen) if (q.b.kind === 'cong' && !q.b.ruined) q.want = this.friends(w, q.b) ? 1 : 0 }
     for (let i = 0; i < this.seen.length; i++) { const q = this.seen[i]; if (q.parts) this.wall(q, time); else this.house(w, q, dt, time) }
     if (plan) this.ghost(w, plan, time)
+    else if (!this.hearth) this.promise(w, time)
     p.end()
   }
 
@@ -233,6 +238,12 @@ export class Works {
   }
 
   /** Pale, breathing, not quite there; red where it may not stand. */
+  /** Where the first fire will burn stands its pale likeness until it is lit: still while something is lacking for it, golden and breathing once all is there. */
+  private promise(w: World, time: number) {
+    const ready = !w.town.lack(w.town.price('loi', 1))
+    if (ready) uThought.value.set(2.3, 1.45, 0.45); else uThought.value.set(1.25, 1.55, 1.7)
+    this.pools.get('mo-0').thought().put(0, w.land.y(0, 0) + 0.06, 0, 0, 1, 1, 1, ready ? 0.7 + 0.18 * sin(time * 4) : 0.6 + 0.08 * sin(time * 1.8), 0, 0, 0.2)
+  }
   private ghost(w: World, p: Plan, time: number) {
     const k = 0.62 + 0.13 * sin(time * 6), g = w.grid
     if (p.ok) uThought.value.set(1.35, 1.2, 0.72); else uThought.value.set(1.7, 0.2, 0.1)

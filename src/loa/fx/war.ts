@@ -1,6 +1,6 @@
 /**
  * Recipes for the fighting. Each knows three sizes: his own blows and what is near get all of it, what is farther off a
- * little, and what nobody can see nothing. No blood anywhere: men go down in dust, the dead go to ash and light.
+ * little, and what nobody can see nothing. The living bleed a few drops where they are struck and go down in dust; the dead go to ash and light.
  */
 import { BOSS_ACT, FOE } from '../core/data.ts'
 import { isBoss, isDead, type EvOf, type Weapon } from '../core/types.ts'
@@ -165,6 +165,7 @@ export function hit(p: LoaPress, e: EvOf<'trung'>) {
   if (r > 0) { blast(p, e, t); return }
   const x = e.x + p.eye.x * 0.6, y = e.y + p.eye.y * 0.4, z = e.z + p.eye.z * 0.6
   const near = mine || t === 2
+  if (e.dmg > 0 && kind !== 'lua' && p.flesh(e.foe) && (mine || (near && p.may(3, true)))) blood(p, x, y, z, e.dx ?? 0, e.dz ?? 0, mine ? (crit ? 1.5 : 1) : 0.6)
   // his own blow: a flash, a spray that flies on the way the blow was going, a jolt in the hand
   if (mine && kind !== 'lua' && kind !== 'chieu' && kind !== 'dash' && p.may(9, true)) {
     const s = p.sp, dx = e.dx ?? 0, dz = e.dz ?? 0, k = (crit ? 1.55 : 1) * (kind === 'dam' ? 0.6 : 1), steel = kind === 'riu' || kind === 'guom'
@@ -209,6 +210,13 @@ export function hit(p: LoaPress, e: EvOf<'trung'>) {
     }
   }
   p.low(false)
+}
+
+/** Drops that fly the way the blow went, fall, and a few that stay on the ground for a moment. */
+export function blood(p: LoaPress, x: number, y: number, z: number, dx: number, dz: number, k: number) {
+  const s = p.sp
+  for (let i = p.n(9 * k); i > 0; i--) s.stamp('vat', 'giot', 'mau').at(x, y, z).vel(dx * rnd(2, 7) + rnd(-2.6, 2.6), rnd(1.5, 5.5), dz * rnd(2, 7) + rnd(-2.6, 2.6)).grav(17).size(rnd(0.07, 0.15) * (0.7 + 0.4 * k)).streak(0.03).life(rnd(0.35, 0.6), -0.2).put()
+  p.puff('bui', x, y - 0.1, z, dx * 2, 0.4, dz * 2, 0.08, 0.34 * k, 0.24, 0, 3)
 }
 
 /** Everything that bursts over a circle. */

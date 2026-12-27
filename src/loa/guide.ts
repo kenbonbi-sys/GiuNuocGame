@@ -3,14 +3,14 @@
  * thing to thing in the order in which one needs them; whatever is already done is passed over in silence. Later a line
  * the first time something new matters. What was said is kept in the marks of the game (`g.<id>`), so nothing is said twice.
  */
-import { TOOL_COST, WEAPON, heart } from './core/data.ts'
+import { TOOL_COST, WEAPON, WORK, heart } from './core/data.ts'
 import { HERO } from './core/heroes.ts'
 import type { Cost, Ev, HeroId, Hint, Near, NodeKind, Plan, Res, World, WorkKind } from './core/types.ts'
 
 /** what the guide needs from the page around the game */
 export interface GuideHost { hint(h: Hint | null): void; plan(): Plan | null; opened(): number; near(): Near | null; /** the key of a card in the tray, if it has one */ card(k: WorkKind): string | undefined }
 
-interface Line { text: string; key?: string; /** where the mark stands and how high over the ground */ at?: { x: number; z: number } | null; up?: number }
+interface Line { text: string; goal?: { name: string; cost: Cost }; key?: string; /** where the mark stands and how high over the ground */ at?: { x: number; z: number } | null; up?: number }
 interface Step {
   id: string
   /** its moment has come; `done`: nothing left to say, for good */
@@ -107,23 +107,18 @@ export class Guide {
 
   // ---- how they are said
 
-  /** the words stay as they are when he gets there: over the thing itself the interface says what E does */
-  private gather(k: NodeKind, text: string): Line { return { text, key: 'E', at: this.nearest(k), up: UP[k] } }
-  /** goods for something that is made next: whichever is missing is fetched first */
-  private fetch(c: Cost, then: () => Line): Line {
-    const { stock } = this.s
+  /** What is made next: over the fire stands what it takes and how much of it is there, and the mark hangs over the nearest of what is still missing. No words are needed for that. */
+  private fetch(name: string, cost: Cost, then: () => Line): Line {
+    const { stock } = this.s, goal = { name, cost }, from = (k: NodeKind): Line => ({ text: '', goal, at: this.nearest(k), up: UP[k] })
     // with an axe a tree gives more than all the sticks that lie about
-    if (stock.go < (c.go ?? 0)) return this.s.self.tool ? this.gather('cay', 'Đốn cây lấy gỗ') : this.gather('canh', 'Nhặt thêm cành khô')
-    if (stock.da < (c.da ?? 0)) return this.gather('cuoi', 'Nhặt thêm đá cuội')
-    if (stock.rom < (c.rom ?? 0)) return this.gather('tranh', 'Cắt thêm cỏ tranh')
-    if (stock.tre < (c.tre ?? 0)) return this.gather('tre', 'Chặt thêm tre')
-    return then()
+    if (stock.go < (cost.go ?? 0)) return from(this.s.self.tool ? 'cay' : 'canh')
+    if (stock.da < (cost.da ?? 0)) return from('cuoi')
+    if (stock.rom < (cost.rom ?? 0)) return from('tranh')
+    if (stock.tre < (cost.tre ?? 0)) return from('tre')
+    return { goal, ...then() }
   }
-  private byFire(what: string, pick: string): Line {
-    const b = this.s.works.find(q => q.kind === 'loi')
-    if (b && this.host.opened() === b.id) return { text: pick }
-    return { text: what, key: 'E', at: this.fire, up: 4 }
-  }
+  /** all is there: back to the fire with it */
+  private byFire = (): Line => ({ text: '', at: this.fire, up: 1.8 })
   private lay(k: WorkKind, pick: string, put: string, at: { x: number; z: number }): Line {
     return this.host.plan()?.kind === k ? { text: put, at, up: 1.5 } : { text: pick, key: this.host.card(k), at, up: 1.5 }
   }
@@ -140,22 +135,18 @@ export class Guide {
         id: 'di', when: first, done: () => this.distance(this.from) > 3 || heart(this.s) > 0,
         say: t => (t ? { text: 'Kéo ngón tay bên trái để đi' } : { text: 'Đi thử vài bước', key: 'WASD' }),
       },
-      { id: 'canh', when: first, done: () => this.s.stock.go >= 10 || heart(this.s) > 0, say: t => this.gather('canh', t ? 'Tới gần, bấm nút để nhặt cành khô' : 'Tới gần, giữ E để nhặt cành khô') },
-      { id: 'cuoi', when: first, done: () => this.s.stock.da >= 7 || heart(this.s) > 0, say: () => this.gather('cuoi', 'Nhặt đá cuội kê bếp') },
       {
         id: 'nhom', when: morning, done: () => heart(this.s) > 0,
-        say: () => this.fetch({ go: 6, da: 4 }, () => ({ text: 'Nhóm lửa thiêng ở giữa bãi', key: 'E', at: this.fire, up: 1.6 })),
+        say: () => this.fetch('Bếp lửa', WORK.loi.cost[0], this.byFire),
       },
-      { id: 'tranh', when: first, done: () => this.s.stock.rom >= 6 || this.s.self.owned.includes('no'), say: () => this.gather('tranh', 'Cắt cỏ tranh bện dây nỏ') },
-      { id: 'riu', when: morning, done: () => this.s.self.tool > 0, say: () => this.fetch(TOOL_COST[1], () => this.byFire('Về bên lửa đẽo rìu đá', 'Chọn rìu đá')) },
-      { id: 'tre', when: first, done: () => this.s.stock.tre >= 10 || this.s.self.owned.includes('no') || this.number('luy') > 0, say: () => this.gather('tre', 'Có rìu rồi, chặt tre thôi') },
-      { id: 'no', when: first, done: () => this.s.self.owned.includes('no'), say: () => this.fetch(WEAPON.no.cost, () => this.byFire('Về bên lửa chuốt cây nỏ', 'Chọn nỏ')) },
+      { id: 'riu', when: morning, done: () => this.s.self.tool > 0, say: () => this.fetch('Rìu đá', TOOL_COST[1], this.byFire) },
+      { id: 'no', when: first, done: () => this.s.self.owned.includes('no'), say: () => this.fetch('Nỏ', WEAPON.no.cost, this.byFire) },
       {
         id: 'luy', when: first, done: () => this.number('luy') >= WALLS,
-        say: t => this.fetch({ tre: this.host.plan() ? 2 : Math.max(2, (WALLS - this.number('luy')) * 2) }, () => this.lay('luy', 'Giặc sẽ tới từ phía này. Chọn Lũy', t ? 'Kéo một đường chắn ngang đây rồi bấm Đặt' : 'Kéo chuột một đường chắn ngang đây', this.out(0))),
+        say: t => this.fetch('Lũy', { tre: this.host.plan() ? 2 : Math.max(2, (WALLS - this.number('luy')) * 2) }, () => this.lay('luy', 'Giặc sẽ tới từ phía này. Chọn Lũy', t ? 'Kéo một đường chắn ngang đây rồi bấm Đặt' : 'Kéo chuột một đường chắn ngang đây', this.out(0))),
       },
-      { id: 'chong', when: first, done: () => this.number('chong') >= STAKES, say: () => this.fetch({ tre: 2 }, () => this.lay('chong', 'Chọn Bãi chông', 'Cắm chông trước lũy', this.out(4))) },
-      { id: 'gian', when: first, done: () => this.number('thieu') > 0, say: () => this.fetch({ go: 10, da: 4 }, () => this.lay('thieu', 'Chọn Giàn thiêu, để đổi xác giặc lấy tiền', 'Dựng giàn thiêu gần lũy', this.out(-5))) },
+      { id: 'chong', when: first, done: () => this.number('chong') >= STAKES, say: () => this.fetch('Bãi chông', { tre: 2 }, () => this.lay('chong', 'Chọn Bãi chông', 'Cắm chông trước lũy', this.out(4))) },
+      { id: 'gian', when: first, done: () => this.number('thieu') > 0, say: () => this.fetch('Giàn thiêu', { go: 10, da: 4 }, () => this.lay('thieu', 'Chọn Giàn thiêu, để đổi xác giặc lấy tiền', 'Dựng giàn thiêu gần lũy', this.out(-5))) },
       { id: 'tu', when: first, done: () => !first(), say: () => ({ text: 'Xong rồi thì thổi tù và, gọi giặc tới', key: 'G' }) },
 
       // the first fight, dusk and night
@@ -176,7 +167,6 @@ export class Guide {
       { id: 'dem', when: () => this.s.phase === 'dem' && this.s.foes.n > 0, done: () => false, life: 7, say: () => ({ text: 'Xác dậy rồi! Về gần lửa mà đánh', at: this.fire, up: 5 }) },
 
       // later, when it first matters
-      { id: 'hoc', when: () => this.s.self.points > 0 && !fight(), done: () => this.s.self.learnt.length > 0, life: 10, say: t => ({ text: t ? 'Lên cấp rồi. Mở cây kỹ năng mà học' : 'Lên cấp rồi. Mở cây kỹ năng', key: 'K' }) },
       { id: 'nhaDai', when: () => morning() && this.s.day > 1, done: () => heart(this.s) > 1, life: 14, say: () => ({ text: 'Nâng lửa thiêng lên Nhà dài để mở chòi nỏ', key: 'E', at: this.fire, up: 5 }) },
       {
         id: 'ban', when: () => morning() && this.s.day > 1 && this.friend() !== null, done: () => this.s.mates.some(m => m.state !== 'xa'), life: 14,
@@ -210,11 +200,11 @@ export class Guide {
   }
 
   private put(id: string, l: Line | null) {
-    const sig = l ? `${id}|${l.text}|${l.key ?? ''}|${l.at ? 1 : 0}` : ''
+    const sig = l ? `${id}|${l.text}|${l.goal?.name ?? ''}|${l.key ?? ''}|${l.at ? 1 : 0}` : ''
     if (l?.at) { this.at.x = l.at.x; this.at.z = l.at.z; this.at.y = Math.max(0, this.w.land.y(l.at.x, l.at.z)) + (l.up ?? 2) }
     if (sig === this.shown) return
     this.shown = sig
-    this.host.hint(l ? { id, text: l.text, key: this.touch ? undefined : l.key, at: l.at ? (this.at = { ...this.at }) : undefined } : null)
+    this.host.hint(l ? { id, text: l.text, goal: l.goal, key: this.touch ? undefined : l.key, at: l.at ? (this.at = { ...this.at }) : undefined } : null)
   }
   private hush() { this.now = null; this.put('', null) }
   private mark(q: Step) { this.s.marks['g.' + q.id] = 1; if (q === this.now) { this.hush(); this.rest = PAUSE } }

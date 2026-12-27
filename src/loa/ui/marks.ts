@@ -2,9 +2,9 @@
  * What is written into the world: on one canvas the health of those who matter, numbers and goods that fly up, arrows at the
  * rim toward what the camera does not see; and two slips of paper, "E: ..." over what is at hand and the words of a general.
  */
-import { FOE, NODE, WORK } from '../core/data.ts'
+import { FOE, NODE, RES_NAME, WORK } from '../core/data.ts'
 import { HERO } from '../core/heroes.ts'
-import { FOES, RES, isBoss, type Ev, type HeroId, type Hint, type Near, type Res, type State } from '../core/types.ts'
+import { FOES, RES, isBoss, type Cost, type Ev, type HeroId, type Hint, type Near, type Res, type State } from '../core/types.ts'
 import { TAU, clamp } from '../../core/math.ts'
 import { el, flag, text } from '../../ui/dom.ts'
 import { coin, sheet } from '../../ui/paint.ts'
@@ -18,6 +18,8 @@ const SECTORS = 24, POOL = 40, GIANT = FOES.indexOf('xacKhong')
 const LOOK = 160
 /** a general not met yet is felt from here, one with a wish from there */
 const NEAR = 40, FAR = 60
+/** splints at most at one time; how high over the ground each kind wears his */
+const HURT = 26, TALL = FOES.map(k => (k === 'ky' || k === 'xacKy' ? 3.2 : k === 'xe' ? 2.9 : k === 'nem' ? 4 : k === 'phap' ? 2.9 : 2.4))
 /** seconds a landing stays marked */
 const ALERT = 9
 const PIGMENT: Record<Res, string> = { go: '#c47d45', tre: '#8fb85a', rom: '#ecc048', da: '#c4baa3', dong: '#d8923a', sat: '#a19a8f', lua: '#f0c23c', tien: '#f2c23e' }
@@ -53,6 +55,8 @@ export class Marks {
   private alerts: { gate: number; t: number }[] = []
   private people: { id: HeroId; word: string; done: boolean }[] = []
   private lag = new Map<number, number>()
+  /** where the splint of each of them stood last */
+  private scars = new Map<number, number>()
   /** hint with a place in the world */
   at: Hint['at'] | null = null
   // what flies up: place, value, age, kind (-1 a blow, else the number of the good)
@@ -90,6 +94,7 @@ export class Marks {
         this.quiet = 0.045
         this.pop(-1, Math.round(e.dmg), e.x + (Math.random() - 0.5) * 0.7, e.y + 1.4, e.z, e.crit)
         break
+      case 'dau': { const h = this.kit.host.s.self; if (e.dmg >= 1) this.pop(-2, Math.round(e.dmg), h.x + (Math.random() - 0.5) * 0.8, h.y + 2.7, h.z, e.dmg > 20); break }
       case 'gat': if (e.self) this.pop(RES.indexOf(e.res), e.n, e.x, e.y + 1.6, e.z, false); break
       case 'roi': this.pop(RES.indexOf(e.res), e.n, e.x, e.y + 1, e.z, false); break
       case 'xacThieu': if (e.coins) this.pop(RES.indexOf('tien'), e.coins, e.x, e.y + 2.4, e.z, true); break
@@ -168,6 +173,10 @@ export class Marks {
       break
     }
 
+    // ---- he himself, and those he and his have just wounded: a splint over each, that runs down with every blow
+    if (me.down <= 0 && me.hp < me.maxHp && (me.hurtT < 4 || me.hp < me.maxHp * 0.35)) { const p = host.project(me.x, me.y + 2.75, me.z); this.bar(p.x, p.y, 54 * u, me.hp / me.maxHp, SON, me.hurtT < 0.12) }
+    this.wounded(s, me.x, me.z, dt)
+
     // ---- friends who bleed, and the great ones
     for (const m of s.mates) {
       if (m.state !== 'theo' || m.hp >= m.maxHp * 0.99) continue
@@ -213,6 +222,24 @@ export class Marks {
     if (this.dirty === this.cv.hidden) this.cv.hidden = !this.dirty
   }
 
+  /** health of the common soldiers: only of those struck a moment ago and near enough to matter, so that a great battle stays a picture and not a list */
+  private wounded(s: State, x: number, z: number, dt: number) {
+    const f = s.foes, { host, u } = this.kit
+    let left = HURT
+    if (this.scars.size > 400) this.scars.clear()
+    for (let i = 0; i < f.n && left; i++) {
+      if (f.hurtT[i] > 2.6 || f.hp[i] <= 0 || f.hp[i] >= f.maxHp[i] || f.kind[i] >= GIANT) continue
+      if (Math.abs(f.x[i] - x) > 19 || Math.abs(f.z[i] - z) > 15) continue
+      const p = host.project(f.x[i], f.y[i] + TALL[f.kind[i]], f.z[i])
+      if (!p.on) continue
+      const v = f.hp[i] / f.maxHp[i], id = f.id[i], was = this.scars.get(id) ?? 1, now = Math.max(v, f.hurtT[i] > 0.12 ? was - dt * 1.4 : was)
+      this.scars.set(id, now); left--
+      this.g.globalAlpha = clamp((2.6 - f.hurtT[i]) * 3)
+      this.bar(p.x, p.y, 30 * u, v, SON, f.hurtT[i] < 0.08, now)
+    }
+    this.g.globalAlpha = 1
+  }
+
   /** landings by their names, the thickest crowds by their numbers, the fire when it is struck */
   private rim(dt: number, fire: { x: number; z: number; hurtT: number } | null) {
     const { host, w, h } = this.kit, { land } = host.w
@@ -246,7 +273,8 @@ export class Marks {
       if (!p.on) continue
       g.globalAlpha = clamp((life - t) * 4)
       const big = this.pb[i], pop = t < 0.1 ? 0.7 + t * 5 : 1.2 - Math.min(0.2, (t - 0.1) * 1.4)
-      if (this.pk[i] < 0) this.word(p.x, p.y, String(this.pn[i]), (big ? 22 : 14) * pop, big ? '#ffd76a' : SHELL)
+      if (this.pk[i] === -2) this.word(p.x, p.y, '-' + this.pn[i], (big ? 25 : 19) * pop, '#ff5a42')
+      else if (this.pk[i] < 0) this.word(p.x, p.y, String(this.pn[i]), (big ? 22 : 14) * pop, big ? '#ffd76a' : SHELL)
       else {
         const z = (big ? 30 : 22) * pop * Math.max(u, 0.9), word = '+' + this.pn[i], im = this.pics[this.pk[i]]
         this.word(p.x - z * 0.2, p.y, word, (big ? 23 : 17) * pop, SHELL, 'right')
@@ -352,9 +380,11 @@ export class Prompt {
     for (const n of [this.el, this.thumb]) n.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); kit.host.use() })
   }
 
-  update(hide: boolean) {
+  /** `told`: what the first fire lacks is written over its place already */
+  update(hide: boolean, told = false) {
     const s = this.kit.host.s
     let q = hide ? null : this.kit.host.near()
+    if (told && q?.kind === 'nhom' && q.no) q = null
     // in a fight nobody wants to look at houses; E would still open them
     if (q?.kind === 'nha' && (s.phase === 'giac' || s.phase === 'dem')) q = null
     this.on(!!q)
@@ -369,6 +399,52 @@ export class Prompt {
     const n = q.kind === 'gom' ? this.kit.host.s.wilds.find(o => o.id === q.id) : null
     this.thumb.querySelector('.l-o-hinh')!.innerHTML = n ? resIcon(NODE[n.kind].res) : icon(ART[q.kind])
     this.thumb.setAttribute('aria-label', q.say)
+  }
+}
+
+/** What is to be made next, what it takes and how much of it is there: on a slip over the fire, where it is made, or at the rim of the picture on that side. */
+export class Site {
+  readonly el: HTMLElement
+  /** from the guide; without one the first fire speaks for itself as long as it is not lit */
+  goal: { name: string; cost: Cost } | null = null
+  private kit: LKit
+  private name: (v: string) => void
+  private list: HTMLElement
+  private rows: { r: Res; need: number; n: (v: string) => void; done: (v: boolean) => void }[] = []
+  private sig = ''
+  private on: (v: boolean) => void
+
+  constructor(kit: LKit) {
+    this.kit = kit
+    this.el = el('div', 'l-bep')
+    kit.skins.add(this.el, sheet({ line: 2.4 }))
+    this.name = text(el('b', 'fd', this.el)); this.list = el('div', '', this.el)
+    this.on = flag(this.el, 'hien')
+    this.lay({ name: 'Bếp lửa', cost: WORK.loi.cost[0] })
+  }
+  private lay(g: { name: string; cost: Cost }) {
+    const sig = g.name + JSON.stringify(g.cost)
+    if (sig === this.sig) return
+    this.sig = sig
+    this.name(g.name); this.list.textContent = ''
+    this.rows = (Object.keys(g.cost) as Res[]).map(r => {
+      const n = el('span', 'l-bep-mot', this.list, resIcon(r))
+      n.setAttribute('aria-label', RES_NAME[r])
+      return { r, need: g.cost[r]!, n: text(el('span', 'fd', n)), done: flag(n, 'du') }
+    })
+  }
+
+  /** true while it is shown */
+  update(s: State, hide: boolean): boolean {
+    const g = this.goal ?? (s.works.some(b => b.kind === 'loi') ? null : { name: 'Bếp lửa', cost: WORK.loi.cost[0] }), show = !hide && !!g && s.phase === 'sang'
+    this.on(show)
+    if (!show) return false
+    this.lay(g)
+    for (const q of this.rows) { const have = Math.floor(s.stock[q.r]); q.n(`${Math.min(have, q.need)}/${q.need}`); q.done(have >= q.need) }
+    const { w, h, u, host, form } = this.kit, p = host.project(0, host.w.land.y(0, 0) + 4.9, 0), side = form === 'rong' ? 120 * u : 92
+    const x = clamp(p.x, side, w - side), y = clamp(p.y, form === 'rong' ? 232 * u : form === 'thap' ? 150 : 232, h - (form === 'rong' ? 250 * u : form === 'thap' ? 120 : 330))
+    this.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`
+    return true
   }
 }
 

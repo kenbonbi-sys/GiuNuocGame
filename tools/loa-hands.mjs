@@ -108,6 +108,8 @@ try {
     }
     return (await get(`s.stock.${res}`)) >= upTo
   }
+  /** what the slip over the fire asks for */
+  const slip = name => until(`(q => q.classList.contains('hien') && q.querySelector('b').textContent === '${name}')(document.querySelector('.l-bep'))`, 5000)
   const line = f => until(`g.guide.page === '${f}'`, 5000)
   const at = (x, z) => get(`g.view.project(${x}, g.sim.w.land.y(${x}, ${z}), ${z})`)
   /** a card in the hand, then a press or a line on the ground */
@@ -158,8 +160,8 @@ try {
   await legs(0.1, 1); await sleep(700); await legs(0, 0); await sleep(120)
   const b = await get(`({ x: h.x, z: h.z })`)
   ok('walking, down the screen', b.z - a.z > 2, `moved ${(b.x - a.x).toFixed(1)} ${(b.z - a.z).toFixed(1)}`)
-  ok('then to the sticks', await line('canh')); await sleep(400); await shot('canh-kho')
-  ok('sticks', await gather('canh', 'go', 12)); ok('then to the pebbles', await line('cuoi'))
+  ok('then what the fire needs is shown', await line('nhom') && await slip('Bếp lửa')); await sleep(400); await shot('canh-kho')
+  ok('sticks', await gather('canh', 'go', 12)); ok('it still asks for pebbles', await slip('Bếp lửa'))
   ok('pebbles', await gather('cuoi', 'da', 8)); ok('then to the fire', await line('nhom'))
   await walk(0, 4, 1.5); await sleep(200); await shot('nhom-lua'); await use()
   ok('E lights the fire', await until(`s.works.some(b => b.kind === 'loi')`, 2000)); await sleep(700); await shot('lua-chay')
@@ -167,7 +169,7 @@ try {
   if ((await get('s.stock.go')) < 5) ok('more sticks', await gather('canh', 'go', 5)); if ((await get('s.stock.da')) < 4) await gather('cuoi', 'da', 4)
   await make('Rìu đá', `h.tool === 1`)
   // the one villager may have fetched enough of it meanwhile, then it is the crossbow already
-  ok('then to the bamboo', (await line('tre')) || (await get(`g.guide.page === 'no' && s.stock.tre >= 10`)), await get(`g.guide.page + ', ' + s.stock.tre + ' bamboo'`))
+  ok('then what the crossbow needs', await line('no') && await slip('Nỏ'), await get(`g.guide.page + ', ' + s.stock.tre + ' bamboo'`))
   ok('bamboo', await gather('tre', 'tre', 26))
   await make('Nỏ', `h.owned.includes('no')`)
   if ((await get('s.stock.tre')) < 16) ok('more bamboo', await gather('tre', 'tre', 16))

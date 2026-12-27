@@ -150,6 +150,21 @@ export class Pool {
     return true
   }
 
+  /** A limb of the one last put into `body`: it hangs at `p` in him, is thrust forward by `push`, out by `lift`, and turned about its joint, `x` down and forward, `y` across. */
+  joint(body: Pool, p: readonly number[], push: number, lift: number, x: number, y: number) {
+    if (this.n >= this.cap) this.grow()
+    const b = body.m, k = (body.n - 1) * 16, e = this.m, i = this.n * 16, px = p[0], py = p[1] + lift, pz = p[2] + push, cx = cos(x), sx = sin(x), cy = cos(y), sy = sin(y)
+    for (let j = 0; j < 3; j++) {
+      const u = b[k + j], v = b[k + 4 + j], w = b[k + 8 + j]
+      // turned across first, then down
+      const a0 = u * cy - w * sy, a2 = u * sy + w * cy
+      e[i + j] = a0; e[i + 4 + j] = v * cx + a2 * sx; e[i + 8 + j] = a2 * cx - v * sx
+      e[i + 12 + j] = b[k + 12 + j] + u * px + v * py + w * pz
+    }
+    for (let j = 0, q = (body.n - 1) * 4, a = this.n * 4; j < 4; j++) this.a[a + j] = body.a[q + j]
+    this.n++
+  }
+
   /** The same with a matrix that is there already, from `lay` or a Matrix4; `at` the place of its first number. Its last corner is its size. */
   copy(from: ArrayLike<number>, at: number, phase: number, flash = 0, pace = 0, gone = 0) {
     if (!Sight.reaches(from[at + 12], from[at + 13], from[at + 14], this.reach * from[at + 15])) return
@@ -269,11 +284,16 @@ const SMALL = FOES.filter(k => !isBoss(k)) as Small[], K = SMALL.length
 const BOSSES = FOES.filter(isBoss), NO = Object.fromEntries(FOES.map((k, i) => [k, i])) as Record<FoeKind, number>
 const col = (f: (k: Small) => number) => Float32Array.from(SMALL, f)
 /** how fast each walks when he walks as he should; seconds the dead take to get up; how high he is */
+const XE = SMALL.indexOf('xe'), NEM = SMALL.indexOf('nem')
 const SPEED = col(k => FOE[k].speed), RISE = col(k => (k === 'xacKhong' ? 2.2 : isDead(k) ? 1.35 : 0))
 /** how a blow is thrown: seconds it takes in all, how far he bends into it, how far he steps into it. Archers and sorcerers lean away */
-const BLOW = col(k => (k === 'xe' ? 1.3 : k === 'nem' ? 1.1 : k === 'xacKhong' ? 1.35 : k === 'cung' || k === 'phap' ? 0.7 : 0.46))
-const BEND = col(k => (k === 'xe' ? 0 : k === 'nem' ? 0.1 : k === 'xacKhong' ? 0.5 : k === 'cung' || k === 'phap' ? -0.2 : k === 'ky' || k === 'xacKy' ? 0.16 : 0.48))
-const REACH = col(k => (k === 'xe' ? 1.1 : k === 'nem' ? -0.3 : k === 'xacKhong' ? 0.8 : k === 'cung' || k === 'phap' ? -0.12 : k === 'ky' || k === 'xacKy' ? 0.5 : 0.32))
+const BLOW = col(k => (k === 'xe' ? 1.3 : k === 'nem' ? 1.1 : k === 'xacKhong' ? 1.35 : k === 'cung' || k === 'phap' ? 0.7 : k === 'xac' || k === 'xacGiap' ? 0.72 : 0.62))
+const BEND = col(k => (k === 'xe' ? 0 : k === 'nem' ? 0.1 : k === 'xacKhong' ? 0.5 : k === 'cung' || k === 'phap' ? -0.05 : k === 'ky' || k === 'xacKy' ? 0.05 : k === 'xac' || k === 'xacGiap' ? 0.14 : 0.1))
+const REACH = col(k => (k === 'xe' ? 1.1 : k === 'nem' ? -0.3 : k === 'xacKhong' ? 0.8 : k === 'cung' || k === 'phap' ? -0.05 : k === 'ky' || k === 'xacKy' ? 0.3 : 0.12))
+/** what his arm does: a spear is levelled and driven home, a sabre comes down from above, a staff is raised, the dead claw */
+const ARM = SMALL.map(k => (k === 'bo' || k === 'ky' ? 1 : k === 'khien' ? 2 : k === 'phap' ? 3 : k === 'xac' || k === 'xacKy' || k === 'xacGiap' ? 4 : 0))
+/** how far a spear has to come down to lie level: the rider's nearly does */
+const LEVEL = SMALL.map(k => (k === 'ky' ? 0.36 : 0.84))
 /** the share of the move at which it lands: LAND in sim/army.ts */
 const LAND = col(k => (k === 'xe' ? 0.7 : k === 'nem' ? 0.55 : k === 'xacKhong' ? 0.8 : k === 'cung' || k === 'phap' ? 0.35 : 0.24) ), DEAD = SMALL.map(k => isDead(k)), LONG = SMALL.map(k => k === 'ky' || k === 'xacKy' || k === 'xe' || k === 'nem')
 for (let i = 0; i < K; i++) LAND[i] /= BLOW[i]
@@ -290,6 +310,19 @@ const GONE = 256
 /** A blow: back a little, into it, and home. `at`: where on the way it lands. */
 const thrust = (t: number, at: number) => (t < at * 0.55 ? -0.35 * sin((t / (at * 0.55)) * PI * 0.5) : t < at ? -0.35 + 1.35 * ((t - at * 0.55) / (at * 0.45)) ** 2 : max(0, 1 - ((t - at) / (1 - at)) ** 0.7))
 
+/** where the arm is on its way: turned down, turned across, thrust forward, raised; and how the trunk turns after it */
+const J = { x: 0, y: 0, push: 0, lift: 0, twist: 0 }
+/** `t` 0..1 of the move, `at` where it lands, `how` as in ARM */
+function swing(how: number, level: number, t: number, at: number) {
+  // drawn back slowly, there in no time, a moment in it, and slowly home
+  const back = smooth(0, at * 0.62, t), hit = clamp((t - at * 0.68) / (at * 0.32)) ** 2, home = smooth(at + 0.12, 1, t), k = 1 - home, d = (back - hit) * k, h = hit * k
+  if (how === 1) { J.x = level * back * k; J.y = 0; J.push = -0.34 * d + 0.66 * h; J.lift = -0.1 * back * k; J.twist = -0.42 * d + 0.34 * h }
+  else if (how === 2) { J.x = -1.25 * d + 1.35 * h; J.y = 0.25 * h; J.push = 0.2 * h; J.lift = 0.12 * d; J.twist = -0.35 * d + 0.3 * h }
+  else if (how === 3) { J.x = -0.35 * d + 0.3 * h; J.y = 0; J.push = 0.12 * h; J.lift = 0.24 * back * k; J.twist = 0 }
+  else { J.x = -1.15 * d + 0.75 * h; J.y = 0.35 * h; J.push = 0.3 * h - 0.1 * d; J.lift = 0.1 * d; J.twist = -0.3 * d + 0.4 * h }
+}
+const REST = () => { J.x = J.y = J.push = J.lift = J.twist = 0 }
+
 interface Puppet { p: BossFigure; id: number; /** 0 up and about, ..1 falling, 1 lying, ..2 fading */ k: number; /** the last picture he was needed for */ seen: number; /** the body he is now, or -1 */ body: number; s: BossPose; w: Walkers }
 
 export class Crowd {
@@ -297,6 +330,7 @@ export class Crowd {
   drawn = 0
   private near: Pool[] = []
   private far: Pool[] = []
+  private arms: (Pool | null)[] = []
   private down: Pool[] = []
   private model: FoeModel[] = []
   private scene: THREE.Scene
@@ -333,6 +367,7 @@ export class Crowd {
     if (this.near[k]) return
     const m = (this.model[k] = foeModel(SMALL[k])), many = SMALL[k] === 'bo' || SMALL[k] === 'xac', big = SMALL[k] === 'xe' || SMALL[k] === 'nem' || SMALL[k] === 'xacKhong'
     this.near[k] = new Pool(this.scene, m.geo, big ? 32 : many ? FULL : 256, { who: 1, fade: true, noMirror: true })
+    this.arms[k] = m.arm ? new Pool(this.scene, m.arm.geo, many ? FULL : 256, { who: 1, fade: true, noMirror: true }) : null
     this.far[k] = new Pool(this.scene, m.far, big ? 32 : many ? 1200 : 400, { who: 1, fade: true, noMirror: true })
     this.down[k] = new Pool(this.scene, m.fallen, big ? 32 : many ? 512 : 128, { noMirror: true })
   }
@@ -344,14 +379,14 @@ export class Crowd {
 
   /** `x`, `z`: where the camera looks; `fine`: how many dots of the picture there are to a unit of the world; `night` 0..1 */
   sync(w: World, beat: Beat, dt: number, time: number, x: number, z: number, fine: number, night: number) {
-    for (let k = 0; k < this.near.length; k++) if (this.near[k]) { this.near[k].begin(); this.far[k].begin(); this.down[k].begin() }
+    for (let k = 0; k < this.near.length; k++) if (this.near[k]) { this.near[k].begin(); this.far[k].begin(); this.down[k].begin(); this.arms[k]?.begin() }
     this.drawn = 0
     if (beat.n) this.roll(w.s)
     this.foes(w, beat, dt, time, x, z, fine)
     this.crumble(dt)
     this.bodies(w)
     this.chiefs(w, beat, dt, night)
-    for (let k = 0; k < this.near.length; k++) if (this.near[k]) { this.near[k].end(); this.far[k].end(); this.down[k].end() }
+    for (let k = 0; k < this.near.length; k++) if (this.near[k]) { this.near[k].end(); this.far[k].end(); this.down[k].end(); this.arms[k]?.end() }
   }
 
   /** The rows of the last step against those of this one: who is missing has fallen, burnt or gone aboard. */
@@ -409,15 +444,17 @@ export class Crowd {
       hist[d < CLOSE ? d : CLOSE]++
       // ---- what he is doing
       const seed = f.seed[i], act = f.act[i], hurt = f.hurtT[i] + late, hit = f.hitT[i] + late, age = f.age[i] + late
-      let pitch = 0, roll = 0, sx = 1, sy = 1, flash = 0, gone = 0, fx = 0
-      if (hit < BLOW[k]) { const t = thrust(hit / BLOW[k], LAND[k]); pitch += BEND[k] * t; fx = REACH[k] * t }
+      let pitch = 0, roll = 0, sx = 1, sy = 1, flash = 0, gone = 0, fx = 0, yaw = face
+      REST()
+      if (hit < BLOW[k]) { const t = thrust(hit / BLOW[k], LAND[k]); pitch += BEND[k] * t; fx = REACH[k] * t; if (ARM[k]) { swing(ARM[k], LEVEL[k], hit / BLOW[k], LAND[k]); yaw += J.twist; if (t > 0) sy -= 0.05 * t } }
       if (act === DO.choang) { roll += sin(time * 23 + seed * 40) * 0.17; pitch -= 0.12 }
       else if (act === DO.rut) pitch += 0.22
       if (hurt < 0.5) {
         // struck: squeezed flat, thrown back, and up again
         const q = exp(-hurt * 13), heavy = LONG[k] || k === 10 ? 0.35 : 1
-        sx += 0.2 * q * heavy; sy -= 0.28 * q * heavy; pitch -= 0.34 * q * heavy
-        if (hurt < 0.09) flash = 0.8
+        sx += 0.2 * q * heavy; sy -= 0.28 * q * heavy; pitch -= 0.26 * q * heavy
+        // flesh shows red, wood and old bones white
+        if (hurt < 0.14) flash = DEAD[k] || k === XE || k === NEM ? 0.5 : -0.7 + hurt * 3.5
       }
       if (f.burn[i] > 0) { gone = 0.27 + 0.05 * sin(time * 9 + seed * 50) }
       if (f.slow[i] > 0) { roll += sin(time * 5 + seed * 30) * 0.1; pitch += 0.12 }
@@ -427,11 +464,14 @@ export class Crowd {
         const t = age / RISE[k], u = 1 - (1 - t) ** 2.2
         y -= (1 - u) * (this.model[k].height + 0.1); roll += sin(time * 19 + seed * 50) * 0.13 * (1 - t); pitch -= 0.45 * (1 - u)
       } else if (age < 0.25) sx = sy = 0.4 + age * 2.4
-      if (fx) pool.put(x + sin(face) * fx, y, z + cos(face) * fx, face, sx, sy, sx, flash, phase, STILL, gone, pitch, roll)
+      if (fx || yaw !== face) pool.put(x + sin(face) * fx, y, z + cos(face) * fx, yaw, sx, sy, sx, flash, phase, STILL, gone, pitch, roll)
       else pool.put(x, y, z, face, sx, sy, sx, flash, phase, STILL, gone, pitch, roll)
+      if (isNear) this.limb(k)
       this.drawn++
     }
   }
+  /** the right arm of the one just put in his place, as J says */
+  private limb(k: number) { const a = this.arms[k]; if (a) a.joint(this.near[k], this.model[k].arm!.pivot, J.push, J.lift, J.x, J.y) }
   private pace(k: number) { return this.model[k] ? this.model[k].pace : 10 }
 
   /** The risen fall apart in embers; the living who reach their boats step out of the picture. */
@@ -447,7 +487,8 @@ export class Crowd {
       const u = t / span
       if (g.how[i]) { this.far[k].put(g.x[i], g.y[i], g.z[i], g.f[i], 1 - u); continue }
       const side = g.s[i] < 0.5 ? 1 : -1
-      this.near[k].put(g.x[i], g.y[i] - u * 0.35, g.z[i], g.f[i], 1, 1 - u * 0.35, 1, max(0, 0.5 - u * 2), 0, STILL, 0.12 + u * 0.95, u * u * 0.7 * side, u * u * 0.5 * (g.s[i] - 0.5))
+      REST()
+      if (this.near[k].put(g.x[i], g.y[i] - u * 0.35, g.z[i], g.f[i], 1, 1 - u * 0.35, 1, max(0, 0.5 - u * 2), 0, STILL, 0.12 + u * 0.95, u * u * 0.7 * side, u * u * 0.5 * (g.s[i] - 0.5))) this.limb(k)
     }
   }
 
@@ -478,7 +519,8 @@ export class Crowd {
     const t = sec / FALL, f = yawOf(b), s = sin(f), c = cos(f), near = this.near[k], big = LONG[k] ? 0.4 : 1
     if (t < 0.68) {
       const u = (t / 0.68) ** 1.7, a = b.face + wrapAngle(f - b.face) * u
-      near.put(b.x + s * 0.8 * u * big, b.y, b.z + c * 0.8 * u * big, a, 1, 1 - 0.1 * u, 1, max(0, 0.55 - t * 2), b.seed * 60, STILL, 0, -u * 1.38 * big, (b.seed - 0.5) * 0.5 * u)
+      REST(); J.x = -0.7 * u
+      if (near.put(b.x + s * 0.8 * u * big, b.y, b.z + c * 0.8 * u * big, a, 1, 1 - 0.1 * u, 1, max(0, 0.55 - t * 2), b.seed * 60, STILL, 0, -u * 1.38 * big, (b.seed - 0.5) * 0.5 * u)) this.limb(k)
     } else {
       const u = (t - 0.68) / 0.32
       this.down[k].put(b.x, b.y + 0.16 * sin(u * PI) * (1 - u), b.z, f, 1 + 0.08 * (1 - u), 0.8 + 0.2 * u + 0.12 * sin(u * PI), 1, 0, b.seed * 9)

@@ -114,6 +114,9 @@ interface Pose {
 const trunk = (g: Geo, o: Pose, f: (g: Geo) => void) => g.at([0, HIP, 0], q => q.at([0, -HIP, 0], f), [o.lean ?? 0, 0, o.roll ?? 0])
 const skull = (g: Geo, o: Pose, w: Walk, f: (g: Geo, w: Walk) => void) => held(g, [0, HEAD - 0.22, 0], [o.nod ?? 0, 0, o.tilt ?? 0], w.top, (q, a) => q.at([0, 0.22, 0], r => f(r, { ...w, top: a! })))
 
+/** The near figure is cut twice: the man without his right arm, and the arm with what it holds, which strikes by itself. */
+let cut: 'body' | 'arm' = 'body'
+
 // ------------------------------------------------------------------ near
 
 /** Straight or straddling legs in felt boots. */
@@ -137,13 +140,14 @@ function coat(g: Geo, d: Dress, o: Pose, w: Walk) {
   }
 }
 
-function chest(g: Geo, d: Dress, o: Pose, w: Walk) {
+function chest(g: Geo, d: Dress, o: Pose, w: Walk, whole = false) {
   const k = o.wide ?? 1, S = o.ride ? 7 : 9, front = S >> 1
   // it reaches down into the coat, so that nothing gapes when he bends
   const rows: Ring[] = [[0, 0.5, 0, 0.24 * k, 0.22], [0, 0.71, 0, 0.262 * k, 0.235], [0, 0.82, 0, 0.29 * k, 0.25], [0, 0.95, 0, 0.29 * k, 0.24], [0, 1.05, 0, 0.21 * k, 0.18], [0, 1.1, 0, 0.12, 0.12]]
-  shell(g, d.plate ? rows : rows.filter((_, i) => i !== 2), d.coat, { sides: S, anim: w.top, paint: (i, j, h) => (i === 0 ? d.belt : d.plate ? d.plate(i, j, h) : j === front + (i > 1 ? 1 : 0) || (d.dead && (i + j) % 4 === 0) ? d.trim : d.coat) })
+  if (cut === 'body') shell(g, d.plate ? rows : rows.filter((_, i) => i !== 2), d.coat, { sides: S, anim: w.top, paint: (i, j, h) => (i === 0 ? d.belt : d.plate ? d.plate(i, j, h) : j === front + (i > 1 ? 1 : 0) || (d.dead && (i + j) % 4 === 0) ? d.trim : d.coat) })
   // sleeve, cuff, fist
   for (const [s, [e, f]] of [[-1, o.right], [1, o.left]] as const) {
+    if (whole ? cut === 'arm' : (s < 0) !== (cut === 'arm')) continue
     const cuff = along(e, f, 0.62), wide = o.robe ? 1.9 : 1
     arm(g, [[s * 0.23 * k, 0.99, 0], e, cuff, along(e, f, 0.86)], [0.11, 0.1, 0.09 * wide, 0.085 * wide], d.coat, o.ride ? 4 : 5, w.arm, i => (i === 2 ? (d.dead ? d.skin : d.trim) : d.plate ? 'lamSam' : d.coat))
     bead(g, f, 0.1, d.skin, w.arm)
@@ -202,10 +206,12 @@ function head(g: Geo, d: Dress, w: Walk, few = false) {
   }
 }
 
-function man(g: Geo, d: Dress, o: Pose, w: Walk, holds?: (g: Geo, w: Walk) => void) {
+/** `tool`: what the right hand holds; `whole`: he strikes with all of himself and his arm stays on */
+function man(g: Geo, d: Dress, o: Pose, w: Walk, holds?: (g: Geo, w: Walk) => void, tool?: (g: Geo, w: Walk) => void, whole = false) {
+  if (cut === 'arm') { if (!whole) trunk(g, o, q => { chest(q, d, o, w); tool?.(q, w) }); return }
   if (!o.robe) legs(g, d, o, w)
   coat(g, d, o, w)
-  trunk(g, o, q => { chest(q, d, o, w); skull(q, o, w, (r, v) => head(r, d, v, o.ride)); holds?.(q, w) })
+  trunk(g, o, q => { chest(q, d, o, w, whole); skull(q, o, w, (r, v) => head(r, d, v, o.ride)); holds?.(q, w); if (whole) tool?.(q, w) })
 }
 
 // ------------------------------------------------------------------ far: the same man in some sixty triangles
@@ -641,7 +647,10 @@ const mounted = (g: Geo, dead: boolean, far: boolean) => {
     spear(q, ...LANCE, w.arm, { far, tuft: far ? undefined : 'trang', r: 0.036 }); if (!far) pennon(q, w.arm, 'trang', 'chamNhat')
   }
   if (far) { horseFar(g, h, a); g.at(SEAT, q => speck(q, d, p, seat, lance, 4)) }
-  else { horse(g, h, a); saddle(g, h, canter(a).body, dead ? 'lamSam' : 'chamNhat'); g.at(SEAT, q => man(q, d, p, seat, lance)) }
+  else {
+    if (cut === 'body') { horse(g, h, a); saddle(g, h, canter(a).body, dead ? 'lamSam' : 'chamNhat') }
+    g.at(SEAT, q => (dead ? man(q, d, p, seat, lance) : man(q, d, p, seat, undefined, lance)))
+  }
 }
 /** ribbons and bells of the sorcerer */
 function charms(g: Geo, w: Walk) {
@@ -656,7 +665,7 @@ const STAFF: [V3, V3] = [[-0.52, 0.02, 0.36], [-0.44, 2.0, 0.36]]
 const make: Record<Kind, { near(g: Geo): void; far(g: Geo): void; fallen(g: Geo): void; height: number; pace: number; draft?: number }> = {
   bo: {
     height: 1.95, pace: 13,
-    near: g => man(g, DRESS.bo, P.bo, march(0.31), (q, w) => { spear(q, [-0.5, 0.16, -0.42], [-0.36, 1.86, 0.98], w.arm, { tuft: 'toc' }); buckler(q, w.arm) }),
+    near: g => man(g, DRESS.bo, P.bo, march(0.31), (q, w) => buckler(q, w.arm), (q, w) => spear(q, [-0.5, 0.16, -0.42], [-0.36, 1.86, 0.98], w.arm, { tuft: 'toc' })),
     far: g => speck(g, DRESS.bo, P.bo, march(0.31), (q, w) => { spear(q, [-0.5, 0.16, -0.42], [-0.36, 1.86, 0.98], w.arm, { far: true }); disc(q, SHIELD.p, SHIELD.r, 0.4, 6, 'dai', w.arm); disc(q, [SHIELD.p[0] + 0.03, SHIELD.p[1] + 0.03, SHIELD.p[2] + 0.07], SHIELD.r, 0.15, 3, 'thep', w.arm) }),
     fallen: g => { asleep(g, DRESS.bo, 0.35); spear(g, [0.72, 0.05, 1.25], [0.86, 0.06, -0.85], none.top, { far: true }); disc(g, [-0.72, 0.07, 0.35], [-PI / 2 + 0.12, 0, 0], 0.37, 8, 'dai'); disc(g, [-0.72, 0.1, 0.35], [-PI / 2 + 0.12, 0, 0], 0.13, 4, 'thep') },
   },
@@ -665,7 +674,7 @@ const make: Record<Kind, { near(g: Geo): void; far(g: Geo): void; fallen(g: Geo)
     near: g => man(g, DRESS.cung, P.cung, march(0.3), (q, w) => {
       bow(q, w.arm); quiver(q, w.top)
       stick(q, [-0.12, 1.0, 0.18], [0.37, 0.97, 0.92], 0.016, 'rom', w.arm, 3); point(q, [0.36, 0.97, 0.9], [0.44, 0.965, 1.02], 0.04, 'thep', w.arm)
-    }),
+    }, undefined, true),
     far: g => speck(g, DRESS.cung, P.cung, march(0.3), (q, w) => { bow(q, w.arm, true); quiver(q, w.top, true) }),
     fallen: g => { asleep(g, DRESS.cung, -0.4); g.at([0.75, 0.06, 0.15], q => q.at([-BOW.p[0], -BOW.p[1], -BOW.p[2]], r => bow(r, none.top, true)), [-PI / 2, 0.2, 0.3]); for (const [x, a] of [[-0.62, 0.3], [-0.74, -0.15], [-0.56, 0.05]]) stick(g, [x, 0.05, 0.75], [x + a, 0.05, 0.05], 0.016, 'rom', undefined, 3) },
   },
@@ -678,6 +687,7 @@ const make: Record<Kind, { near(g: Geo): void; far(g: Geo): void; fallen(g: Geo)
     height: 2.2, pace: 10.5,
     near: g => man(g, DRESS.khien, P.khien, march(0.28), (q, w) => {
       pavise(q, w.top)
+    }, (q, w) => {
       // a broad sabre at the ready
       stick(q, [-0.57, 0.7, 0.2], [-0.57, 0.86, 0.3], 0.035, 'dai', w.arm); blade(q, [[-0.57, 0.84, 0.28], [-0.58, 1.2, 0.46], [-0.6, 1.55, 0.44], [-0.61, 1.74, 0.34]], [0.045, 0.06, 0.07, 0], [0, -0.4, 1], 'thep', { line, anim: w.arm })
     }),
@@ -691,7 +701,7 @@ const make: Record<Kind, { near(g: Geo): void; far(g: Geo): void; fallen(g: Geo)
   nem: { height: 3.5, pace: 8.5, draft: 0.5, near: sling, far: slingFar, fallen: slingDown },
   phap: {
     height: 2.6, pace: 10,
-    near: g => man(g, DRESS.phap, P.phap, march(0.24), (q, w) => { charms(q, w); crook(q, w.arm, ...STAFF) }),
+    near: g => man(g, DRESS.phap, P.phap, march(0.24), (q, w) => charms(q, w), (q, w) => crook(q, w.arm, ...STAFF)),
     far: g => speck(g, DRESS.phap, P.phap, march(0.24), (q, w) => {
       stick(q, ...STAFF, 0.045, 'mocSam', w.arm, 3); bead(q, [STAFF[1][0], 2.3, 0.34], 0.15, 'linh', w.arm)
       tris(q, [-0.8, 2.05, 0.36, -0.44, 2.0, 0.4, -0.44, 2.14, 0.36, -0.08, 2.05, 0.36, -0.44, 2.0, 0.4, -0.44, 2.14, 0.36], 'vai', w.arm)
@@ -718,13 +728,23 @@ const make: Record<Kind, { near(g: Geo): void; far(g: Geo): void; fallen(g: Geo)
   xacKhong: { height: 5.6, pace: 3.3, draft: 1.4, near: great, far: greatFar, fallen: greatDown },
 }
 
+/** his right shoulder, about which the arm turns; none for those who strike with all of themselves */
+const shoulder = (k: Kind): V3 | null => {
+  const p = P[k]
+  if (!p || k === 'cung') return null
+  const l = p.lean ?? 0, h = 0.99 - HIP, s: V3 = [-0.23 * (p.wide ?? 1), HIP + h * Math.cos(l), h * Math.sin(l)]
+  return p.ride ? [s[0] + SEAT[0], s[1] + SEAT[1], s[2] + SEAT[2]] : s
+}
+
 const done = new Map<Kind, FoeModel>()
 /** Built on first use, kept for good. */
 export function foeModel(k: Kind): FoeModel {
   let m = done.get(k)
   if (!m) {
-    const o = make[k], cut = (f: (g: Geo) => void) => { const g = new Geo(); f(g); return g.build() }
-    done.set(k, (m = { geo: cut(o.near), far: cut(o.far), fallen: cut(o.fallen), height: o.height, pace: o.pace, draft: o.draft ?? 0.9 }))
+    const o = make[k], shape = (f: (g: Geo) => void) => { const g = new Geo(); f(g); return g.build() }, at = shoulder(k)
+    let arm: FoeModel['arm'] = null
+    if (at) { cut = 'arm'; const geo = shape(o.near); cut = 'body'; geo.translate(-at[0], -at[1], -at[2]); arm = { geo, pivot: at } }
+    done.set(k, (m = { arm, geo: shape(o.near), far: shape(o.far), fallen: shape(o.fallen), height: o.height, pace: o.pace, draft: o.draft ?? 0.9 }))
   }
   return m
 }

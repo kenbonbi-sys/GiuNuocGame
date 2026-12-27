@@ -11,8 +11,9 @@ try {
   await p.evaluate(`loa.startAt(1); loa.settings.quality = 'cao'; loa.applySettings(); loa.s.left = Infinity`); await wait(1500)
   // set down somewhere: for pictures only
   const drop = async (name, x, z) => { await p.evaluate(`(() => { const { s, w } = loa.sim, h = s.self; let x = ${x}, z = ${z}; for (let r = 0; r < 60 && !(w.land.open(x, z) && w.land.y(x, z) > 0.3); r += 2) { x = ${x} + Math.cos(r) * r; z = ${z} + Math.sin(r) * r } h.x = x; h.z = z; s.left = Infinity; w.roam.settle() })()`); await wait(2600); await p.screenshot({ path: `${out}/${name}.jpg`, type: 'jpeg', quality: 88 }) }
-  const list = process.env.AT ? process.env.AT.split(';').map(q => { const [n, x, z] = q.split(','); return [n, +x, +z] }) : [['1-de', 108, 62], ['2-qua-song', 150, 92], ['3-tam-dao', -150, -215], ['4-bien', 505, 150], ['5-hoang-lien', -1100, -480], ['6-trang-an', -60, 440], ['7-tay-nguyen', 1190, 4300], ['8-mien-tay', 20, 6050], ['9-dong-van', -270, -1180]]
-  if (!run) for (const [n, x, z] of list) await drop(n, x, z)
+  const list = process.env.AT ? process.env.AT.split(';').map(q => { const [n, x, z, zoom = 1, phase] = q.split(','); return [n, +x, +z, +zoom, phase] }) : [['1-de', 108, 62], ['2-qua-song', 150, 92], ['3-tam-dao', -150, -215], ['4-bien', 505, 150], ['5-hoang-lien', -1100, -480], ['6-trang-an', -60, 440], ['7-tay-nguyen', 1190, 4300], ['8-mien-tay', 20, 6050], ['9-dong-van', -270, -1180]]
+  // AT="name,x,z[,zoom[,phase]];..."
+  if (!run) for (const [n, x, z, zoom = 1, phase] of list) { await p.evaluate(`loa.view.zoom = ${zoom}; ${phase ? `loa.s.phase = '${phase}'; loa.s.t = 0` : ''}`); await drop(n, x, z); if (phase) { await wait(5000); await p.screenshot({ path: `${out}/${n}-sau.jpg`, type: 'jpeg', quality: 88 }) } }
   else {
     // straight on over plain, hill, river and sea, twice as fast as anybody runs: down to the Mekong, or round the north when the time is short
     const r = await p.evaluate(async run => {

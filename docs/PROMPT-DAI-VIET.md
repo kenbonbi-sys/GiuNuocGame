@@ -34,8 +34,10 @@ Biến Loa Thành từ một hòn đảo 256 × 256 thành một thế giới li
 
 ## Cách làm trong code
 
-- **Toạ độ thế giới + cửa sổ trượt.** `SIZE/HALF/N/CELL` trong `core/types.ts` đang là cả thế giới, đổi nghĩa thành kích thước *cửa sổ* quanh người chơi. `land`, `grid`, `ground`, `wilds` đọc và ghi theo toạ độ thế giới, cửa sổ dời từng nấc 32 đơn vị.
-- **Đất là một hàm.** `height(x, z)` và `biome(x, z)` = bản đồ nền của Việt Nam (độ cao thô, bờ biển, sông lớn) + nhiễu chi tiết. Không lưu đất, chỉ lưu thay đổi: cây đã chặt, công trình, trại đã phá.
+- **Cổ Loa giữ nguyên, đất nước bọc ngoài.** Ô vuông 256×256 của Cổ Loa (lưới, đường giặc đi, công trình, bản lưu) không đổi. Vùng nước quanh nó là sông Hồng, có năm con đê đi ra. Nhờ vậy bản lưu cũ vẫn mở được và cân bằng trận đánh không đổi.
+- **Ngoài đó đất là một hàm.** `sim/world.ts` tính độ cao và loại đất từng mảnh 32×32 đơn vị từ bản đồ viết tay trong `core/viet.ts` (bờ biển, biên giới, sông, núi, địa danh) cộng nhiễu. Không tải dữ liệu địa lý nào. Chỉ lưu thứ người chơi đã đổi (`State.cut`).
+- **Hình là cửa sổ 8×8 mảnh trượt theo camera** (`view/ground.ts`), mỗi khung hình thay nhiều nhất một mảnh. Cây và đá gom được do `sim/roam.ts` đưa vào khi tới gần.
+- **Chưa làm ở giai đoạn 1:** xây ngoài ô Cổ Loa; hai người chơi chung ra khỏi Cổ Loa (`Land.shut`, giai đoạn 5 sẽ mở).
 - **Luật chạy ba mức:** quanh người chơi chạy đủ; thành nhà khi vắng chủ thì tính gọn từng nhịp; nơi khác đứng yên.
 - **Quân Nguyên** vẫn kéo tới thành nhà theo ngày. Khi chủ đi xa thì có tù và báo động và chỉ đường về.
 
@@ -72,5 +74,3 @@ Gần Cổ Loa có sẵn mười mấy người, nên người mới không ph�
 ## Rủi ro cần biết trước
 
 - Giai đoạn 1 đụng vào khoảng 20 file lõi. Phải làm trên nhánh riêng, bản đang chơi giữ nguyên tới khi thử xong.
-- Bản lưu cũ nằm trên hòn đảo cũ, không có chỗ tương ứng trên bản đồ Việt Nam. Nhiều khả năng phải bắt đầu ván mới.
-- Độ cao và bờ biển cần dữ liệu địa lý công khai (Natural Earth, NASA). Phải tải về, và chỉ dùng loại miễn phí cho mọi mục đích.

@@ -91,7 +91,12 @@ export class View implements ViewApi {
     if (shot !== this.shot) { this.shot = shot; this.shotT = 0 }
     if (snap) { this.people.track(this.w, this.beat); this.aim(0, true) }
   }
-  glance(x: number, z: number, sec: number) { Object.assign(this.look_, { x, z, sec, all: sec }) }
+  glance(x: number, z: number, sec: number) {
+    // out in the country the citadel is too far to look over at: the eye would cross half the land and back
+    const h = this.w.s.self
+    if (hypot(h.x, h.z) > 150 && hypot(x - h.x, z - h.z) > 90) return
+    Object.assign(this.look_, { x, z, sec, all: sec })
+  }
 
   setQuality(q: Quality) {
     const again = this.stage.scale !== q.scale
@@ -285,7 +290,8 @@ export class View implements ViewApi {
     pitch = max(pitch, this.over(x, y, z, dist, yaw))
     const cam = this.stage.camera, n = r.dist < 34 ? 1.6 : 4
     if (cam.near !== n) { cam.near = n; cam.updateProjectionMatrix() }
-    if (snap) { Object.assign(r, { x, y, z, dist, pitch, yaw }); return }
+    // carried home from far away he is there at once, and so is the eye
+    if (snap || (this.shot !== 'tua' && hypot(x - r.x, z - r.z) > 260)) { Object.assign(r, { x, y, z, dist, pitch, yaw }); return }
     r.follow(x, y, z, dt, rate)
     const k = this.shot === 'choi' || this.shot === 'xem' ? 3.4 : 1.1
     r.dist = damp(r.dist, dist, k, dt); r.pitch = damp(r.pitch, pitch, k, dt)

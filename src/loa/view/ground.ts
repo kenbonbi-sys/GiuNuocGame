@@ -149,6 +149,8 @@ export class Ground {
       this.queue = all.flat()
     }
     if (!this.queue.length) return
+    // a jump: there is hardly anything left to look at meanwhile
+    if (this.queue.length > SLICES * SLICES) now = true
     do { const q = this.queue.pop()!, p = this.queue.pop()!; this.dress(p, q) } while (now && this.queue.length)
     this.tBio.needsUpdate = this.tBio2.needsUpdate = this.tHigh.needsUpdate = this.shoreTex.needsUpdate = true
     this.stale = true; this.wait = 0

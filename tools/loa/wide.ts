@@ -51,4 +51,13 @@ ok('all kinds of land are met', BIOMES.every(q => kinds.has(q)), [...kinds].join
   for (let t = 0; t < 60 && s.phase !== 'thua'; t += STEP) { sim.step(STEP); sim.drain() }
   ok('meanwhile the enemy has come to Cổ Loa', s.phase === 'giac' && s.foes.n > 0, `${s.phase}, ${s.foes.n} foes`)
 }
+// two together keep to Cổ Loa, and it opens again when the friend has gone
+{
+  const sim = new Sim(5), { s, w } = sim, me = s.self
+  me.x = 300; me.z = 60; w.roam.settle(); sim.join()
+  ok('with a friend he is back at Cổ Loa', Math.hypot(me.x, me.z) < 20); ok('and nothing of the country is about', !s.wilds.some(isOut))
+  w.input.mx = 1; w.input.mz = 0.55; me.x = 100; me.z = 54; for (let t = 0; t < 20; t += STEP) sim.step(STEP)
+  ok('nobody gets out', me.x < HALF && !s.wilds.some(isOut), `${me.x | 0} ${me.z | 0}`)
+  sim.leave(); for (let t = 0; t < 4; t += STEP) sim.step(STEP); ok('alone again the country is there', s.wilds.some(isOut))
+}
 console.log(bad ? `${bad} bad` : 'all good')

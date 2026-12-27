@@ -40,6 +40,7 @@ export function makeRoam(w: World): Roam {
   const look = () => {
     const p = w.crew[0].self, i = Math.floor(p.x / PIECE), j = Math.floor(p.z / PIECE)
     if (i === pi && j === pj) return
+    if (w.land.shut) { for (const list of here.values()) remember(list); if (here.size) fresh = true; here.clear(); pi = i; pj = j; queue = []; return }
     pi = i; pj = j; queue = []
     const far = REACH + SPARE
     for (const [k, list] of here) { const a = Math.floor(k / 1024) - 512, b = (k % 1024) - 512; if (Math.abs(a - i) > far || Math.abs(b - j) > far) { remember(list); here.delete(k); if (list.length) fresh = true } }

@@ -3,7 +3,7 @@
  * Counted a few times a second from the columns of the rules; music, crowds and birds all read the same numbers.
  */
 import { clamp } from '../../core/math.ts'
-import { SIZE, WATER, FOES, isDead, type World } from '../core/types.ts'
+import { WATER, FOES, isDead, type World } from '../core/types.ts'
 
 /** Where the listener is. `yaw` is that of the camera, so that right stays right when it is turned; 0 when it is left out. */
 export interface At { x: number; z: number; yaw?: number }
@@ -89,7 +89,6 @@ export class Ears {
     let water = 0, wood = 0, bamboo = 0, marsh = 0
     for (let i = 0; i < 16; i++) {
       const a = i * 0.785, r = i < 8 ? 9 : 21, x = at.x + Math.cos(a) * r, z = at.z + Math.sin(a) * r
-      if (Math.abs(x) > SIZE / 2 - 2 || Math.abs(z) > SIZE / 2 - 2) { water += 0.5; continue }
       if (w.land.y(x, z) < WATER) water++
       const b = w.land.biomeAt(x, z)
       if (b === 'rung') wood++; else if (b === 'tre') bamboo++; else if (b === 'dam') marsh++

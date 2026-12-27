@@ -97,7 +97,12 @@ export class Sim implements Commands {
   }
   /** A friend takes the seat beside the first, or comes back to it. He has the tools of the village, but learns for himself. */
   join(): Self {
-    const { w } = this, { s } = w
+    const { w } = this, { s } = w, me = s.self
+    // two together keep to Cổ Loa for now: the country beyond is made round one alone. Whoever is out there comes home
+    w.land.shut = true
+    if (!w.land.open(me.x, me.z)) { me.x = 2; me.z = 7; me.y = w.land.y(2, 7) }
+    for (const m of s.mates) if (!w.land.open(m.x, m.z)) { m.x = me.x + 1.5; m.z = me.z + 1; w.grid.walk(m, 0.01, 0.01, 0.5) }
+    w.roam.settle()
     let p = s.pals[0]
     if (!p) {
       p = newSelf(1)
@@ -119,6 +124,7 @@ export class Sim implements Commands {
   }
   leave() {
     const { w } = this, p = w.s.pals[0]
+    if (w.land.shut) { w.land.shut = false; w.roam.settle() }
     if (!p || p.gone) return
     w.as(1, () => { for (const id of p.load) { const b = w.s.bodies.find(q => q.id === id); if (b) w.dead.drop(b, p.x, p.z) } })
     p.load = []; p.gone = true; Object.assign(w.crew[1].input, { mx: 0, mz: 0, fire: false, hasAim: false })

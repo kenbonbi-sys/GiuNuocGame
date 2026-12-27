@@ -190,6 +190,7 @@ export class Menus implements UiPart {
 
   private lay(on: Top) {
     if (!on && this.top) this.kit.tap('dong')
+    if (this.top === 'theGioi') this.kit.host.worlds.note = ''
     this.top = on
     for (const f of this.fresh) f()
     this.rooms.caidat.hidden = on !== 'caidat'; this.rooms.ban.hidden = on !== 'ban'; this.rooms.theGioi.hidden = on !== 'theGioi'; this.rooms.taoMoi.hidden = on !== 'taoMoi'
@@ -321,6 +322,8 @@ export class Menus implements UiPart {
   update(dt: number) {
     if (this.top === 'ban') this.look()
     if (this.top === 'theGioi') this.shelf.update(dt)
+    // what there is to say about a world is said on the page of the worlds
+    if (this.now === 'mo' && !this.top && this.kit.host.worlds.note) this.lay('theGioi')
     if (this.now === 'mo' && !this.top && this.seenWorlds !== this.kit.host.worlds.turn) { this.seenWorlds = this.kit.host.worlds.turn; this.welcome() }
     if (this.now !== 'mo' || this.top) return
     this.time += dt

@@ -707,6 +707,12 @@ export interface Host {
     turn: number
     all(): readonly WorldInfo[]; story(): { day: number } | null
     make(name: string, kind: Preset | 'truyen'): void; enter(id: string): void; drop(id: string): void
+    /** they lie on the network as well, and others get in by a code */
+    readonly net: boolean
+    /** what there is to say about it, '' nothing: a world that is taken, no line, a wrong code */
+    note: string
+    /** asks the network what is new; in by a code */
+    look(): void; join(code: string): void
     /** the one being played, null in the ten days or as a guest */
     here(): WorldInfo | null
   }

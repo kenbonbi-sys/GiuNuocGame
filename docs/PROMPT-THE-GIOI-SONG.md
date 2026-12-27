@@ -197,6 +197,8 @@ Mỗi giai đoạn tự chơi được và đưa lên trang được.
    *Chưa làm:* ra chặn đoàn quân giữa đường (mới thấy trên bản đồ); yên 3 phút khi có người mới vào (để giai đoạn 3).
 2. **Danh sách thế giới trên Supabase.** Tạo, chọn, đổi, lưu tự động, chơi tiếp ở máy khác.
    *Xong khi:* hai trình duyệt khác nhau mở cùng một thế giới đúng chỗ đã dừng; người ngoài không đọc được thế giới không phải của mình (có bài thử RLS); rút mạng giữa chừng không mất quá 60 giây.
+   *Đã làm:* bảng, quyền và hàm nằm ở `supabase/migrations/` (schema `loa` không mở ra ngoài, trang chỉ gọi được các hàm `tg_*`). `net/cloud.ts` là đường dây tới Supabase, `net/sky.ts` là kho thế giới: máy giữ trước, mạng giữ sau. Mỗi lúc chỉ một máy ghi (chỗ ngồi 45 giây, số lượt tăng dần). Hai máy cùng chơi tiếp từ một chỗ thì bản đi sau tách thành thế giới riêng, không bản nào bị bỏ. Máy khác vào bằng mã hoặc link. Địa chỉ dự án và publishable key đặt ở `net/place.ts`; để trống thì game chạy như trước, chỉ lưu trên máy.
+   *Khác thiết kế ban đầu:* chưa có bảng `profiles` và `world_chronicle` (giai đoạn 3 mới dùng); bản lưu vẫn là cả thành, 32 KB nén, chưa tách phần sinh lại được từ hạt giống; chưa tính bù lúc thế giới ngủ; chưa gắn email.
 3. **Cả nhóm cùng dựng.** Bốn người, cả nước, vào ra tự do, chuyển chủ phiên.
    *Xong khi:* tắt máy chủ phiên giữa trận, ba người còn lại chơi tiếp trong 60 giây; hai máy tranh quyền 1.000 lần không lần nào cả hai cùng ghi được.
 4. **Thời kỳ.** Khung dữ liệu thời kỳ, bắt đầu với thời Trần đã có và thêm Âu Lạc, Lam Sơn. Sau đó thêm dần.

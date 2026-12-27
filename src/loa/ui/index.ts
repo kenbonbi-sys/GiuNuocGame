@@ -352,6 +352,8 @@ export class LoaUi implements UiPart {
   }
   private gate(id: number) { return this.kit.host.w.land.gates.find(g => g.id === id)?.name ?? 'xa' }
 
+  /** something about the world itself that is no event of it */
+  ofWorld(say: string) { this.news.ribbon('theGioi', 'banDo', say, 5, 9) }
   private refuse(say: string) {
     this.no.say(say); this.no.t = 1.7
     this.no.n.hidden = false

@@ -1,6 +1,9 @@
 /** Ties the rules, the picture, the sound and the interface of Loa Thành together, and is the interface's host. */
 import { atWar } from './core/life.ts'
 import { HomeShelf, newId, type WorldInfo, type WorldStore } from './worlds.ts'
+import { Cloud, CloudError } from './net/cloud.ts'
+import { PLACE } from './net/place.ts'
+import { Shut, SkyShelf } from './net/sky.ts'
 import { STEP, WORK, heart } from './core/data.ts'
 import { CELL, HEROES, N, RES, isBoss, type Commands, type Ev, type HeroId, type Host, type Level, type Near, type Plan, type Screen, type Settings, type State, type WorkKind, type World } from './core/types.ts'
 import { clamp, damp } from '../core/math.ts'
@@ -113,9 +116,15 @@ export class Game implements Host {
     this.show('mo')
     this.view.setShot('tua', true)
     addEventListener('resize', () => this.view.resize())
-    void this.look()
-    addEventListener('pagehide', () => this.put())
-    document.addEventListener('visibilitychange', () => { if (document.hidden && this.now === 'choi' && !this.coop.together) this.show('dung') })
+    void this.look().then(() => this.arrive())
+    addEventListener('pagehide', () => { this.put(); void this.sky?.leave(true) })
+    document.addEventListener('visibilitychange', () => {
+      if (this.coop.together) return
+      if (document.hidden && this.now === 'choi') this.show('dung')
+      // whoever goes away with everything put away leaves his seat to others; in the middle of a fight he keeps it as long as he can
+      if (!this.world || !this.sky) return
+      if (!document.hidden) void this.sky.wake(this.world.id); else if (this.put()) void this.sky.leave()
+    })
   }
 
   // ---- games
@@ -138,6 +147,7 @@ export class Game implements Host {
 
   private play(sim: Sim, world: WorldInfo | null = null) {
     this.sim = sim; this.world = world
+    if (this.sky) this.sky.playing = world?.id ?? ''
     this.settle()
     this.view.reset(sim.w)
     this.input.drop()
@@ -177,13 +187,28 @@ export class Game implements Host {
 
   // ---- worlds
 
-  private shelf: WorldStore = new HomeShelf()
+  private sky = PLACE.url && PLACE.key ? new SkyShelf(new Cloud(PLACE, store), store, {
+    turn: () => void this.look(),
+    fork: (id, name) => { if (this.world?.id === id) { this.world.name = name; this.ui.ofWorld(`Có người đã chơi tiếp bản kia. Bản này là ${name}`) } },
+    // With something not put away yet he plays on, and the next time it becomes a world of its own. With nothing he begins where the other has come to.
+    lost: id => { if (this.world?.id === id && this.now === 'dung' && this.sim.s.time - this.putAt < 1) { this.title(); this.say('Thế giới này vừa được chơi tiếp ở máy khác') } },
+  }) : null
+  private shelf: WorldStore = this.sky ?? new HomeShelf()
   private list: WorldInfo[] = []
   private world: WorldInfo | null = null
-  /** seconds until it is put away again */
-  private putT = 0
+  /** seconds until it is put away again; the hour of the world when it last was */
+  private putT = 0; private putAt = -1
+  /** counts up with every world asked for: an answer that comes when something else is wanted by now is let go */
+  private asked = 0
+  private say(note: string) { this.worlds.note = note; this.worlds.turn++ }
+  /** by a link to a world, or just here */
+  private arrive() {
+    const code = location.hash.match(/^#the-gioi=([0-9a-z-]{10,12})$/i)?.[1]
+    if (code) history.replaceState(null, '', location.pathname + location.search)
+    if (code) this.worlds.join(code); else this.worlds.look()
+  }
   readonly worlds: Host['worlds'] = {
-    turn: 0,
+    turn: 0, net: !!this.sky, note: '',
     all: () => this.list, story: () => { const v = this.read(); return v ? { day: v.day } : null }, here: () => this.world,
     make: (name, kind) => {
       if (kind === 'truyen') { this.start(); return }
@@ -196,20 +221,39 @@ export class Game implements Host {
       if (id === 'truyen') { const v = this.read(); if (v) this.restore(v); return }
       const info = this.list.find(q => q.id === id)
       if (!info) return
-      this.shelf.load(id).then(t => {
-        try { if (!t) throw new Error('nothing on the shelf'); this.play(new Sim(1, t), info) } catch (err) { console.warn(err); this.worlds.drop(id) }
+      const n = ++this.asked, slow = setTimeout(() => { if (n === this.asked) this.say('Đang mở…') }, 700)
+      this.shelf.load(id).finally(() => clearTimeout(slow)).then(async t => {
+        await this.look()
+        if (n !== this.asked || this.now !== 'mo') { void this.sky?.leave(); return }
+        let sim: Sim
+        // it stays where it is: only whoever made it takes a world away
+        try { if (!t) throw new Error('nothing on the shelf'); sim = new Sim(1, t) } catch (err) { console.warn(err); void this.sky?.leave(); this.say('Không mở được thế giới này'); return }
+        const { name, preset, fire, day, hours, at } = this.list.find(q => q.id === id) ?? info
+        this.worlds.note = ''
+        this.play(sim, { id, name, preset, fire, day, hours, at })
+      }, err => { if (n === this.asked) this.say(err instanceof Shut && err.why === 'ban' ? 'Đang có người chơi thế giới này' : 'Chưa có mạng để mở thế giới này') })
+    },
+    look: () => { void this.sky?.refresh() },
+    join: code => {
+      if (!this.sky || this.later(() => this.worlds.join(code))) return
+      const n = ++this.asked
+      this.say('Đang tìm…')
+      this.sky.enter(code).then(async id => { await this.look(); if (n === this.asked) { this.say(''); this.worlds.enter(id) } }, err => {
+        const why = err instanceof CloudError ? err.why : 'khac'
+        if (n === this.asked) this.say(why === 'khong-co' ? 'Không có thế giới nào mang mã này' : why === 'day' ? 'Thế giới này đủ người rồi' : 'Chưa có mạng, thử lại sau nhé')
       })
     },
     drop: id => { if (id === 'truyen') { store.drop('ban-luu'); this.worlds.turn++ } else this.shelf.drop(id).then(() => this.look()) },
   }
   private look() { return this.shelf.list().then(v => { this.list = v; this.worlds.turn++ }) }
   /** Puts the world away as it is. Not in the middle of a fight, nor while the dead walk: what is on the field is not kept. `now`: they have just been sighted and nobody is ashore yet; whoever leaves in the fight finds himself there again. */
-  private put(now = false) {
+  private put(now = false): boolean {
     const { s } = this.sim, w = this.world
-    if (!w || !s.life || this.sim instanceof Far || (atWar(s) && !now) || s.phase === 'thua' || this.sim.w.army.raiders() > 0) return
-    this.putT = 60
+    if (!w || !s.life || this.sim instanceof Far || (atWar(s) && !now) || s.phase === 'thua' || this.sim.w.army.raiders() > 0) return false
+    this.putT = 60; this.putAt = s.time
     Object.assign(w, { fire: heart(s), day: s.day, hours: s.time / 3600, at: Date.now() })
     this.shelf.save({ ...w }, this.sim.save()).then(ok => { if (!ok) console.warn('the shelf is full'); this.look() })
+    return true
   }
 
   retry() { if (this.sim instanceof Far) this.coop.beg(); else if (this.morning) this.restore(this.morning) }
@@ -227,9 +271,10 @@ export class Game implements Host {
   }
 
   goEndless() { this.sim.w.days.goEndless(); this.view.setShot('choi'); this.show('choi') }
-  toTitle() { this.put(); this.coop.table(null); this.title() }
+  toTitle() { this.put(); void this.sky?.leave(); this.coop.table(null); this.title() }
   private title() {
     this.sim = sampleCity(); this.world = null
+    if (this.sky) this.sky.playing = ''
     this.settle()
     this.view.reset(this.sim.w)
     this.guide.stop(); this.input.drop(); this.ui.hint(null)

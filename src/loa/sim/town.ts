@@ -2,6 +2,7 @@
 import { clamp, damp, wrapAngle } from '../../core/math.ts'
 import { FOLK_BLOW, LEVEL_NEEDS, NODE, PRICE, ROOM, ROOM_KHO, SELL, TOOL_COST, WEAPON, WORK, WORK_ORDER, heart } from '../core/data.ts'
 import { CELL, HALF, N, RES, type Body, type Cost, type Ev, type Folk, type Level, type Res, type Tier, type Town, type Wild, type Work, type WorkKind, type World } from '../core/types.ts'
+import { isOut } from './roam.ts'
 
 /** part of a level's price that a ruin costs to stand up again; what is only damaged costs its share of that */
 const REBUILD = 0.5
@@ -61,6 +62,7 @@ export function sellPrice(w: World, b: Work): Cost {
 
 export function makeTown(w: World): Town {
   const { s } = w
+  let wildsOf: Wild[] | null = null
   const byId = new Map<number, Work>(), wildById = new Map<number, Wild>(), thuds = new Map<number, { t: number; dmg: number }>()
   let last = 0, tick = 0, rest = 0, restFolk = 0
 
@@ -71,7 +73,7 @@ export function makeTown(w: World): Town {
     return byId.get(id) ?? null
   }
   const wild = (id: number) => {
-    if (wildById.size !== s.wilds.length) { wildById.clear(); for (const n of s.wilds) wildById.set(n.id, n) }
+    if (wildsOf !== s.wilds || wildById.size !== s.wilds.length) { wildsOf = s.wilds; wildById.clear(); for (const n of s.wilds) wildById.set(n.id, n) }
     return wildById.get(id) ?? null
   }
   /** highest level of its kind that stands, 0 = none */
@@ -476,7 +478,7 @@ function makeFolk(w: World, town: Town) {
   const survey = () => {
     const { at } = w.grid
     block.set(shut)
-    for (const n of s.wilds) if (n.left > 0 && NODE[n.kind].solid) block[cellOf(n.x, n.z)] = 3
+    for (const n of s.wilds) if (n.left > 0 && NODE[n.kind].solid && !isOut(n)) block[cellOf(n.x, n.z)] = 3
     for (let c = 0; c < C; c++) {
       if (at[c] < 0) continue
       const k = town.get(at[c])?.kind
@@ -659,9 +661,10 @@ function makeFolk(w: World, town: Town) {
       if (o.job === 'ruong' && o.target >= 0) coming.lua += 5
     }
   }
+  let wildsOf: Wild[] | null = null
   const wildAt = new Map<number, Wild>()
   const wild = (id: number) => {
-    if (wildAt.size !== s.wilds.length) { wildAt.clear(); for (const n of s.wilds) wildAt.set(n.id, n) }
+    if (wildsOf !== s.wilds || wildAt.size !== s.wilds.length) { wildsOf = s.wilds; wildAt.clear(); for (const n of s.wilds) wildAt.set(n.id, n) }
     return wildAt.get(id) ?? null
   }
   const busy = new Set<number>()

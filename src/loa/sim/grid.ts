@@ -13,6 +13,7 @@ import { clamp } from '../../core/math.ts'
 import { NODE, WORK } from '../core/data.ts'
 import { CELL, HALF, N, type Grid, type Wild, type Work, type WorkKind, type World } from '../core/types.ts'
 import { WADE } from './land.ts'
+import { isOut } from './roam.ts'
 
 /**
  * How many points of a wall weigh as much as one cell of walking: new bamboo is worth a way round of 75 steps, rammed
@@ -116,11 +117,16 @@ export function makeGrid(w: World): Ways {
   // ------------------------------------------------------------------ trees and boulders, by cell
   let wilds: Wild[] | null = null
   const head = new Int32Array(C).fill(-1)
+  /** those out in the country, where nobody builds: too few at a time to be sorted */
+  let trunks: Wild[] = []
   let next = new Int32Array(0), stood = new Uint8Array(0)
   const index = () => {
     if (w.s.wilds === wilds && stood.length === wilds.length) return
-    wilds = w.s.wilds; head.fill(-1); next = new Int32Array(wilds.length); stood = new Uint8Array(wilds.length)
-    for (let i = 0; i < wilds.length; i++) { const n = wilds[i]; next[i] = -1; if (!NODE[n.kind].solid) continue; const c = cz(n.z) * N + cx(n.x); next[i] = head[c]; head[c] = i }
+    wilds = w.s.wilds; trunks = []; head.fill(-1); next = new Int32Array(wilds.length)
+    // those of Cổ Loa always come first and in the same order: what the field knows of them still holds when the country round about changes
+    const knew = stood
+    stood = new Uint8Array(wilds.length); stood.set(knew.subarray(0, Math.min(knew.length, stood.length)))
+    for (let i = 0; i < wilds.length; i++) { const n = wilds[i]; next[i] = -1; if (!NODE[n.kind].solid) continue; if (isOut(n)) { trunks.push(n); continue } const c = cz(n.z) * N + cx(n.x); next[i] = head[c]; head[c] = i }
   }
 
   const fits: Grid['fits'] = (kind, x, z, turn) => {
@@ -180,7 +186,7 @@ export function makeGrid(w: World): Ways {
   const begin = () => {
     index(); dirty = false; stage = 'march'; size = 0
     cost.set(ground); hard.set(rock); done.fill(0); T2.fill(FAR)
-    for (let i = 0; i < wilds!.length; i++) { const n = wilds![i], r = NODE[n.kind].solid; if (!r) continue; stood[i] = n.left > 0 ? 1 : 0; if (stood[i]) { const c = cz(n.z) * N + cx(n.x); if (!hard[c]) cost[c] += r > 1 ? 2.2 : 1 } }
+    for (let i = 0; i < wilds!.length; i++) { const n = wilds![i], r = NODE[n.kind].solid; if (!r || isOut(n)) continue; stood[i] = n.left > 0 ? 1 : 0; if (stood[i]) { const c = cz(n.z) * N + cx(n.x); if (!hard[c]) cost[c] += r > 1 ? 2.2 : 1 } }
     for (const e of works.values()) {
       const { b } = e, flat = WORK[b.kind].flat
       e.hp = b.hp
@@ -272,7 +278,7 @@ export function makeGrid(w: World): Ways {
     }
     index()
     let n = 0
-    for (let i = 0; i < stood.length; i++) if (NODE[wilds![i].kind].solid && (wilds![i].left > 0 ? 1 : 0) !== stood[i] && ++n > 3) return true
+    for (let i = 0; i < stood.length; i++) if (NODE[wilds![i].kind].solid && !isOut(wilds![i]) && (wilds![i].left > 0 ? 1 : 0) !== stood[i] && ++n > 3) return true
     return false
   }
 
@@ -345,14 +351,12 @@ export function makeGrid(w: World): Ways {
       if (!clearOf(r)) { put_.x = ox; put_.z = oz }
       let pushed = false
       // trunks and boulders are round: past them on the side he is on
-      const i0 = cx(put_.x), j0 = cz(put_.z)
-      for (let j = Math.max(0, j0 - 1); j <= Math.min(N - 1, j0 + 1); j++) for (let i = Math.max(0, i0 - 1); i <= Math.min(N - 1, i0 + 1); i++) for (let q = head[j * N + i]; q >= 0; q = next[q]) {
-        const t = wilds![q]
-        if (t.left <= 0) continue
+      const past = (t: Wild) => {
+        if (t.left <= 0) return
         const R = r + NODE[t.kind].solid * 0.8, ex = put_.x - t.x, ez = put_.z - t.z, d = Math.hypot(ex, ez)
-        if (d >= R) continue
+        if (d >= R) return
         pushed = true
-        if (d < 0.01) { put_.x += R * 0.3; continue }
+        if (d < 0.01) { put_.x += R * 0.3; return }
         // no more than a short way at once: one that has just grown again must not throw anybody
         const o = Math.min(R - d, 0.35 + short)
         put_.x += (ex / d) * o; put_.z += (ez / d) * o
@@ -361,6 +365,9 @@ export function makeGrid(w: World): Ways {
           if (into > 0.75) { const side = ax * ez - az * ex >= 0 ? 1 : -1, m = short * 0.7; put_.x += (-az / short) * side * m; put_.z += (ax / short) * side * m }
         }
       }
+      const i0 = cx(put_.x), j0 = cz(put_.z)
+      for (let j = Math.max(0, j0 - 1); j <= Math.min(N - 1, j0 + 1); j++) for (let i = Math.max(0, i0 - 1); i <= Math.min(N - 1, i0 + 1); i++) for (let q = head[j * N + i]; q >= 0; q = next[q]) past(wilds![q])
+      if (Math.abs(ox) > HALF - 4 || Math.abs(oz) > HALF - 4) for (const t of trunks) if (Math.abs(t.x - ox) < 4 && Math.abs(t.z - oz) < 4) past(t)
       // whatever pushed, it never pushes into a wall or into the river
       if (pushed && !clearOf(r)) continue
       if (fence[cz(put_.z) * N + cx(put_.x)] || (!land.open(put_.x, put_.z) && land.open(ox, oz))) continue

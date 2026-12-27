@@ -7,7 +7,7 @@ import type { Rng } from '../../core/math.ts'
 
 // ------------------------------------------------------------------ the land
 
-/** side of the world, side of one building cell, cells per side. The world runs from -HALF to +HALF; the heart of the citadel is always at (0, 0). */
+/** side of the square of Cổ Loa, side of one building cell, cells per side. The square runs from -HALF to +HALF; the heart of the citadel is always at (0, 0). Beyond it lies the country, see sim/world.ts. */
 export const SIZE = 256, HALF = 128, CELL = 2, N = 128
 /** the sea and the rivers stand at this height */
 export const WATER = 0
@@ -36,6 +36,7 @@ export interface Camp { hero: HeroId; x: number; z: number; yaw: number }
 /** Where the invaders come from: a landing on the river or the northern pass. `yaw` looks inland. */
 export interface Gate { id: number; name: string; x: number; z: number; yaw: number; boats: boolean }
 
+import type { World3 } from '../sim/world.ts'
 export interface Land {
   seed: number
   /** heights at the corners of the cells, row by row from (-HALF, -HALF), (N+1)*(N+1) */
@@ -48,7 +49,11 @@ export interface Land {
   y(x: number, z: number): number
   /** rise per unit of distance, 0 = level */
   slope(x: number, z: number): number
-  /** can be walked: not deep water, not a cliff, inside the world */
+  /** the whole country, Cổ Loa included */
+  wide: World3
+  /** true: nobody leaves the square of Cổ Loa, as when two play together */
+  shut: boolean
+  /** can be walked: not deep water, not a cliff */
   open(x: number, z: number): boolean
   biomeAt(x: number, z: number): Biome
 }
@@ -305,6 +310,8 @@ export interface State {
   seats: number
   folk: Folk[]
   wilds: Wild[]
+  /** what was taken out in the country, by the number of the thing: how much is left, and the day it was last touched */
+  cut: Record<number, [number, number]>
   works: Work[]
   foes: Foes
   chiefs: Chief[]
@@ -541,6 +548,7 @@ export interface Seat { self: Self; me: Me; input: Input }
 
 /** Everything the parts share. */
 export interface World {
+  roam: { step(): void; settle(): void; note(): void }
   /** All chieftains. `s.self`, `me` and `input` are those of the seat whose turn it is, so every rule written for one works for each. */
   crew: Seat[]
   /** whose turn it is; 0 except inside `as` */

@@ -6,30 +6,17 @@
  * North is -z. Below, `u` is x before mirroring, so that the plan is written once for both ways round.
  */
 import { Rng, clamp, lerp, smooth } from '../../core/math.ts'
+import { DEEP, FORD, fbm, makeWorld, noise } from './world.ts'
 import { NODE } from '../core/data.ts'
 import { HERO } from '../core/heroes.ts'
 import { BIOMES, CELL, HALF, HEROES, N, type Biome, type Camp, type Gate, type HeroId, type Land, type NodeKind, type Wild } from '../core/types.ts'
 
 /** deeper than this nobody wades, steeper than this nobody climbs */
 export const WADE = -0.8, CLIFF = 0.85
-/** bed of a ford */
-const FORD = -0.32, DEEP = -4
+/** the dikes that lead over the great river into the country, as directions from the heart: beside the landings, never through one, and clear of where the river itself comes in and goes out, or the enemy would find a way across it */
+export const DIKES = [-Math.PI / 2 + 0.05, 0.5, Math.PI - 0.52, -0.74, -Math.PI + 0.74]
 const M = N + 1
 
-// ------------------------------------------------------------------ noise, on whole numbers so that every machine agrees
-
-const hash = (x: number, y: number, s: number) => {
-  let h = Math.imul(x, 0x1f123bb5) ^ Math.imul(y, 0x5f356495) ^ Math.imul(s, 0x6c8e9cf5)
-  h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d); h = Math.imul(h ^ (h >>> 12), 0x297a2d39)
-  return ((h ^ (h >>> 15)) >>> 0) / 4294967296
-}
-/** -1..1 */
-const noise = (x: number, y: number, s: number) => {
-  const ix = Math.floor(x), iy = Math.floor(y), a = x - ix, b = y - iy
-  const p = a * a * a * (a * (a * 6 - 15) + 10), q = b * b * b * (b * (b * 6 - 15) + 10)
-  return lerp(lerp(hash(ix, iy, s), hash(ix + 1, iy, s), p), lerp(hash(ix, iy + 1, s), hash(ix + 1, iy + 1, s), p), q) * 2 - 1
-}
-const fbm = (x: number, y: number, s: number) => noise(x, y, s) * 0.6 + noise(x * 2.1 + 5.3, y * 2.1 - 1.7, s + 1) * 0.28 + noise(x * 4.3 - 2.9, y * 4.3 + 8.1, s + 2) * 0.12
 /** the smaller of two, with a round edge of size k */
 const smin = (a: number, b: number, k: number) => { const t = clamp(0.5 + (0.5 * (b - a)) / k); return lerp(b, a, t) - k * t * (1 - t) }
 const smax = (a: number, b: number, k: number) => -smin(-a, -b, k)
@@ -198,10 +185,10 @@ export function makeLand(seed: number): { land: Land; wilds: Wild[] } {
     const gx = (q - p) * (1 - b) + (s - r) * b, gz = (r - p) * (1 - a) + (s - q) * a
     return Math.sqrt(gx * gx + gz * gz) / CELL
   }
-  const open = (x: number, z: number) => x > 1 - HALF && x < HALF - 1 && z > 1 - HALF && z < HALF - 1 && y(x, z) > WADE && slope(x, z) < CLIFF
+  const inside = (x: number, z: number) => x > 1 - HALF && x < HALF - 1 && z > 1 - HALF && z < HALF - 1 && y(x, z) > WADE && slope(x, z) < CLIFF
   const mid = (c: number) => (c + 0.5) * CELL - HALF, cell = (v: number) => clamp(Math.floor((v + HALF) / CELL), 0, N - 1)
 
-  const reach = connect(h, y, open)
+  const reach = connect(h, y, inside)
 
   // ------------------------------------------------------------------ what grows where
   const biome = new Uint8Array(N * N)
@@ -242,10 +229,37 @@ export function makeLand(seed: number): { land: Land; wilds: Wild[] } {
   }
   camps.sort((a, b) => HEROES.indexOf(a.hero) - HEROES.indexOf(b.hero))
 
-  const land: Land = { seed, h, biome, camps, gates, y, slope, open, biomeAt }
+  const wide = makeWorld({ y, biomeAt }, DIKES)
+  // Within the square its own maps answer, beyond it the country. All that is planted below still sees the square alone
+  const at = (x: number, z: number) => x >= -HALF && x <= HALF && z >= -HALF && z <= HALF
+  const land: Land = { seed, h, biome, camps, gates, y, slope, open: inside, biomeAt, wide, shut: false }
   const bars = [...cai.fords, ...thiep.fords].map(f => [f[0] * mir, f[1]])
-  return { land, wilds: grow(land, rng, isIn, bars) }
+  const wilds = grow(land, rng, isIn, bars)
+  dikes(h, biome)
+  land.y = (x, z) => (at(x, z) ? y(x, z) : wide.y(x, z))
+  land.slope = (x, z) => (at(x, z) ? slope(x, z) : wide.slope(x, z))
+  land.biomeAt = (x, z) => (at(x, z) ? biomeAt(x, z) : wide.biomeAt(x, z))
+  land.open = (x, z) => (at(x, z) ? (land.shut ? inside(x, z) : y(x, z) > WADE && slope(x, z) < CLIFF) : !land.shut && wide.y(x, z) > WADE && wide.slope(x, z) < CLIFF)
+  return { land, wilds }
 }
+
+/** Low dikes of earth from the last dry ground to the rim of the square; the country takes them up from there. */
+function dikes(h: Float32Array, biome: Uint8Array) {
+  for (let cz = 0; cz < M; cz++) for (let cx = 0; cx < M; cx++) {
+    const x = cx * CELL - HALF, z = cz * CELL - HALF, i = cz * M + cx, r = Math.hypot(x, z)
+    if (r < 100) continue
+    const a = Math.atan2(z, x)
+    for (const q of DIKES) {
+      let o = Math.abs(a - q); if (o > Math.PI) o = Math.PI * 2 - o
+      const w = o * r + 1.6 * noise(x / 9, z / 9, 71)
+      if (w > 9) continue
+      h[i] = lerp(h[i], Math.max(h[i], CREST + 0.22 * noise(x / 6, z / 6, 72)), smooth(8.5, 4, w))
+      if (w < 5 && cx < N && cz < N && h[i] > 0) biome[cz * N + cx] = BIOMES.indexOf('bai')
+    }
+  }
+}
+/** how high they stand over the water */
+export const CREST = 0.42
 
 // ------------------------------------------------------------------ on foot from the heart to everywhere
 

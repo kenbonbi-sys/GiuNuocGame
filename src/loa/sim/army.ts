@@ -8,6 +8,7 @@ import { BOSS_ACT, FOE, MAX_FOES, NODE, WORK } from '../core/data.ts'
 import { CELL, DO, FOES, HALF, HEROES, N, WATER, isBoss, isDead } from '../core/types.ts'
 import type { Army, Body, BossKind, Chief, Dead, FoeKind, Foes, HitKind, NodeKind, Work, WorkKind, World } from '../core/types.ts'
 import { TAU, wrapAngle } from '../../core/math.ts'
+import { isOut } from './roam.ts'
 
 const CUNG = 1, KY = 2, XE = 4, NEM = 5, PHAP = 6, XAC = 7, XACKY = 8, XACKHONG = 10, BOSS = 11
 const col = (f: (k: FoeKind) => number) => Float32Array.from(FOES, f)
@@ -228,6 +229,7 @@ export function makeArmy(w: World): Ranks {
     wilds = s.wilds; nWild = s.wilds.length
     tree.fill(-1); bushy.fill(0)
     s.wilds.forEach((t, i) => {
+      if (isOut(t)) return
       if (!TRUNK[t.kind]) return
       const p = at(t.x), q = at(t.z)
       tree[q * N + p] = i

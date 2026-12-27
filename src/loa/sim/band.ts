@@ -278,6 +278,9 @@ export function makeBand(w: World): Band {
     return !b || b.ruined || b.kind === 'cong' || !!WORK[b.kind].flat
   }
   const cell = (x: number, z: number) => clamp(w.grid.cz(z), 0, N - 1) * N + clamp(w.grid.cx(x), 0, N - 1)
+  /** beyond the square of Cổ Loa there are no houses and no cells, only the land */
+  const away = (x: number, z: number) => Math.abs(x) > HALF - 3 || Math.abs(z) > HALF - 3
+  const freeAt = (x: number, z: number) => (away(x, z) ? land.open(x, z) : free(cell(x, z)))
   /** a straight walk is possible for somebody with shoulders; looks no further than `most` */
   function clear(ax: number, az: number, bx: number, bz: number, most: number) {
     const dx = bx - ax, dz = bz - az, l = Math.hypot(dx, dz)
@@ -285,7 +288,7 @@ export function makeBand(w: World): Band {
     const ox = dz / l * 0.45, oz = -dx / l * 0.45
     for (let q = 0.7, e = Math.min(l, most); q < e; q += 0.8) {
       const x = ax + dx * q / l, z = az + dz * q / l
-      if (!free(cell(x + ox, z + oz)) || !free(cell(x - ox, z - oz))) return false
+      if (!freeAt(x + ox, z + oz) || !freeAt(x - ox, z - oz)) return false
     }
     return true
   }
@@ -311,6 +314,7 @@ export function makeBand(w: World): Band {
   }
   /** The way round whatever stands between, cell by cell; as near as it gets when the goal cannot be reached. True when it leads there. */
   function route(m: Mate, d: Mind, tx: number, tz: number): boolean {
+    if (away(m.x, m.z) || away(tx, tz)) { d.path.length = 0; d.routeT = 0.8; return true }
     const from = cell(m.x, m.z), to = nigh(tx, tz), gx = to % N, gz = (to / N) | 0
     let best = from, bd = apart(from % N, (from / N) | 0, gx, gz), pool = 1, seen = 0
     const most = 1200 + bd * 25
@@ -394,7 +398,7 @@ export function makeBand(w: World): Band {
     if (d.ghost > 0) {
       m.x += ux * st; m.z += uz * st
       d.ghost -= dt
-      if (d.ghost <= 0 && !free(cell(m.x, m.z))) d.ghost = 0.1
+      if (d.ghost <= 0 && !freeAt(m.x, m.z)) d.ghost = 0.1
     } else w.grid.walk(m, ux * st, uz * st, 0.5)
     const mx = m.x - ox, mz = m.z - oz, mv = Math.hypot(mx, mz)
     if (mv > st * 0.2) turn(m, Math.atan2(mx, mz), dt)

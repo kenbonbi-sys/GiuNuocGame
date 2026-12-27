@@ -74,7 +74,7 @@ function checkLand(seed: number) {
   ok(lo >= -4.01 && hi < 14.5, `${seed}: heights ${lo.toFixed(1)}..${hi.toFixed(1)}`)
   // the edge of the world is water
   let rim = -9; for (let k = 0; k <= N; k++) for (const i of [k, N * (N + 1) + k, k * (N + 1), k * (N + 1) + N]) rim = Math.max(rim, land.h[i])
-  ok(rim < -1.5, `${seed}: land at the edge of the world, ${rim.toFixed(2)}`)
+  ok(rim < 0.9, `${seed}: high land at the edge of the square, ${rim.toFixed(2)}`)
   let a = 9, b = -9; for (let z = -34; z <= 34; z += 2) for (let x = -34; x <= 34; x += 2) if (Math.hypot(x, z) < 34) { a = Math.min(a, land.y(x, z)); b = Math.max(b, land.y(x, z)); ok(land.slope(x, z) < 0.1, `${seed}: the plateau is not level at ${x},${z}: ${land.slope(x, z).toFixed(2)}`) }
   ok(a > 1.35 && b < 2.25, `${seed}: plateau ${a.toFixed(2)}..${b.toFixed(2)}`)
   const within = (k: NodeKind, r: number) => wilds.filter(w => w.kind === k && Math.hypot(w.x, w.z) < r).length, n = (k: NodeKind) => wilds.filter(w => w.kind === k).length

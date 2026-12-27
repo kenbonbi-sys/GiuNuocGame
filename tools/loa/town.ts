@@ -61,7 +61,7 @@ function world(of = seed) {
   const s: State = {
     seed: of, phase: 'sang', day: 1, endless: false, t: 0, left: 150, length: 150, time: 0, stock: Object.fromEntries(RES.map(r => [r, 0])) as Stock, room: ROOM,
     self: { x: 0, y: 0, z: 6, face: 0, speed: 0, hp: SELF.hp, maxHp: SELF.hp, down: 0, dash: 0, dashCd: 0, weapon: 'tay', owned: ['tay'], tool: 0, who: 0, work: -1, sinceShot: 9, hurtT: 9, level: 1, xp: 0, points: 0, learnt: [], keys: ['', '', ''], cds: {}, load: [] },
-    pals: [], mates: HEROES.map((id): Mate => ({ id, state: 'xa', done: 0, level: 1, xp: 0, points: 0, learnt: [], order: 'theo', postX: 0, postZ: 0, x: 100, y: 0, z: 100, face: 0, speed: 0, hp: 100, maxHp: 100, cd: 0, hitT: 9, hurtT: 9, skillT: 9 })),
+    pals: [], cut: {}, mates: HEROES.map((id): Mate => ({ id, state: 'xa', done: 0, level: 1, xp: 0, points: 0, learnt: [], order: 'theo', postX: 0, postZ: 0, x: 100, y: 0, z: 100, face: 0, speed: 0, hp: 100, maxHp: 100, cd: 0, hitT: 9, hurtT: 9, skillT: 9 })),
     seats: 2, folk: [], wilds: made.wilds, works: [], foes: { n: 0, cap: 0 } as State['foes'], chiefs: [], bodies: [], forecast: { day: 1, title: '', foes: [], gates: [], boss: null }, toCome: 0, killed: 0,
     report: { day: 1, killed: 0, gathered: 0, rose: 0, coins: 0, xp: 0, quiet: false, early: 0 }, open: ['loi'], marks: {},
   }

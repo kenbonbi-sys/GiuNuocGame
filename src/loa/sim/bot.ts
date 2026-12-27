@@ -6,6 +6,7 @@ import { FOE, LEVEL_NEEDS, NODE, PRICE, SELF, TOOL_COST, WEAPON, WORK, heart } f
 import { HERO } from '../core/heroes.ts'
 import { SELF_TREE } from '../core/self.ts'
 import { FOES, N, RES, isBoss, type Cost, type HeroId, type Level, type Mate, type Res, type Talent, type Weapon, type Wild, type WorkKind } from '../core/types.ts'
+import { isOut } from './roam.ts'
 import { risers } from './dead.ts'
 import { repairPrice } from './town.ts'
 import type { Sim } from './sim.ts'
@@ -358,6 +359,8 @@ export class Bot {
     // in battle and before nightfall nobody goes far
     const leash = s.phase === 'sang' ? (s.left > 40 ? 110 : 60) : 34
     for (const n of s.wilds) {
+      // it keeps to Cổ Loa: this is for measuring the fights there
+      if (isOut(n)) continue
       const q = NODE[n.kind], i = this.short.indexOf(q.res)
       if (n.left <= 0 || q.need > me.tool || (this.short.length && i < 0) || s.stock[q.res] >= s.room || Math.hypot(n.x, n.z) > leash || (this.shun.get(n.id) ?? 0) > s.time) continue
       const blows = Math.min(n.left, 14), v = (this.near(n.x, n.z) / 5 + 1 + blows * (q.need ? 0.62 : 0.3)) / (blows * q.per) * (1 + i * 0.6)
@@ -478,7 +481,7 @@ export class Bot {
     const open = new Map<number, boolean>()
     for (const b of s.works) open.set(b.id, b.ruined || b.kind === 'cong' || !!WORK[b.kind].flat)
     for (let i = 0; i < N * N; i++) { const id = grid.at[i]; solid[i] = !dry[i] || (id >= 0 && !open.get(id)) ? 1 : 0; far[i] = BLOCKED }
-    for (const n of s.wilds) if (n.left > 0 && NODE[n.kind].solid > 1) solid[grid.cz(n.z) * N + grid.cx(n.x)] = 1
+    for (const n of s.wilds) if (!isOut(n) && n.left > 0 && NODE[n.kind].solid > 1) solid[grid.cz(n.z) * N + grid.cx(n.x)] = 1
     for (const [i, until] of this.snag) if (until < this.clock) this.snag.delete(i); else solid[i] = 1
     let a = 0, b = 0
     const c0 = Math.min(N - 1, Math.max(0, grid.cx(tx))), r0 = Math.min(N - 1, Math.max(0, grid.cz(tz)))

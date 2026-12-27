@@ -3,6 +3,7 @@ import { Rng } from '../../core/math.ts'
 import { ROOM, SEATS, SELF, STEP } from '../core/data.ts'
 import { HEROES, RES, type Commands, type Ev, type Foes, type HeroId, type Mate, type Near, type Self, type State, type Stock, type World } from '../core/types.ts'
 import { makeLand } from './land.ts'
+import { isOut, makeRoam } from './roam.ts'
 import { makeGrid } from './grid.ts'
 import { makeArmy, newFoes } from './army.ts'
 import { makeFire } from './fire.ts'
@@ -27,7 +28,7 @@ function fresh(seed: number, foes: Foes): State {
     seed, phase: 'sang', day: 1, endless: false, t: 0, left: Infinity, length: Infinity, time: 0,
     stock: Object.fromEntries(RES.map(r => [r, 0])) as Stock, room: ROOM,
     self: newSelf(), pals: [],
-    mates: HEROES.map(newMate), seats: SEATS, folk: [], wilds: [], works: [], foes, chiefs: [], bodies: [],
+    mates: HEROES.map(newMate), seats: SEATS, folk: [], wilds: [], cut: {}, works: [], foes, chiefs: [], bodies: [],
     forecast: { day: 1, title: '', foes: [], gates: [], boss: null }, toCome: 0, killed: 0,
     report: { day: 0, killed: 0, gathered: 0, rose: 0, coins: 0, xp: 0, quiet: false, early: 0 },
     open: ['loi'], marks: {},
@@ -69,13 +70,15 @@ export class Sim implements Commands {
     w.land = made.land
     if (!old) s.wilds = made.wilds
     w.grid = makeGrid(w); w.army = makeArmy(w); w.fire = makeFire(w); w.dead = makeDead(w); w.town = makeTown(w); w.band = makeBand(w); w.me = makeMe(w); w.crew.push({ self: s.self, me: w.me, input: w.input })
-    s.self.who = 0; s.pals ??= []
+    s.self.who = 0; s.pals ??= []; s.cut ??= {}
     // a friend of another day; he stands nowhere until he comes again
     for (const p of s.pals) { p.gone = true; p.load = []; this.sit(p) }
     w.days = makeDays(w)
+    w.roam = makeRoam(w)
     for (const b of s.works) if (!b.ruined) w.grid.put(b)
     s.forecast = w.days.forecast(s.day)
     s.self.y = w.land.y(s.self.x, s.self.z)
+    w.roam.settle()
   }
 
   get s() { return this.w.s }
@@ -129,7 +132,7 @@ export class Sim implements Commands {
     const { w } = this, s = w.s
     s.time += dt; s.t += dt
     if (s.phase === 'thua') return
-    w.grid.step(dt); w.days.step(dt)
+    w.grid.step(dt); w.days.step(dt); w.roam.step()
     for (let i = 0; i < w.crew.length; i++) if (!w.crew[i].self.gone) { if (i) w.as(i, () => w.me.step(dt)); else w.me.step(dt) }
     w.band.step(dt); w.town.step(dt); w.army.step(dt); w.fire.step(dt); w.dead.step(dt)
   }
@@ -144,7 +147,9 @@ export class Sim implements Commands {
 
   /** Only a morning can be kept: nobody is on the field then. Infinity does not survive JSON and comes back in the constructor. */
   save(): string {
+    this.w.roam.note()
     const { foes: _, ...s } = this.w.s
+    s.wilds = s.wilds.filter(n => !isOut(n))
     return JSON.stringify({ v: 1, rng: this.w.rng.state, s: { ...s, left: isFinite(s.left) ? s.left : undefined, length: isFinite(s.length) ? s.length : undefined } })
   }
 

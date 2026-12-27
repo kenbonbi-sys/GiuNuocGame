@@ -166,7 +166,8 @@ export class Chart implements UiPart {
     if (t) { this.x = damp(this.x, t.x, 9, dt); this.z = damp(this.z, t.z, 9, dt); this.k = damp(this.k, t.k, 9, dt); if (Math.abs(this.k / t.k - 1) < 0.004 && Math.hypot(this.x - t.x, this.z - t.z) * this.k < 0.5) this.to = null }
     this.x = clamp(this.x, VIEW.x0, VIEW.x1); this.z = clamp(this.z, VIEW.z0, VIEW.z1)
     this.look()
-    for (let i = 0; i < 40 && this.queue.length; i++) this.paint(this.queue.shift()!)
+    // the land is painted a little at a time, for as long as a picture may take
+    for (const over = performance.now() + 5; this.queue.length && performance.now() < over;) this.paint(this.queue.pop()!)
 
     const g = ctx(cv), k = this.k, X = (x: number) => (x - this.x) * k + w / 2, Y = (z: number) => (z - this.z) * k + h / 2, world = (c: Ctx) => c.setTransform(k * dpr, 0, 0, k * dpr, (w / 2 - this.x * k) * dpr, (h / 2 - this.z * k) * dpr)
     if (!this.paper) { const p = (this.paper = canvas(cv.width, cv.height)), q = ctx(p), r = new Rng(4); q.fillStyle = '#c9d3c4'; q.fillRect(0, 0, p.width, p.height); q.globalAlpha = 0.55; q.fillStyle = mat(q, 'giay', r); q.fillRect(0, 0, p.width, p.height) }

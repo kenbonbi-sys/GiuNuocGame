@@ -108,7 +108,7 @@ export function makeRoads(w: World): Roads {
     post: n => (been.has(n) ? postOf(w, n) : null),
     ride(to) {
       if (may(to)) return false
-      const p = s.self, o = to ? postOf(w, to)! : { x: 0, z: 5 }, x = o.x + 1.4, z = o.z + 3.4
+      const p = s.self, o = to ? postOf(w, to)! : { x: 0, z: 5 }, x = o.x + 3.4, z = o.z + 3.2
       const from = { x: p.x, z: p.z }
       p.x = x; p.z = z; p.y = w.land.y(x, z); p.work = -1; p.dash = 0
       s.mates.forEach((m, i) => { if (m.state === 'theo' && m.order === 'theo' && Math.hypot(m.x - from.x, m.z - from.z) < 60) { const a = i * 1.9; m.x = x + Math.sin(a) * 2.2; m.z = z + Math.cos(a) * 2.2; if (!w.land.open(m.x, m.z)) { m.x = x; m.z = z } } })
@@ -118,12 +118,13 @@ export function makeRoads(w: World): Roads {
     },
     step() {
       if (w.land.shut || beat++ % 8) return
-      const p = w.crew[0].self, k = Math.floor(p.x / 16) * 4096 + Math.floor(p.z / 16)
+      const p = w.crew[0].self
+      // the post is chosen before the trees round it come in sight; one at a time, for it takes some looking about
+      for (const q of PLACES) if (!found.has('@' + q.name) && q.name !== 'Cổ Loa' && Math.abs(q.x - p.x) < 260 && Math.abs(q.z - p.z) < 260) { postOf(w, q.name); break }
+      const k = Math.floor(p.x / 16) * 4096 + Math.floor(p.z / 16)
       if (k === last) return
       last = k
       look(p.x, p.z)
-      // the post is chosen before the trees round it come in sight
-      for (const q of PLACES) if (Math.abs(q.x - p.x) < 190 && Math.abs(q.z - p.z) < 190) postOf(w, q.name)
       if (Math.max(Math.abs(p.x), Math.abs(p.z)) < HALF) return
       for (const q of PLACES) {
         if (been.has(q.name) || q.name === 'Cổ Loa' || Math.abs(q.x - p.x) > q.r || Math.abs(q.z - p.z) > q.r) continue

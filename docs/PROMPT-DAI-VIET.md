@@ -51,6 +51,7 @@ Mỗi giai đoạn tự chơi được, đo được, và đưa lên trang đư�
    *Xong khi:* đi 1 phút theo hướng nào cũng gặp chuyện; đứng trong thành không bị quái lang thang.
    *Đã làm:* mỗi ô 64×64 đơn vị có một ổ hoặc không, luôn cố định (`sim/lairs.ts`). Rừng và núi có sói, cọp; tre và đồng có lợn rừng, trại giặc, bãi tha ma; đầm và bãi có cá sấu. Càng xa Cổ Loa càng đông và khoẻ. Dẹp xong thì được thưởng, vùng đó yên 2 đến 4 ngày. Địa bàn theo cấp lửa: cấp 1 tới bờ sông, rồi 165, 210, 265, 330 đơn vị; có cờ đỏ cắm dọc ranh giới. Trận đánh ở thành không đổi.
 3. **Non nước và danh tướng.** Bản đồ mở dần theo bước chân. Địa danh thật, và mỗi tướng đợi ở quê mình (bảng dưới).
+   *Đã làm:* 4 người thuộc vùng Cổ Loa (Cao Lỗ, hai Bà Trưng, Lý Thường Kiệt) đợi trong thành, 16 người đợi ở quê (`HOMES` trong `core/viet.ts`, cần người rành sử soát lại). Bản đồ (phím M) phủ sương, đi tới đâu hiện tới đó, có Hoàng Sa và Trường Sa. Ngựa trạm: nơi có tên đã tới thì phi ngựa tới được, từ lửa Cổ Loa hoặc từ trạm khác; ở đâu cũng về nhà được. Ở ngoài Cổ Loa buổi sáng trôi chậm (0,4 lần) để đi rước tướng không bị thiệt. Người rước từ xa về có cấp cao hơn.
 4. **Đi xa và mở đất.** Ngựa, thuyền; dựng đồn nhỏ ở vùng khác, về nhà nhanh giữa các đồn.
 5. **Chơi chung trên bản đồ lớn.** Hai rồi bốn người, mỗi người một nơi, vẫn chung thành và chung kho.
 6. **MMO thật (chỉ làm khi bạn quyết).** Nhiều người lạ chung một thế giới luôn chạy. Cần máy chủ riêng, tài khoản, chống gian lận và tiền thuê hằng tháng.

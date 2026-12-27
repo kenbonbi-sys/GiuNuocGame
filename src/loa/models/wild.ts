@@ -699,7 +699,7 @@ function tramNgua(): Made {
   for (const z of [-1.15, 1.15]) rod(g, [-w - 0.25, 2.24, z], [w + 0.25, 2.24, z], 0.08, 0.075, 5, 'tre'); rod(g, [-w - 0.2, 3.1, 0], [w + 0.2, 3.1, 0], 0.08, 0.08, 5, 'tre')
   const S: Slope = (s, v) => [lerp(-w - 0.45, w + 0.45, s), lerp(2.02, 3.16, v) + 0.04 * Math.sin(s * 9), lerp(1.75, 0, v)]
   for (const q of [S, turned(S)]) clad(g, q, { rows: 4, n: 9, top: 'rom', under: 'romSam', alt: 'caoLong', jag: 0.8, lift: 0.12, bite: 0.7, cols: 5, rng: new Rng(23) })
-  g.at([0.25, 0, -0.1], () => postHorse(g), [0, 1.35, 0])
+  g.at([-0.35, 0, 2.55], () => postHorse(g), [0, 1.42, 0]); rod(g, [1.3, 0, 2.5], [1.3, 1.15, 2.5], 0.08, 0.07, 5, 'goSam')
   g.box(1.3, 0.34, 0.5, 'goSam', { p: [-0.95, 0.42, 0.55] }); g.box(1.1, 0.08, 0.34, 'rom', { p: [-0.95, 0.6, 0.55] }); for (const x of [-1.4, -0.5]) g.box(0.12, 0.3, 0.46, 'go', { p: [x, 0.14, 0.55] })
   for (const [x, z, r] of [[1.35, -0.8, 0.36], [1.0, -0.95, 0.3], [1.3, -0.35, 0.28]]) g.at([x, r * 0.8, z], () => rod(g, [-0.36, 0, 0], [0.36, 0, 0], r, r, 8, 'rom'), [0, 0.4 + x, 0])
   // the pennant on its own tall pole, and a board with the sun of the drums

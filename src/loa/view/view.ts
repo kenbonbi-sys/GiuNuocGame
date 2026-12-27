@@ -14,6 +14,7 @@ import { People } from './people.ts'
 import { Wilds } from './wilds.ts'
 import { Works } from './works.ts'
 import { Fires } from '../fx/blaze.ts'
+import { LAND, fortNear } from '../sim/forts.ts'
 import type { Shot, ViewApi } from './types.ts'
 
 const { sin, cos, max, min, hypot, atan2 } = Math
@@ -48,6 +49,8 @@ export class View implements ViewApi {
   private jolt = 0
   /** he has ridden somewhere: the eye is there at once */
   private leap = false
+  /** a little farther off when he goes fast */
+  private ride = 1
   private look_ = { x: 0, z: 0, sec: 0, all: 1 }
   private phase: Phase | null = null
   /** how dark it was when this hour began */
@@ -177,14 +180,14 @@ export class View implements ViewApi {
     if (!this.works.changed(w)) return
     this.ground.works(w.s.works, snap); this.wilds.built(w)
     this.span = 18
-    for (const b of w.s.works) this.span = max(this.span, hypot(b.x, b.z) + 3)
+    for (const b of w.s.works) if (b.kind !== 'don') this.span = max(this.span, hypot(b.x, b.z) + 3)
   }
 
   /** An army wears its own road, and so do we. A few of them each step are enough. */
   private feet() {
     const { s } = this.w, f = s.foes, g = this.ground
     if (f.n) for (let i = 0; i < 8; i++) { const j = (this.step = (this.step + 97) % f.n); if (f.speed[j] > 0.5) g.tread(f.x[j], f.z[j], 0.012) }
-    if (s.self.speed > 1 && s.self.dash <= 0) g.tread(s.self.x, s.self.z, 0.006)
+    if (s.self.speed > 1 && s.self.dash <= 0 && s.self.mount !== 'thuyen') g.tread(s.self.x, s.self.z, 0.006)
     for (const v of s.folk) if (v.speed > 0.5) g.tread(v.x, v.z, 0.004)
   }
 
@@ -250,7 +253,7 @@ export class View implements ViewApi {
   private reach(p: Plan | null) {
     const q = this.ring
     let r = 0
-    if (p) { r = WORK[p.kind].reach?.[0] ?? 0; q.x = p.x; q.z = p.z; q.ok = p.ok }
+    if (p) { r = p.kind === 'don' ? LAND[0] : WORK[p.kind].reach?.[0] ?? 0; q.x = p.x; q.z = p.z; q.ok = p.ok }
     else if (this.opened >= 0 && this.shot === 'choi') { const b = this.w.town.get(this.opened); if (b && !b.ruined) { r = WORK[b.kind].reach?.[b.level - 1] ?? 0; q.x = b.x; q.z = b.z; q.ok = true } }
     q.r = r
     this.fx.range(r ? q : null)
@@ -262,7 +265,8 @@ export class View implements ViewApi {
     const { rig: r, people: h, w } = this, s = w.s, aspect = innerWidth / innerHeight, t = this.shotT
     // a tall phone sees a narrow strip: step back so that there is still room left and right
     const wide = clamp(1.15 / aspect, 1, 1.72), low = clamp(1.3 / aspect, 1, 1.9)
-    let x = h.x, y = h.y, z = h.z, dist = FAR * wide * this.zoom * (this.plan ? 1.1 : 1), yaw = this.turn, rate = 5.5
+    const ride = (this.ride = damp(this.ride, s.self.mount === 'thuyen' ? 1.16 : s.self.mount ? 1.08 : 1, 1.6, dt))
+    let x = h.x, y = h.y, z = h.z, dist = FAR * wide * this.zoom * (this.plan ? (this.plan.kind === 'don' ? 1.35 : 1.1) : ride), yaw = this.turn, rate = 5.5
     let pitch = this.zoom < 1 ? lerp(LOW, USUAL, smooth(0.4, 1, this.zoom)) : lerp(USUAL, HIGH, smooth(1, 1.9, this.zoom))
     if (this.shot === 'tua') {
       // a wide screen leaves its left third to the name of the game, a tall one its upper half
@@ -338,7 +342,7 @@ export class View implements ViewApi {
     }
     t = min(t, end)
     out.x = o.x + d.x * t; out.z = o.z + d.z * t
-    if (out.work < 0) out.work = this.ruinAt(out.x, out.z)
+    if (out.work < 0) out.work = fortNear(s, out.x, out.z)?.id ?? this.ruinAt(out.x, out.z)
     let best = 1.15
     for (const m of s.mates) {
       const x = m.x - o.x, y = m.y + 1 - o.y, z = m.z - o.z, k = x * d.x + y * d.y + z * d.z

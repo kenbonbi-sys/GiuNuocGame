@@ -10,7 +10,7 @@ const MEN = 620, CLOSE = 46
 /** of blows, falls and shots only so many a letter, and none farther than this from him */
 const LOUD = 26, EAR = 48
 /** what he may ask for */
-const MAY = ['build', 'line', 'raise', 'sell', 'repair', 'dash', 'cast', 'order', 'learn', 'setKey', 'train', 'wield', 'craft', 'trade', 'horn', 'next', 'use'] as const
+const MAY = ['build', 'line', 'raise', 'sell', 'repair', 'dash', 'cast', 'order', 'learn', 'setKey', 'train', 'wield', 'craft', 'trade', 'horn', 'next', 'use', 'mount'] as const
 
 export interface Out { text(m: Row): void; men(b: ArrayBuffer): void; /** bytes still waiting to go out */ load(): number }
 

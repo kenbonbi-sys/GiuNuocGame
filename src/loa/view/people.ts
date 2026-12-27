@@ -12,6 +12,8 @@ import { toolModel, type ToolName } from '../models/tools.ts'
 import { Life, stroke } from './life.ts'
 import { HEROES, WATER, type HeroId, type Mate, type Res, type Self, type World } from '../core/types.ts'
 import { heroModel } from '../models/heroes.ts'
+import { PERCH, mountModel } from '../models/foes.ts'
+import { propModel } from '../models/wild.ts'
 import { swingAt, type Swing } from '../models/figure.ts'
 import { Pool, Pools, STILL, Walkers, later, type Beat } from './crowd.ts'
 
@@ -67,6 +69,8 @@ export class People {
   private menLife = new Life(HEROES.length)
   /** 1 while what he carries stands on the ground */
   private low = new Float32Array(256)
+  /** of each general: 1 while he sits on a horse */
+  private up = new Float32Array(HEROES.length)
   private pools: Pools<string>
   private pace = new Map<string, number>()
   private sw: Swing = { x: 0, y: 0, z: 0, push: 0 }
@@ -83,6 +87,8 @@ export class People {
       if (what === 'arm') return new Pool(scene, heroModel(id as HeroId).arm.geo, 1)
       if (what === 'folk') { const m = villagerModel(+id as 0 | 1 | 2 | 3); this.pace.set(k, m.pace); return new Pool(scene, m.geo, 16) }
       if (what === 'tool') return new Pool(scene, toolModel(id as ToolName), 16)
+      if (what === 'ngua') { const m = mountModel(+id as 0 | 1 | 2); this.pace.set(k, m.pace); return new Pool(scene, m.geo, 4) }
+      if (what === 'thuyen') return new Pool(scene, propModel('thuyenMinh').geo, 2, { noShade: true }) // its shadow would lie on the bed of the sea, far beside it
       if (what === 'load') return new Pool(scene, bundleModel(id as OldRes), 16)
       return new Pool(scene, what === 'mat' ? matRoll() : stretcher(), 16)
     })
@@ -94,10 +100,11 @@ export class People {
     for (const r of ['tre', 'da', 'dong', 'lua']) this.pools.get(`load-${r}`)
     for (const t of ['riu', 'cuoc', 'liem', 'bua']) this.pools.get(`tool-${t}`)
     this.pools.get('mat-0'); this.pools.get('cang-0'); yield 'mang'
+    for (const v of [0, 1, 2]) this.pools.get(`ngua-${v}`); this.pools.get('thuyen-0').thin(); yield 'ngua'
     this.hero.build(); yield 'thuLinh'
   }
 
-  clear() { this.me.forget(); this.men.forget(); this.folk.forget(); this.folkLife.forget(); this.menLife.forget(); this.job[0] = this.job[1] = -1 }
+  clear() { this.me.forget(); this.men.forget(); this.folk.forget(); this.folkLife.forget(); this.menLife.forget(); this.up.fill(0); this.job[0] = this.job[1] = -1 }
 
   /** `lead`: is the chieftain in the picture? Not in the title */
   sync(w: World, beat: Beat, dt: number, time: number, night: number, lead: boolean) {
@@ -141,7 +148,13 @@ export class People {
     h.weapon = m.weapon; h.sinceShot = m.sinceShot + late; h.hurtT = m.hurtT + late; h.tool = m.tool; h.wade = max(0, WATER - m.y); h.gather = m.work
     // weapon in hand while anybody is about who means us harm
     h.alert = s.phase === 'giac' || s.foes.n > 0
-    h.onFoot = !s.marks.ngua
+    h.onFoot = !s.marks.ngua; h.ride = m.mount ?? ''
+    if (m.mount === 'thuyen') {
+      // it lifts its bow when it goes fast, and leans to the waves
+      const go = min(1, m.speed / 14), nod = sin(time * 1.3) * 0.02 - go * 0.035, heel = sin(time * 0.9 + 1) * 0.03, sn = sin(q.face), cs = cos(q.face)
+      h.y += sin(time * 1.6) * 0.03
+      this.pools.get('thuyen-0').put(q.x + sn * 1.9, WATER + 0.02 + sin(time * 1.6) * 0.04 + go * 0.05, q.z + cs * 1.9, q.face, 1, 1, 1, 0, 0, 0, 0, nod, heel)
+    }
     // the citadel dresses its lord: every new house round the fire gives him something more to wear
     let l = 1
     for (const b of s.works) if (b.kind === 'loi') l = b.level
@@ -172,9 +185,15 @@ export class People {
     if (!Sight.reaches(x, y, z, 5)) return
     const body = this.pools.get(`body-${m.id}`), arm = this.pools.get(`arm-${m.id}`), model = heroModel(m.id), flash = hurt < 0.09 ? 0.6 : 0
     if (m.state === 'nga') { this.fallen(m, q, i, body, arm, model.arm.pivot, dt, time, late); return }
-    const phase = q.stride(i, late ? 0 : min(m.speed / 4.6, 1.8) * (this.pace.get(m.id) ?? 10), dt)
+    // he rides when the one he follows does, unless he has his hands full
+    const lead = m.lead ? s.pals[m.lead - 1] ?? s.self : s.self, rides = lead.mount === 'ngua' && m.order === 'theo' && m.hitT > 1.2 && m.skillT > 1.2 && abs(lead.x - m.x) < 45 && abs(lead.z - m.z) < 45, sits = lead.mount === 'thuyen' && m.order === 'theo' && abs(lead.x - m.x) < 6 && abs(lead.z - m.z) < 6
+    const seat = (this.up[i] += ((rides ? 1 : 0) - this.up[i]) * min(1, dt * 9))
+    if (seat > 0.02) { this.saddled(m, i, q, body, arm, model.arm.pivot, seat, dt, time, late, flash); return }
+    const phase = q.stride(i, late || sits ? 0 : min(m.speed / 4.6, 1.8) * (this.pace.get(m.id) ?? 10), dt)
     const o = this.menLife.step(i, late ? 0 : m.speed, face, phase, i * 1.7, time, late ? 0 : dt, s.foes.n === 0 && s.phase !== 'thang')
     let up = o.up, pitch = o.pitch, roll = o.roll, sy = o.sy
+    // in the boat they sit
+    if (sits) { up = -0.24 + sin(time * 1.6) * 0.03; sy = 0.86; pitch = roll = 0 }
     const skill = m.skillT + late < SKILL, t = skill ? (m.skillT + late) / SKILL : (m.hitT + late) / BLOW
     // his great move: he leaps into it, and the weapon comes from high above
     if (skill) { up = 0.7 * sin(min(1, t / 0.42) * PI); sy = 1 + 0.12 * sin(min(1, t / 0.42) * PI) - 0.2 * exp(-max(0, t - 0.42) * 14) * (t > 0.42 ? 1 : 0); pitch = -0.16 * sin(min(1, t / 0.4) * PI) + 0.24 * smooth(0.3, 0.42, t) * (1 - smooth(0.6, 1, t)) }
@@ -189,6 +208,15 @@ export class People {
     // by the side of the road he helps to bring them in
     let n = 0
     for (let k = 0; k < s.bodies.length; k++) { const b = s.bodies[k]; if (b.by === 3 && abs(b.x - m.x) < 0.05 && abs(b.z - m.z) < 0.05) this.onShoulder(x, y + o.bob, z, f, n++) }
+  }
+  /** On horseback: the horse steps, he goes with its back and keeps his weapon low. */
+  private saddled(m: Mate, i: number, q: Walkers, body: Pool, arm: Pool, pivot: readonly number[], seat: number, dt: number, time: number, late: number, flash: number) {
+    const { x, y, z, face } = q, v = i % 3, run = late ? 0 : clamp(m.speed / 7), phase = q.stride(i, run * (this.pace.get(`ngua-${v}`) ?? 9.5) * (0.6 + 0.05 * m.speed), dt), bob = 0.09 * sin(phase - 1.2) * run + 0.012 * sin(time * 1.7 + i), tip = -0.05 * sin(phase - 0.7) * run
+    this.pools.get(`ngua-${v}`).put(x, y, z, face, seat, seat, seat, 0, phase, STILL, 0, 0, 0)
+    this.sw.x = -0.25; this.sw.y = this.sw.z = this.sw.push = 0
+    const pitch = 0.05 + 0.16 * run + tip
+    if (!body.put(x, y + PERCH * seat + bob, z, face, 1, 1, 1, flash, 0, STILL, 0, pitch)) return
+    this.limb(arm, pivot, x, y + PERCH * seat + bob, z, face, pitch, 0, 1, 0, flash)
   }
   /** The weapon arm hangs on the body and goes with it. */
   private limb(arm: Pool, p: readonly number[], x: number, y: number, z: number, yaw: number, pitch: number, roll: number, sy: number, phase: number, flash: number) {

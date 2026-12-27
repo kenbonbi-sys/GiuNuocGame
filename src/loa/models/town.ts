@@ -1008,6 +1008,36 @@ function loi5(): BuildingModel {
   return { base: g.build(), height: 10.6, lamps }
 }
 
+/** An outpost: a yard ten paces square behind sharpened stakes, a gate to the south, the crossbow tower in the middle, a hut, a fire, two who keep watch. Higher levels stand on earth and stone and fly more colours. */
+function outpost(l: L3): BuildingModel {
+  const s = [1.02, 0.98, 0.98][l - 1], H = 4.7, top = [2.0, 2.3, 2.5][l - 1]
+  return again('choiNo', l, s, { y: [0.1, 0.32, 0.46][l - 1], z: -0.7, more: (g, lamps) => {
+    pad(g, 10.6, 10.6, (['dat', 'datNen', 'datNen'] as PalName[])[l - 1], 0.08)
+    if (l > 1) pad(g, 5.6, 5.6, l > 2 ? 'da' : 'daSam', [0, 0.3, 0.44][l - 1], -0.7)
+    const q = new Rng(61), wood: PalName[] = l > 2 ? ['lim', 'goSam'] : ['go', 'goSam', 'go']
+    // stakes on all four sides, open before the gate
+    for (const [ax, az, bx, bz] of [[-H, -H, H, -H], [H, -H, H, H], [-H, H, -H, -H], [H, H, 1.35, H], [-1.35, H, -H, H]]) {
+      const len = Math.hypot(bx - ax, bz - az), n = Math.round(len / 0.44), dx = (bx - ax) / len, dz = (bz - az) / len
+      for (let i = 0; i < n; i++) { const x = lerp(ax, bx, (i + 0.5) / n) + q.range(-0.03, 0.03), z = lerp(az, bz, (i + 0.5) / n) + q.range(-0.03, 0.03), h = top + q.range(-0.14, 0.16); rod(g, [x, -0.4, z], [x, h, z], 0.2, 0.18, 5, wood[i % wood.length], { cap: false }); spike(g, [x, h - 0.02, z], [0, 1, 0], 0.185, 0.36, 5, 'rom') }
+      for (const y of [0.55, top - 0.45]) for (const o of [0.2]) rod(g, [ax - dz * o, y, az + dx * o], [bx - dz * o, y, bz + dx * o], 0.075, 0.075, 5, 'tre', { cap: false })
+      // the foot of the wall: earth, later stone
+      const w = l > 2 ? 0.5 : 0.42; loft(g, [[-0.4, w + 0.25], [l > 1 ? 0.62 : 0.3, w]].map(([y, k]) => [[ax - dz * -k, y, az + dx * -k], [bx - dz * -k, y, bz + dx * -k], [bx - dz * k * 0.6, y, bz + dx * k * 0.6], [ax - dz * k * 0.6, y, az + dx * k * 0.6]] as V3[]), l > 2 ? 'da' : l > 1 ? 'datNen' : 'datSam', { flat: true })
+    }
+    four((sx, sz) => { rod(g, [sx * H, -0.4, sz * H], [sx * H, top + 0.7, sz * H], 0.3, 0.26, 7, 'goSam'); spike(g, [sx * H, top + 0.68, sz * H], [0, 1, 0], 0.28, 0.5, 7, l > 1 ? 'dong' : 'rom') })
+    // the gate: two posts, a lintel with horns, the leaves thrown open
+    for (const o of [-1, 1]) { rod(g, [o * 1.35, -0.4, H], [o * 1.35, top + 1.1, H], 0.26, 0.23, 7, l > 1 ? 'son' : 'goSam'); g.at([o * 1.35, 0, H + 0.1], () => { for (let i = 0; i < 3; i++) g.box(0.4, top - 0.35, 0.12, i % 2 ? 'goSam' : 'go', { p: [-o * -0.22, (top - 0.35) / 2 + 0.12, 0.24 + i * 0.42], r: [0, Math.PI / 2, 0] }) }) }
+    beam(g, [[-2.1, top + 1.3, H], [-1.3, top + 0.98, H], [0, top + 0.92, H], [1.3, top + 0.98, H], [2.1, top + 1.3, H]], 0.3, 0.34, l > 1 ? 'son' : 'go'); g.box(1.5, 0.52, 0.1, 'sonSam', { p: [0, top + 0.44, H + 0.12] }); for (let i = 0; i < 2; i++) g.box(0.3, 0.3, 0.04, 'vang', { p: [i * 0.6 - 0.3, top + 0.44, H + 0.19] })
+    // colours on the corners, a fire, a hut of thatch, stores
+    pole(g, [-H + 0.1, 0.1, H - 0.7], 6.2 + l * 0.4, { long: 'son', trim: 'vang', top: 'vang' }); pole(g, [H - 0.1, 0.1, H - 0.7], 5.6 + l * 0.4, { size: 1.05, top: 'vang' }); if (l > 1) pole(g, [H - 0.3, 0.1, -H + 0.6], 6.4, { long: 'cham', trim: 'vang' }); if (l > 2) pole(g, [-H + 0.3, 0.1, -H + 0.6], 6.8, { long: 'son', trim: 'luaChin', top: 'vang' })
+    torch(g, lamps, [-2.0, 0.1, H + 0.35], 1.7); torch(g, lamps, [2.0, 0.1, H + 0.35], 1.7)
+    g.at([3.1, 0.1, 2.3], () => { flame(g, [0, 0.16, 0], 0.4, 3, 2); ring(g, [0, 0, 0], 0.55, 7, 0.16, ['da', 'daSam']) })
+    g.at([-3.0, 0.1, 2.0], () => { for (const sx of [-1, 1]) for (const sz of [-1, 1]) rod(g, [sx * 0.95, 0, sz * 0.8], [sx * 0.95, 1.25, sz * 0.8], 0.08, 0.07, 5, 'tre', { cap: false }); const S: Slope = (u, v) => [lerp(-1.3, 1.3, u), lerp(1.1, 2.1, v), lerp(1.25, 0, v)]; for (const o of [S, turned(S)]) clad(g, o, { rows: 3, n: 7, top: 'rom', under: 'romSam', jag: 0.8, lift: 0.1, bite: 0.7, cols: 4, rng: new Rng(5) }) }, [0, 0.12, 0])
+    crate(g, [3.4, 0.1, -2.9], 0.75, 0.3); crate(g, [3.5, 0.68, -2.95], 0.55, -0.2); g.at([-3.3, 0.1, -2.9], () => logs(g, 6, 1.7, 0.2), [0, 0.5, 0])
+    // two of the garrison before the gate, spear in hand
+    for (const o of [-1, 1]) g.at([o * 2.55, 0.08, H + 0.75], () => { person(g, { shirt: o > 0 ? 'cham' : 'phuSa', low: 'goSam', sash: 'son', hands: [null, [0.42, 0.95, 0.2]] }); leafHat(g); rod(g, [0.42, 0, 0.2], [0.42, 2.3, 0.2], 0.035, 0.03, 5, 'goSam'); spike(g, [0.42, 2.28, 0.2], [0, 1, 0], 0.075, 0.36, 4, 'dong') }, [0, o * 0.25, 0])
+  } })
+}
+
 // ------------------------------------------------------------------ all of them
 
 type Kind = Exclude<WorkKind, 'luy'>
@@ -1021,6 +1051,7 @@ const BUILD: Record<Kind, (l: Level) => BuildingModel> = {
   chieng: l => again('chieng', three(l), 1.04, { y: 0.06, d: 0.8, more: disc((['dat', 'daSam', 'da'] as PalName[])[three(l) - 1], 5.4, 3.5, 0.05) }),
   loRen: l => FORGE(three(l)),
   mieu: l => again('mieu', three(l), [1.12, 1.02, 0.98][l - 1] ?? 1, { y: 0.06, more: disc((['datNen', 'daSam', 'da'] as PalName[])[three(l) - 1], 5.3) }),
+  don: l => outpost(three(l)),
   ruong: l => (l >= 3 ? ruong3() : again('ruong', three(l), 1.18, { more: disc('datSam', 7.5, 7.5, 0.03) })),
 }
 const made = new Map<string, BuildingModel>()
@@ -1058,7 +1089,7 @@ function rubble(g: Geo, seed: number, n: number, w: number, d: number, c: PalNam
 }
 const embers = (g: Geo, seed: number, n: number, w: number, d: number) => { const q = new Rng(seed); for (let i = 0; i < n; i++) { const p = polar(q.range(0.2, 0.9), i * 2.4); g.ball(q.range(0.08, 0.13), 0, i % 2 ? 'lua' : 'muc', { p: [(p[0] * w) / 2, 0.11, (p[2] * d) / 2], line: 0 }) } }
 
-const OLD: Partial<Record<WorkKind, [BuildKind, number]>> = { choiNo: ['choiNo', 1.05], thanCo: ['thanCo', 1.0], chieng: ['chieng', 1.0], loRen: ['loDuc', 1.06], mieu: ['mieu', 1.05], ruong: ['ruong', 1.25] }
+const OLD: Partial<Record<WorkKind, [BuildKind, number]>> = { choiNo: ['choiNo', 1.05], thanCo: ['thanCo', 1.0], chieng: ['chieng', 1.0], loRen: ['loDuc', 1.06], mieu: ['mieu', 1.05], don: ['choiNo', 1.3], ruong: ['ruong', 1.25] }
 const WRECK: Partial<Record<WorkKind, (g: Geo) => void>> = {
   // cold stones and one ember: the fire can be lit again
   loi(g) {

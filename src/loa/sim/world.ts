@@ -5,7 +5,7 @@
 import { Rng, clamp, lerp, smooth } from '../../core/math.ts'
 import { NODE } from '../core/data.ts'
 import { BIOMES, CELL, HALF, type Biome, type NodeKind, type Wild } from '../core/types.ts'
-import { BORDER, BOX, COAST, RANGES, RIVERS, type P2 } from '../core/viet.ts'
+import { BORDER, BOX, COAST, ISLETS, RANGES, RIVERS, type P2 } from '../core/viet.ts'
 
 /** cells and units along one side of a piece */
 export const CUT = 16, PIECE = CUT * CELL
@@ -91,11 +91,26 @@ const G = { y: 0, hill: 0, river: 0, sea: 0, edge: 0, flat: 0 }
 /** how far apart the shallows of a river lie, and half their length */
 const SHALLOW = 96
 
+/** how far inland on the nearest island, negative in the water; very negative far from all of them */
+const island = (x: number, z: number) => {
+  let best = -1e9
+  for (const q of ISLETS) {
+    const dx = x - q.x, dz = z - q.z, far = q.rx > q.rz ? q.rx : q.rz
+    if (dx > far + 40 || dx < -far - 40 || dz > far + 40 || dz < -far - 40) continue
+    const c = Math.cos(q.turn), s = Math.sin(q.turn), u = (dx * c + dz * s) / q.rx, v = (dz * c - dx * s) / q.rz
+    const d = (1 - Math.hypot(u, v)) * Math.min(q.rx, q.rz) + Math.min(6, q.rz * 0.2) * noise(x / 15, z / 15, 81)
+    if (d > best) best = d
+  }
+  return best
+}
+
 function probe(x: number, z: number) {
   if (!sea) survey()
   // the lines on the map are straight; the country is not
   const wx = x + 34 * noise(x / 128, z / 128, 11) + 11 * noise(x / 37, z / 37, 12), wz = z + 34 * noise(x / 128, z / 128, 13) + 11 * noise(x / 37, z / 37, 14)
-  const c = net(sea!, wx, wz), e = net(edge, wx, wz), { rivers, hills } = around(x, z)
+  let c = net(sea!, wx, wz)
+  if (c < 0) c = Math.max(c, island(x, z))
+  const e = net(edge, wx, wz), { rivers, hills } = around(x, z)
   let y = 1.75 + 1.05 * fbm(x / 44, z / 44, 21) + clamp((c - 60) * 0.004, 0, 2.2)
   // ---- mountains: a broad swell with ridges and shelves, or towers of stone
   let m = 0, flat = 0

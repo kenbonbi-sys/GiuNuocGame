@@ -500,6 +500,12 @@ const gioTre: Recipe = function* () {
   p.creak(2.3, 0.9, [0, 16, 0.5, 26, 0.9, 12], [0, 0.03, 0.5, 0.16, 0.9, 0.03], 380, TUBE).creak(7.7, 1.1, [0, 13, 0.6, 22, 1.1, 10], [0, 0.03, 0.6, 0.14, 1.1, 0.03], 330, TUBE)
   return loop(p, 1.2)
 }
+/** an oar dips, pulls, and comes up dripping */
+const cheo = (seed: number) => pot(1.1, HI, seed, p => {
+  p.air(0, 0.7, { f: [0, 620, 0.25, 1250, 0.7, 560], q: 0.7, g: [0, 0, 0.18, 0.4, 0.7, 0] })
+  p.water(0.04, 0.85, 26, 300, 1700, [0, 0.3, 0.2, 1, 0.5, 0.5, 0.85, 0.1])
+  p.creak(0.1, 0.35, [0, 22, 0.35, 12], [0, 0.04, 0.2, 0.12, 0.35, 0.02], 300, BEAM)
+})
 /** boats run up on the sand */
 const thuyenCap: Recipe = function* () {
   const p = new Pot(2.6, LO, 1291), r = p.rng
@@ -554,7 +560,7 @@ export const LOA: Record<string, Recipe> = {
   vungRiu0: vung(1250, 0.3, 1.7, 1353), vungRiu1: vung(1400, 0.27, 1.7, 1354), vungGuom0: vung(2700, 0.24, 1.9, 1355, 3322), vungGuom1: vung(3000, 0.22, 1.9, 1356, 3520),
   lenCap, tuVaDai, kenGiac, quanXa, ...takes('riuTrung', 3, riuTrung, 1361), ...takes('guc', 4, guc, 1371), ...takes('nhacXac', 3, nhacXac, 1381), thieuLua, xuNhieu,
   ...takes('xacDay', 3, xacDay, 1391), xacXa, ...takes('xacTan', 3, xacTan, 1401), ...takes('nutTre', 3, nutTre, 1411), ...takes('dapChong', 3, dapChong, 1421), hocDuoc, theo,
-  ...takes('loatTen', 3, loatTen, 1431), ...takes('muaTen', 3, muaTen, 1441), ...takes('tenCam', 3, tenCam, 1451), reo, thuyenCap, voNgua, nguaHi, ...takes('gucKy', 2, gucKy, 1461), ...takes('gucGiap', 2, gucGiap, 1471),
+  ...takes('loatTen', 3, loatTen, 1431), ...takes('muaTen', 3, muaTen, 1441), ...takes('tenCam', 3, tenCam, 1451), reo, thuyenCap, ...takes('cheo', 3, cheo, 1295), voNgua, nguaHi, ...takes('gucKy', 2, gucKy, 1461), ...takes('gucGiap', 2, gucGiap, 1471),
   ...takes('guomTrung', 3, guomTrung, 1481), guomQuay, ...takes('ducSat', 3, ducSat, 1491), xepDa, ...takes('nutLuy', 3, nutLuy, 1501), sapLuy, ...takes('xeo', 2, xeo, 1511), ...takes('mayDa', 2, mayDa, 1521), ...takes('daRoi', 2, daRoi, 1531),
   khongDay, ...takes('buocKhong', 2, buocKhong, 1541), khongTan, ...takes('banhXe', 2, banhXe, 1551), soiTru, hoGam0: gam(1621, 1.7, 1), hoGam1: gam(1623, 1.4, 1.12), hoNga: gam(1625, 1.1, 0.82), heoKeu, sauKhe, ...takes('soiNga', 2, soiNga, 1651), ...takes('heoNga', 2, heoNga, 1661), bua, thet0: thet(1561, 1), thet1: thet(1562, 0.86), layDa, voiGam, noLon, xuyenHang,
 }

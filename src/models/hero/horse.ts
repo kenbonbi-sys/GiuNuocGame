@@ -91,6 +91,41 @@ function front() {
   return g.build()
 }
 
+// ---------------------------------------------------------------- his own horse, of flesh and blood: white, dark mane, red saddle cloth
+
+const COAT: PalName = 'longTrang', MANE: PalName = 'toc'
+function trunkPlain() {
+  const g = new Geo()
+  skin(g, BARREL, 8, 12, COAT, { cap0: 0.12, cap1: 0.1, capSeg: 1, line: 0.7 })
+  const cloth = (c: PalName, k: number, lift: number) => band(g, BARREL, [[0.5 - 0.15 * k, -0.25 * k], [0.5 - 0.15 * k, 0], [0.5 - 0.15 * k, 0.25 * k]], [[0.5 + 0.15 * k, -0.25 * k], [0.5 + 0.15 * k, 0], [0.5 + 0.15 * k, 0.25 * k]], c, { seg: 8, across: 3, lift, line: 0.7 })
+  cloth('vang', 1, 0.05); cloth('son', 0.86, 0.075)
+  // a wooden saddle, high before and behind; a girth
+  g.box(0.5, 0.12, 0.6, 'goSam', { p: [0, 0.42, 0] }); g.box(0.46, 0.2, 0.09, 'goSam', { p: [0, 0.52, 0.3], r: [-0.2, 0, 0] }); g.box(0.44, 0.24, 0.09, 'goSam', { p: [0, 0.54, -0.31], r: [0.25, 0, 0] })
+  band(g, BARREL, [[0.48, 0.2], [0.48, 0.5], [0.48, 0.8]], [[0.53, 0.2], [0.53, 0.5], [0.53, 0.8]], 'dai', { seg: 10, lift: 0.03, line: 0.5 })
+  const wag: Flick = (_x, y, z) => { const k = clamp((0.3 - y) / 1.1); return [0.18 * k, 0.03 * k, 0.14 * k, z * 2] }
+  for (const [x, w] of [[0, 0.2], [0.11, 0.15], [-0.11, 0.15]]) blade(g, [[x * 0.3, 0.26, -1.0], [x, 0.2, -1.32], [x * 1.4, -0.24, -1.46], [x * 1.2, -0.72, -1.34]], lock(w, 0.4, 0.5), 0.09, [1, 0, 0.2], MANE, { seg: 6, line: 0.4, anim: wag })
+  return g.build()
+}
+function frontPlain() {
+  const g = new Geo()
+  skin(g, NECK, 4, 10, COAT, { cap0: 0.1, capSeg: 1, line: 0.7 }); skin(g, FACE, 5, 10, u => (u > 0.74 ? 'longXam' : COAT), { cap0: 0.06, cap1: 0.05, capSeg: 1, line: 0.7 })
+  for (const s of [1, -1]) { g.sphere(0.055, 7, 4, 'muc', { p: [s * 0.215, 1.1, 1.42], line: 0.4 }); g.cone(0.08, 0.28, 5, COAT, { p: [s * 0.12, 1.24, 1.12], r: [-0.4, 0, -s * 0.2] }) }
+  // bridle and reins, red tassels under the jaw
+  for (const u of [0.5, 0.82]) band(g, FACE, [[u - 0.03, 0], [u - 0.03, 0.25], [u - 0.03, 0.5], [u - 0.03, 0.75], [u - 0.03, 1]], [[u + 0.03, 0], [u + 0.03, 0.25], [u + 0.03, 0.5], [u + 0.03, 0.75], [u + 0.03, 1]], 'dai', { seg: 10, lift: 0.02, line: 0.4 })
+  for (const s of [1, -1]) blade(g, [[s * 0.2, 0.9, 1.76], [s * 0.34, 0.82, 1.2], [s * 0.2, 0.72, 0.5]], () => 0.035, 0.03, [0, 1, 0], 'dai', { seg: 6, line: 0.3 })
+  const sway: Flick = (_x, y) => { const k = clamp((1.3 - y) * 0.7); return [0.14 * k, 0, 0.08 * k, y * 3] }
+  for (let i = 0; i < 6; i++) { const u = 0.98 - i * 0.17, p = NECK(clamp(u, 0, 1), 0), x = i % 2 ? 0.16 : -0.16; blade(g, [[0, p[1] + 0.05, p[2] - 0.02], [x, p[1] + 0.12, p[2] - 0.2], [x * 1.7, p[1] - 0.14, p[2] - 0.3], [x * 1.6, p[1] - 0.4, p[2] - 0.26]], lock(0.17, 0.35, 0.6), 0.06, [0.3, 0.3, 1], MANE, { seg: 5, line: 0.4, anim: sway }) }
+  blade(g, [[0, 1.28, 1.14], [0.03, 1.26, 1.36], [0, 1.1, 1.52]], lock(0.1, 0.3, 0.7), 0.05, [1, 0, 0], MANE, { seg: 4, line: 0.4 })
+  blade(g, [[0, 0.62, 1.2], [0, 0.46, 1.22], [0, 0.26, 1.2]], lock(0.1, 0.5, 0.4), 0.09, [1, 0, 0], 'son', { seg: 4, line: 0.4, anim: sway })
+  return g.build()
+}
+function upperPlain() { const g = new Geo(); skin(g, limb(LEG.up, [0.2, 0.19, 0.14, 0.11]), 3, 7, COAT, { cap0: 0.12, capSeg: 1, line: 0.6 }); return g.build() }
+function lowerPlain() {
+  const g = new Geo(), L = LEG.low - 0.16
+  skin(g, limb(L, [0.115, 0.1, 0.08, 0.09]), 2, 7, u => (u > 0.5 ? 'longXam' : COAT), { cap0: 0.1, capSeg: 1, line: 0.6 }); g.lathe([[0.1, 0], [0.12, -0.03], [0.155, -0.16], [0.001, -0.165]], 8, 'mocSam', { p: [0, -L, 0], line: 0.6 })
+  return g.build()
+}
+
 const limb = (L: number, r: number[]) => loft([{ p: [0, 0.05, 0], w: r[0], h: r[0] * 1.2 }, { p: [0, -L * 0.36, 0], w: r[1], h: r[1] * 1.2 }, { p: [0, -L * 0.72, 0], w: r[2], h: r[2] * 1.1 }, { p: [0, -L, 0], w: r[3], h: r[3] }], [0, 0, 1])
 function upper() {
   const g = new Geo()
@@ -126,12 +161,17 @@ export class Horse {
   private age = 9
   private clock = 0
   private was = false
+  /** 0 standing .. 1 at full stretch; the iron one knows nothing else */
+  private pace = 1
+  private plain: boolean
 
-  constructor() {
+  /** `plain`: his own horse and not the iron one */
+  constructor(plain = false) {
+    this.plain = plain
     const put = (geo: THREE.BufferGeometry, to: THREE.Object3D) => { const m = new THREE.Mesh(geo, this.mat); m.frustumCulled = false; to.add(m); return m }
-    put(trunk(), this.body); put(front(), this.body)
+    put(plain ? trunkPlain() : trunk(), this.body); put(plain ? frontPlain() : front(), this.body)
     this.group.add(this.body)
-    const a = upper(), b = lower()
+    const a = plain ? upperPlain() : upper(), b = plain ? lowerPlain() : lower()
     // a gallop: hind feet together, then the fore feet
     for (const [s, hind, at] of [[1, true, 0], [-1, true, 0.09], [1, false, 0.5], [-1, false, 0.6]] as const) this.legs.push({ s, hind, at, a: put(a, this.group), b: put(b, this.group) })
     this.group.visible = false
@@ -151,13 +191,15 @@ export class Horse {
       this.v *= Math.exp(-3 * dt)
       this.x += Math.sin(this.yaw) * this.v * dt; this.z += Math.cos(this.yaw) * this.v * dt
     }
-    this.gait += (this.v / BOUND) * dt
+    this.pace = this.plain ? this.pace + (smooth(0.4, 5, this.v) - this.pace) * (1 - Math.exp(-7 * dt)) : 1
+    const run = this.pace
+    this.gait += (this.v / (this.plain ? lerp(3, BOUND, run) : BOUND)) * dt
     const k = this.age, size = on ? key(k, [[0, 0.45], [COME * 0.7, 1.14, 'out'], [COME * 1.6, 1]]) : lerp(1, 1.18, k / GO)
     const gone = on ? key(k, [[0, 0.75], [COME, 0]]) : smooth(0, GO, k) * 0.95
-    this.mat.uniforms.uA.value.set(Math.max(flash, on ? 0.8 * (1 - smooth(0, COME, k)) : 0), (this.clock * 17) % TAU, 1e-6, gone)
+    this.mat.uniforms.uA.value.set(Math.max(flash, on && !this.plain ? 0.8 * (1 - smooth(0, COME, k)) : 0), (this.clock * 17) % TAU, 1e-6, gone)
 
     const g = this.gait * TAU
-    this.bob = 0.17 * Math.sin(g + 1.9); this.pitch = 0.15 * Math.sin(g + 0.4)
+    this.bob = 0.17 * run * Math.sin(g + 1.9) + (1 - run) * 0.015 * Math.sin(this.clock * 1.8); this.pitch = 0.15 * run * Math.sin(g + 0.4)
     const dx = this.x - at.x, dz = this.z - at.z, c = Math.cos(yaw), s = Math.sin(yaw)
     this.group.position.set(dx * c - dz * s, 0, dx * s + dz * c); this.group.rotation.y = this.yaw - yaw
     this.group.scale.setScalar(size)
@@ -165,8 +207,8 @@ export class Horse {
     this.body.updateMatrix()
     for (const L of this.legs) {
       A.set(L.s * 0.32, -0.14, L.hind ? -0.7 : 0.72).applyMatrix4(this.body.matrix)
-      const f = (((this.gait + L.at) % 1) + 1) % 1, half = (BOUND * DUTY) / 2, down = f < DUTY, q = (f - DUTY) / (1 - DUTY)
-      const w = down ? 1 - (2 * f) / DUTY : -1 + 2 * smooth(0, 1, q), up = down ? 0 : Math.sin(q * Math.PI)
+      const f = (((this.gait + L.at) % 1) + 1) % 1, half = ((BOUND * DUTY) / 2) * run, down = f < DUTY, q = (f - DUTY) / (1 - DUTY)
+      const w = down ? 1 - (2 * f) / DUTY : -1 + 2 * smooth(0, 1, q), up = down ? 0 : Math.sin(q * Math.PI) * run
       B.set(L.s * 0.36, up * 0.5, (L.hind ? -0.62 : 0.74) + w * half * 1.25 + (L.hind ? 0.1 : 0.12) * up)
       elbow(A, B, LEG.up, LEG.low, P.set(L.s * 0.15, 0, L.hind ? -1 : 1), E)
       L.a.position.copy(A); aim(L.a, D.subVectors(A, E), FWD)

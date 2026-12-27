@@ -264,7 +264,7 @@
 
 /* ---------------------------------------------------------------- telephones, both ways */
 :is(.doc, .thap) .l-tay { gap: 4px } :is(.doc, .thap) .l-o-kho { min-width: 0; height: 24px; padding: 0 5px; gap: 3px } :is(.doc, .thap) .l-o-kho .ic { font-size: 19px } :is(.doc, .thap) .l-o-kho b { font-size: 16px; min-width: 22px } :is(.doc, .thap) .l-kho { padding: 3px 4px } :is(.doc, .thap) .l-tui { padding: 1px 8px 2px }
-:is(.doc, .thap) .l-nut > :nth-child(2), :is(.doc, .thap) .l-loi-vao { display: none } :is(.doc, .thap) .l-nut { gap: 6px }
+:is(.doc, .thap) .l-nut > .l-tieng, :is(.doc, .thap) .l-loi-vao { display: none } :is(.doc, .thap) .l-nut { gap: 6px }
 :is(.doc, .thap) .l-khach { gap: 6px; min-height: 0 } :is(.doc, .thap) .l-khach .l-anh { width: 24px; height: 22px } :is(.doc, .thap) .l-khach .l-to .l-anh { width: 34px; height: 34px; margin-top: -3px } :is(.doc, .thap) .l-tem > b { font-size: 12px; margin: 0 }
 :is(.doc, .thap) .l-buoi { height: 24px; gap: 3px } :is(.doc, .thap) .l-buoi span { font-size: 15px } :is(.doc, .thap) .l-buoi .nay { font-size: 23px } :is(.doc, .thap) .l-buoi i { min-width: 4px }
 :is(.doc, .thap) .l-lua { height: 22px; gap: 5px } :is(.doc, .thap) .l-lua .ic { font-size: 21px } :is(.doc, .thap) .l-lua .l-thanh { height: 8px } :is(.doc, .thap) .l-lua b { font-size: 15px; min-width: 32px }
@@ -341,3 +341,6 @@
 /* on horseback from one end of the country to the other */
 .l-man { position: absolute; inset: 0; z-index: 7; display: grid; place-items: center; background: #1a0f0a; pointer-events: none; animation: l-man 1.4s ease-in forwards }
 .l-man b { color: #ffe7ae; font-weight: 900; font-size: max(24px, calc(38 * var(--u))) } @keyframes l-man { 45% { opacity: 1 } 100% { opacity: 0 } }
+
+/* horse and boat: a coin beside the hammer */
+.l-yen { width: calc(60 * var(--u)); height: calc(60 * var(--u)); --ox: .76; --oy: .74 } .l-yen .ic { font-size: calc(36 * var(--u)) } .l-yen:hover { transform: scale(1.06) } .l-yen.dang { filter: drop-shadow(0 0 calc(5 * var(--u)) #ffcf5a) } .loa.tay .l-yen .ic { font-size: calc(34px * var(--c)) } .loa.tay.l-dang-danh .l-yen { --ox: 1.78; --oy: .22; --d: calc(50px * var(--c)) }

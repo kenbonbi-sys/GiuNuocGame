@@ -4,6 +4,8 @@
  * which keys help. In a fight, and always under a thumb, the row is folded away behind a hammer.
  */
 import { RES_NAME, WORK } from '../core/data.ts'
+import { HALF } from '../core/types.ts'
+import { whyNoFort } from '../sim/forts.ts'
 import type { Cost, Ev, Res, State, WorkKind } from '../core/types.ts'
 import { el, flag, press, replay, text } from '../../ui/dom.ts'
 import { banner, print, seal, sheet, type Ground, type Painter } from '../../ui/paint.ts'
@@ -14,6 +16,7 @@ export const GROUPS: { id: string; name: string; art: IconName; ground: Ground; 
   { id: 'luy', name: 'Lũy', art: 'luy', ground: 'ma', kinds: ['luy', 'cong', 'chong', 'hoDau'] },
   { id: 'danh', name: 'Đánh', art: 'wNo', ground: 'hoe', kinds: ['choiNo', 'mayDa', 'thanCo', 'chieng', 'noThan'] },
   { id: 'lang', name: 'Làng', art: 'nha', ground: 'hong', kinds: ['thieu', 'lan', 'ruong', 'kho', 'khach', 'xuong', 'loRen', 'mieu', 'cho'] },
+  { id: 'xa', name: 'Đồn', art: 'don', ground: 'ma', kinds: ['don'] },
 ]
 export const GROUND_OF = Object.fromEntries(GROUPS.flatMap(g => g.kinds.map(k => [k, g.ground]))) as Record<WorkKind, Ground>
 GROUND_OF.loi = 'hong'
@@ -155,7 +158,7 @@ export class Tray {
     const s = this.s, { host } = this.kit
     if (!s) return
     if (host.plan()?.kind === q.kind) { host.choose(null); return }
-    if (!host.w.town.can(q.kind)) { replay(q.c.n, 'lac'); this.kit.tap('loi'); return }
+    if (q.kind !== 'don' && !host.w.town.can(q.kind)) { replay(q.c.n, 'lac'); this.kit.tap('loi'); return }
     if (short(s.stock, q.c.cost)) { replay(q.c.n, 'lac'); this.kit.tap('loi'); this.poorCb(q.c.cost); return }
     replay(q.c.n, 'nhan'); this.kit.tap('chon')
     this.see(q)
@@ -191,13 +194,15 @@ export class Tray {
 
   /** what is open, in groups or in one row; and what it costs today */
   private lay(s: State) {
-    const open = this.slots.filter(q => s.open.includes(q.kind))
+    // out in the country there is only one thing to build, and that one nowhere else
+    const out = Math.max(Math.abs(s.self.x), Math.abs(s.self.z)) > HALF && !this.kit.host.w.land.shut
+    const open = this.slots.filter(q => s.open.includes(q.kind) && (q.kind === 'don') === out)
     this.grouped = open.length > ONE_ROW
     if (this.grouped && !open.some(q => q.group === this.group)) this.group = open[0].group
     const { town } = this.kit.host.w
     for (const q of open) { q.c.cost = town.price(q.kind, 1); q.c.price.set(q.c.cost, s.stock); q.full(!town.can(q.kind)) }
     this.tabs.forEach((t, i) => { t.on(i === this.group); t.fresh(open.some(q => q.group === i && q.isNew)); t.n.hidden = !open.some(q => q.group === i) })
-    const sig = open.length + (this.grouped ? '|' + this.group : '') + this.folds
+    const sig = (out ? 'x' : '') + open.length + (this.grouped ? '|' + this.group : '') + this.folds
     if (sig === this.sig) return
     this.sig = sig
     this.tabRow.hidden = !this.grouped && !this.folds; this.el.classList.toggle('mot-hang', !this.grouped); this.el.classList.toggle('gap-lai', this.folds)
@@ -236,7 +241,7 @@ export class Tray {
     const c = this.look
     if (plan) {
       const b = WORK[plan.kind], n = Math.max(1, plan.n), cost = this.slots.find(q => q.kind === plan.kind)?.c.cost ?? {}
-      this.help(!plan.ok ? 'Chỗ này không đặt được' : b.line && !plan.from ? `${b.name}: ${touch ? 'chạm và kéo' : 'giữ và kéo'} một đường` : b.name)
+      this.help(!plan.ok ? (plan.kind === 'don' && whyNoFort(host.w, plan.x, plan.z)) || 'Chỗ này không đặt được' : b.line && !plan.from ? `${b.name}: ${touch ? 'chạm và kéo' : 'giữ và kéo'} một đường` : b.name)
       this.bad(!plan.ok)
       for (const r in cost) this.total[r as Res] = cost[r as Res]! * n
       for (const r in this.total) if (!(r in cost)) delete this.total[r as Res]
@@ -250,7 +255,7 @@ export class Tray {
   }
 
   on(e: Ev) {
-    if (e.t === 'moKhoa') { const q = this.slots.find(o => o.kind === e.kind); if (q) { q.isNew = true; q.fresh(true) } this.sig = ''; this.tick = 0 }
+    if (e.t === 'moKhoa' && e.kind !== 'don') { const q = this.slots.find(o => o.kind === e.kind); if (q) { q.isNew = true; q.fresh(true) } this.sig = ''; this.tick = 0 }
     else if (e.t === 'hoc' || e.t === 'xay' || e.t === 'thao') this.tick = 0
     else if (e.t === 'pha') this.out = false
   }

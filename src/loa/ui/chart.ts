@@ -10,20 +10,22 @@ import { Rng } from '../../core/math.ts'
 import { HERO } from '../core/heroes.ts'
 import { SELF } from '../core/data.ts'
 import { HALF, type HeroId, type Screen, type UiPart } from '../core/types.ts'
-import { BORDER, BOX, COAST, HOMES, ISLES, NEARER, PLACES, RIVERS } from '../core/viet.ts'
+import { BORDER, BOX, BY_SEA, COAST, HOMES, ISLES, NEARER, PLACES, RIVERS } from '../core/viet.ts'
 import { SQUARE } from '../sim/roads.ts'
+import { LAND, fortGives, fortName, forts } from '../sim/forts.ts'
+import { goodsText } from './board.ts'
 import { sketch } from '../sim/world.ts'
 import { icon } from './icons.ts'
 import { picUrl, type LKit } from './kit.ts'
 
 /** units to a dot of the painted land; dots to a square */
 const DOT = 8, SIDE = SQUARE / DOT
-const I0 = Math.floor(BOX.x0 / SQUARE), J0 = Math.floor(BOX.z0 / SQUARE), NI = Math.ceil(BOX.x1 / SQUARE) - I0, NJ = Math.ceil(BOX.z1 / SQUARE) - J0
+const I0 = Math.floor(BOX.x0 / SQUARE), J0 = Math.floor(BOX.z0 / SQUARE), NI = Math.ceil(5100 / SQUARE) - I0, NJ = Math.ceil(BOX.z1 / SQUARE) - J0
 /** the whole sheet, with the archipelagos */
 const VIEW = { x0: BOX.x0 - 60, x1: 5100, z0: BOX.z0 - 60, z1: BOX.z1 + 60 }
 const TONE: Record<string, [number, number, number]> = { dong: [172, 184, 112], rung: [104, 138, 78], tre: [140, 164, 84], doi: [164, 142, 108], dam: [126, 158, 128], bai: [222, 203, 152], nuoc: [116, 172, 178] }
 
-type Mark = { what: 'nha' | 'noi' | 'tuong'; name: string; x: number; z: number; hero?: HeroId; px: number; py: number }
+type Mark = { what: 'nha' | 'noi' | 'tuong' | 'don'; id?: number; name: string; x: number; z: number; hero?: HeroId; px: number; py: number }
 const WHY: Record<string, string> = { chung: 'Chơi chung thì ở trong Cổ Loa', nga: 'Gượng dậy đã', giac: 'Giặc gần quá, không lên ngựa được', day: 'Đang ở đây rồi', la: 'Chưa tới đó lần nào, phải đi bộ', xa: 'Ngựa chờ ở lửa Cổ Loa và ở các trạm' }
 
 export class Chart implements UiPart {
@@ -63,7 +65,7 @@ export class Chart implements UiPart {
     const c = el('div', 'mh-do-the', foot); skins.add(c, sheet({ line: 2.8, inner: 3.4 })); c.hidden = true
     const pic = el('span', 'mh-do-anh', c), words = el('div', 'mh-do-loi', c), name = text(el('b', 'fd', words)), say = text(el('span', '', words))
     const button = (p: HTMLElement, cls: string, label: string, f: () => void) => { const b = press(`mh-nut ${cls}`, p, label, f); skins.add(b, cls.includes('to') ? seal({ inset: 5, line: 2 }) : sheet({ line: 2.4 })); return { b, say: text(el('span', '', b)) } }
-    const go = button(c, 'to', 'Phi ngựa tới', () => { const p = this.pick; if (p) this.ride(p.what === 'nha' ? '' : p.what === 'tuong' ? HOMES[p.hero!]!.place : p.name) })
+    const go = button(c, 'to', 'Phi ngựa tới', () => { const p = this.pick; if (p) this.ride(p.what === 'nha' ? '' : p.what === 'don' ? '#' + p.id : p.what === 'tuong' ? HOMES[p.hero!]!.place : p.name) })
     const aim = button(c, '', 'Chỉ đường', () => this.aim())
     this.card = { n: c, pic, name, say, go: go.b, goSay: go.say, aim: aim.b, aimSay: aim.say }
     const h = button(foot, 'to mh-do-ve-nha', 'Về Cổ Loa', () => this.ride('')); h.say('Về Cổ Loa'); this.home = h.b
@@ -197,10 +199,14 @@ export class Chart implements UiPart {
       for (let i = 0; i < 9; i++) { const a = i * 2.4, d = r * 2.6 * Math.sqrt(i + 0.4); g.beginPath(); g.ellipse(x + Math.cos(a) * d, y + Math.sin(a) * d * 0.8, r * (0.5 + 0.3 * (i % 3)), r * (0.35 + 0.2 * (i % 2)), a, 0, 7); g.fill(); g.stroke() }
       word(`Quần đảo ${q.name}`, x, y + r * 9 + 12, clamp(70 * k, 12, 20))
     }
-    for (const q of NEARER) { const x = X(q.at[0]), y = Y(q.at[1]), r = Math.max(2.4, q.r * k); g.fillStyle = '#e4d5ae'; g.strokeStyle = 'rgba(70,48,30,.6)'; g.lineWidth = 1.4; g.beginPath(); g.ellipse(x, y, r * 0.55, r, 0.25, 0, 7); g.fill(); g.stroke(); if (k > 0.13) word(q.name, x, y + r + 11, 12.5) }
+    for (const q of NEARER) { const x = X(q.at[0]), y = Y(q.at[1]), r = Math.max(2.4, q.r * k); g.fillStyle = '#e4d5ae'; g.strokeStyle = 'rgba(70,48,30,.6)'; g.lineWidth = 1.4; g.beginPath(); g.ellipse(x, y, r * 0.55, r, 0.25, 0, 7); g.fill(); g.stroke(); if (k > 0.13 && !host.w.roads.been(q.name)) word(q.name, x, y + r + 11, 12.5) }
     const marks: Mark[] = (this.marks = [])
     const goal = s.goal, mx = X(me.x), my = Y(me.z)
     if (goal) { const x = X(goal.x), y = Y(goal.z); g.setLineDash([7, 7]); g.lineDashOffset = -this.time * 16; g.lineWidth = 3; g.strokeStyle = DAY.son; g.beginPath(); g.moveTo(mx, my); g.lineTo(x, y); g.stroke(); g.setLineDash([]); g.beginPath(); g.arc(x, y, 20 + 3 * Math.sin(this.time * 4), 0, 7); g.stroke() }
+    // the land that is ours, as a warm wash with a stitched edge
+    { g.fillStyle = 'rgba(196,58,34,.13)'; g.strokeStyle = 'rgba(160,44,26,.75)'; g.lineWidth = 1.6; g.setLineDash([6, 5]); const own: [number, number, number][] = [[0, 0, host.w.lairs.reach()], ...forts(s).map((b): [number, number, number] => [b.x, b.z, LAND[b.level - 1]])]
+      const all = new Path2D(); for (const [x, z, r] of own) { all.moveTo(X(x) + r * k, Y(z)); all.arc(X(x), Y(z), r * k, 0, 7) } g.fill(all)
+      for (const [x, z, r] of own) for (let i = 0, n = 48; i < n; i++) { const a = (i / n) * 6.2832, b = a + 6.2832 / n, m = (a + b) / 2, px = x + Math.cos(m) * r, pz = z + Math.sin(m) * r; if (own.some(o => o[2] !== r && Math.hypot(px - o[0], pz - o[1]) < o[2]) || own.some(o => (o[0] !== x || o[1] !== z) && Math.hypot(px - o[0], pz - o[1]) < o[2])) continue; g.beginPath(); g.arc(X(x), Y(z), r * k, a, b); g.stroke() } g.setLineDash([]) }
     // places first, faces over them
     for (const p of PLACES) {
       if (p.name === 'Cổ Loa' || !host.w.roads.been(p.name)) continue
@@ -209,6 +215,13 @@ export class Chart implements UiPart {
       if (x < -60 || y < -40 || x > w + 60 || y > h + 40) continue
       g.lineWidth = 2; g.strokeStyle = '#2a1c12'; g.beginPath(); g.moveTo(x, y); g.lineTo(x, y - 20); g.stroke()
       g.fillStyle = DAY.son; g.beginPath(); g.moveTo(x, y - 20); g.lineTo(x + 15, y - 15); g.lineTo(x, y - 9); g.closePath(); g.fill(); g.lineWidth = 1.3; g.stroke()
+    }
+    for (const b of forts(s)) {
+      const x = X(b.x), y = Y(b.z), name = fortName(s, b); marks.push({ what: 'don', id: b.id, name, x: b.x, z: b.z, px: x, py: y - 4 })
+      if (x < -60 || y < -40 || x > w + 60 || y > h + 40) continue
+      // a tower between stakes
+      g.fillStyle = '#e9b440'; g.strokeStyle = '#2a1c12'; g.lineWidth = 2; g.lineJoin = 'round'; g.beginPath(); g.moveTo(x - 11, y + 8); g.lineTo(x - 11, y - 2); g.lineTo(x - 5, y - 2); g.lineTo(x - 5, y - 9); g.lineTo(x - 8, y - 9); g.lineTo(x, y - 17); g.lineTo(x + 8, y - 9); g.lineTo(x + 5, y - 9); g.lineTo(x + 5, y - 2); g.lineTo(x + 11, y - 2); g.lineTo(x + 11, y + 8); g.closePath(); g.fill(); g.stroke()
+      g.fillStyle = DAY.son; g.beginPath(); g.moveTo(x - 8, y - 9); g.lineTo(x, y - 17); g.lineTo(x + 8, y - 9); g.closePath(); g.fill(); g.stroke()
     }
     { const x = X(0), y = Y(0); marks.push({ what: 'nha', name: 'Cổ Loa', x: 0, z: 0, px: x, py: y }); const hot = s.phase === 'giac' || s.phase === 'dem'
       if (hot) { const q = (this.time * 0.8) % 1; g.globalAlpha = 1 - q; g.lineWidth = 3; g.strokeStyle = DAY.son; g.beginPath(); g.arc(x, y, 14 + q * 26, 0, 7); g.stroke(); g.globalAlpha = 1 }
@@ -231,7 +244,7 @@ export class Chart implements UiPart {
     }
     // all the faces first, then the words between them: places, the generals, rivers
     for (const q of marks) if (q.what === 'tuong') hold(q.px, q.py, 13, 13)
-    if (k > 0.11) for (const q of marks) if (q.what === 'noi') label(q.name, q.px, q.py + 16, clamp(38 * k, 12, 17))
+    if (k > 0.11) for (const q of marks) if ((q.what === 'noi' && !ISLES.some(o => o.name === q.name)) || q.what === 'don') label(q.name, q.px, q.py + (q.what === 'don' ? 24 : 16), clamp(38 * k, 12, 17), q.what === 'don' ? '#8c2413' : undefined)
     if (k > 0.3) for (const q of marks) if (q.what === 'tuong') label(q.name, q.px, q.py + 28, 12.5)
     if (k > 0.3) for (const r of RIVERS) { const m = r.p[r.p.length >> 1]; if (host.w.roads.knows(m[0], m[1])) label(r.name, X(m[0]), Y(m[1]), clamp(30 * k, 11, 16), '#23606a', 0.9) }
     // himself, the way he looks
@@ -249,13 +262,13 @@ export class Chart implements UiPart {
     c.n.hidden = !m
     if (!m) return
     const { roads } = host.w, me = host.s.self, d = Math.hypot(m.x - me.x, m.z - me.z), min = d / SELF.speed / 60
-    const far = d < 40 ? 'Ngay gần đây' : min < 0.75 ? 'Đi bộ chưa đầy một phút' : `Đi bộ chừng ${Math.round(min)} phút`
-    const to = m.what === 'nha' ? '' : m.what === 'tuong' ? HOMES[m.hero!]?.place ?? '' : m.name, why = m.what === 'tuong' && !HOMES[m.hero!] ? 'day' : roads.may(to)
+    const far = d < 40 ? 'Ngay gần đây' : BY_SEA.has(m.name) ? 'Phải đi thuyền' : min < 0.75 ? 'Đi bộ chưa đầy một phút' : `Đi bộ chừng ${Math.round(min)} phút`
+    const to = m.what === 'nha' ? '' : m.what === 'don' ? '#' + m.id : m.what === 'tuong' ? HOMES[m.hero!]?.place ?? '' : m.name, why = m.what === 'tuong' && !HOMES[m.hero!] ? 'day' : roads.may(to)
     c.name(m.name); c.pic.hidden = m.what !== 'tuong'
     if (m.hero) { c.pic.style.backgroundImage = `url("${picUrl(m.hero)}")`; c.pic.classList.toggle('la', host.s.mates.find(q => q.id === m.hero)?.state === 'xa') }
-    const place = m.hero ? `Đợi ở ${HOMES[m.hero]?.place ?? 'Cổ Loa'}. ` : ''
+    const fort = m.what === 'don' ? forts(host.s).find(b => b.id === m.id) : undefined, place = m.hero ? `Đợi ở ${HOMES[m.hero]?.place ?? 'Cổ Loa'}. ` : fort ? `Mỗi sáng ${goodsText(fortGives(host.w, fort))}. ` : ''
     c.say(place + (why && why !== 'day' && m.what !== 'tuong' ? WHY[why] : why === 'xa' ? WHY.xa : far))
-    c.go.hidden = !!why; c.goSay(m.what === 'nha' ? 'Về Cổ Loa' : 'Phi ngựa tới')
+    c.go.hidden = !!why; c.goSay(m.what === 'nha' ? 'Về Cổ Loa' : BY_SEA.has(m.name) ? 'Giong thuyền tới' : 'Phi ngựa tới')
     const g = host.s.goal; c.aimSay(g && g.name === m.name ? 'Thôi chỉ đường' : 'Chỉ đường')
   }
   private aim() {

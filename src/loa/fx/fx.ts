@@ -102,6 +102,8 @@ export class LoaFx implements FxApi {
       case 'dungCu': return home.armed(p, false)
       case 'vuKhi': return home.armed(p, true)
       case 'thuyen': return home.landing(p, e)
+      case 'len': { const y = p.top(e.x, e.z); if (e.what === 'thuyen') p.splash(e.x, y, e.z, 1.8); else p.dust(5, e.x, y, e.z, 0.5, 2.2, 0.5, 0.6); return }
+      case 'sam': return home.armed(p, false)
       case 'dot': { const g = this.w?.land.gates.find(q => q.id === e.gate); if (g) home.march(p, g.x, g.z, g.yaw, e.n); return }
       case 'tuVa': return home.horn(p)
       case 'pha': return turn(p, e)
@@ -111,6 +113,24 @@ export class LoaFx implements FxApi {
       case 'noi': case 'khong': case 'moKhoa': return
     }
   }
+
+  /** dust under hoofs, white water before the bow and behind the oar */
+  private gait(dt: number, w: World) {
+    const p = this.p, s = w.s, h = s.self
+    if (h.mount && h.speed > 3 && (this.gaitT -= dt) <= 0) {
+      const sn = Math.sin(h.face), cs = Math.cos(h.face), wide = Math.random() - 0.5
+      if (h.mount === 'thuyen') {
+        const k = h.speed / 16; this.gaitT = 0.09 / (0.5 + k)
+        for (const o of [1, -1]) { const back = Math.random() * 5.5, x = h.x + sn * (5 - back) + cs * o * (0.5 + back * 0.1), z = h.z + cs * (5 - back) - sn * o * (0.5 + back * 0.1); p.puff('bot', x, p.top(h.x, h.z) - 0.1, z, cs * o * (0.6 + 1.4 * k), 0.12, -sn * o * (0.6 + 1.4 * k), 0.2, 0.55 + 0.5 * k, 0.7, 0, 1.6) }
+        // the wake: foam that stays behind and spreads
+        for (let i = 0; i < 2; i++) { const o = Math.random() - 0.5; p.puff('bot', h.x - sn * (2.2 + Math.random()) + cs * o, p.top(h.x, h.z) - 0.45, h.z - cs * (2.2 + Math.random()) - sn * o, cs * o * 1.6, 0, -sn * o * 1.6, 0.25, 0.45 + 0.4 * k, 0.8 + 0.5 * k, 0, 1.4, -0.1, 0, 0.42) }
+      } else {
+        this.gaitT = 1.1 / h.speed
+        if (p.wet(h.x, h.z)) p.splash(h.x - sn * 0.6 + cs * wide, p.top(h.x, h.z), h.z - cs * 0.6 - sn * wide, 0.8); else p.dust(1, h.x - sn * 1.1 + cs * wide, p.top(h.x, h.z), h.z - cs * 1.1 - sn * wide, 0.2, 1, 0.42, 0.7)
+      }
+    }
+  }
+  private gaitT = 0
 
   range(q: { x: number; z: number; r: number; ok: boolean } | null) {
     const o = this.ring
@@ -133,6 +153,7 @@ export class LoaFx implements FxApi {
     this.day.update(dt, w)
     const r = this.rider; r.x = h.x; r.z = h.z; r.dash = this.horse ? h.dash : 0
     this.hoofs.update(r)
+    this.gait(dt, w)
     if (h.dash <= 0) this.horse = false
     const o = this.ring
     if (o.r > 0) {

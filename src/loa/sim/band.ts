@@ -51,7 +51,7 @@ interface Mind {
   path: number[]; pi: number; px: number; pz: number; routeT: number
   /** no way leads there; seconds until he looks for somebody else to fight after that */
   lost: boolean; shut: number
-  want: Body | null; seek: number; load: Body[]
+  want: Body | null; seek: number; load: Body[]; /** in the boat of the one he follows */ boat: boolean
   /** where the village needs him, and for how long */
   sx: number; sz: number; stay: number
   /** parts of a deed and of experience that do not yet make a whole one */
@@ -67,7 +67,7 @@ export function makeBand(w: World): Band {
   const minds: Mind[] = mates.map((m, i) => ({
     i, camp: land.camps.findIndex(c => c.hero === m.id), foe: -1, bad: -1, badT: 0, look: i * 0.03, gap: 0, think: i * 0.05, guard: 0, dash: 0, dashX: 0, dashZ: 0,
     gx: m.x, gz: m.z, best: 0, fail: 0, idle: 0, winT: 0, winX: m.x, winZ: m.z, detour: 0, side: i % 2 ? 1 : -1, ghost: 0, lag: 0, going: false, path: [], pi: 0, px: 0, pz: 0, routeT: 0, lost: false, shut: 0,
-    want: null, seek: 0, load: [], sx: 0, sz: RING, stay: 0, part: 0, xp: 0, n: -1, add: {}, mul: {}, skill: HERO[m.id].skill,
+    want: null, seek: 0, load: [], boat: false, sx: 0, sz: RING, stay: 0, part: 0, xp: 0, n: -1, add: {}, mul: {}, skill: HERO[m.id].skill,
   }))
   const at = {} as Record<HeroId, number>
   mates.forEach((m, i) => {
@@ -644,7 +644,7 @@ export function makeBand(w: World): Band {
 
   function follow(m: Mate, d: Mind, dt: number) {
     const self = chief(m), mine = line.filter(q => chief(mates[at[q]]) === self), i = mine.indexOf(m.id), n = mine.length, trail = trails[self.who]?.a ?? self.face
-    const a = trail + Math.PI + (i - (n - 1) / 2) * 0.95, r = 2.9 + (i % 2) * 0.6
+    const a = trail + Math.PI + (i - (n - 1) / 2) * 0.95, r = (self.mount ? 3.9 : 2.9) + (i % 2) * (self.mount ? 1.2 : 0.6)
     const x = self.x + Math.sin(a) * r, z = self.z + Math.cos(a) * r, l = Math.hypot(x - m.x, z - m.z)
     // whoever falls back runs a little faster than the one he follows
     const own = pace(m), speed = l > 3 ? Math.max(own, self.speed * 1.12) * clamp(0.9 + l * 0.03, 1, 1.4) : own
@@ -678,7 +678,7 @@ export function makeBand(w: World): Band {
     let up = val(d, 'hoiMau', 0)
     if (m.hurtT > 6) {
       up += m.maxHp * 0.012
-      for (const b of s.works) if (b.kind === 'mieu' && !b.ruined && Math.hypot(b.x - m.x, b.z - m.z) < (WORK.mieu.reach?.[b.level - 1] ?? 9)) { up += m.maxHp * (0.02 + 0.015 * b.level); break }
+      for (const b of s.works) if (b.kind === 'mieu' && !b.ruined && Math.hypot(b.x - m.x, b.z - m.z) < (WORK.mieu.reach?.[b.level - 1] ?? 9) || b.kind === 'don' && !b.ruined && Math.hypot(b.x - m.x, b.z - m.z) < 16) { up += m.maxHp * (0.02 + 0.015 * b.level); break }
     }
     m.hp = Math.min(m.maxHp, m.hp + up * dt)
   }
@@ -696,7 +696,8 @@ export function makeBand(w: World): Band {
       return
     }
     const over = s.phase === 'rangDong' || s.phase === 'thang' || s.phase === 'thua'
-    if (foes.n > 0 && !over) {
+    // whoever rides along rides on
+    if (foes.n > 0 && !over && !(m.order === 'theo' && chief(m).mount === 'ngua' && Math.hypot(chief(m).x - m.x, chief(m).z - m.z) > 3)) {
       // hands full: only somebody very close makes him put the load down
       if (!d.load.length || w.army.nearest(m.x, m.z, 5) >= 0) {
         if (fight(m, d, dt)) { if (d.load.length || d.want) drop(m, d); d.going = true; return }
@@ -713,6 +714,7 @@ export function makeBand(w: World): Band {
     const k = Math.min(1, 9 * dt)
     for (let i = 0; i < out.length; i++) {
       const a = out[i]
+      if (minds[at[a.id]].boat) continue
       const self = w.close(a.x, a.z)
       let dx = a.x - self.x, dz = a.z - self.z, l = Math.hypot(dx, dz)
       if (l < 1.25) {
@@ -731,6 +733,21 @@ export function makeBand(w: World): Band {
     }
   }
 
+  /** In the boat with him: everybody has his place, and nobody walks. True while he is in it. */
+  function sail(m: Mate, d: Mind, dt: number): boolean {
+    const self = chief(m), far = Math.hypot(self.x - m.x, self.z - m.z)
+    const in_ = m.state === 'theo' && m.order === 'theo' && self.mount === 'thuyen' && (d.boat || far < 60)
+    if (!in_) {
+      if (d.boat) { d.boat = false; d.going = false; m.x = self.x; m.z = self.z; const a = self.face + (d.i % 2 ? 1 : -1) * 0.9; w.grid.walk(m, Math.sin(a) * 1.6, Math.cos(a) * 1.6, 0.5); m.y = ground(m.x, m.z) }
+      return false
+    }
+    if (!d.boat) { d.boat = true; if (d.load.length || d.want) drop(m, d); d.foe = -1; d.dash = 0 }
+    sums(m, d); m.cd = Math.max(0, m.cd - dt); heal(m, d, dt)
+    const k = line.filter(q => chief(mates[at[q]]) === self).indexOf(m.id), o = 2.55 - k * 0.95, side = k % 2 ? 0.2 : -0.2, sn = Math.sin(self.face), cs = Math.cos(self.face)
+    m.x = self.x + sn * o + cs * side; m.z = self.z + cs * o - sn * side; m.y = self.y; m.face = self.face; m.speed = 0
+    return true
+  }
+
   function tick(dt: number) {
     hush -= dt; slow -= dt
     for (let i = 0; i < w.crew.length; i++) {
@@ -747,6 +764,7 @@ export function makeBand(w: World): Band {
     for (let i = 0; i < mates.length; i++) {
       const m = mates[i], d = minds[i]
       m.hitT += dt; m.hurtT += dt; m.skillT += dt
+      if (sail(m, d, dt)) continue
       if (m.state === 'theo') act(m, d, dt)
       else if (m.state === 'nga') {
         // he lies for a moment, then he is carried to the fire

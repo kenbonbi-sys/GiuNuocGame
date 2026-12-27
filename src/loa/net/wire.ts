@@ -49,9 +49,9 @@ export const SHAPES = {
   wilds: { fields: ['left'], up: ['hitT'] },
   chiefs: { fields: ['kind', 'act', 'stage', 'dx', 'dz'], up: ['actT'] },
   /** the friend himself: where he is and how he moves he knows better */
-  me: { fields: ['hp', 'maxHp', 'level', 'xp', 'points', 'learnt', 'owned', 'weapon', 'tool', 'keys', 'load'], up: ['hurtT'], down: ['down'] },
+  me: { fields: ['hp', 'maxHp', 'level', 'xp', 'points', 'learnt', 'owned', 'weapon', 'tool', 'keys', 'load', 'mount'], up: ['hurtT'], down: ['down'] },
   /** the one whose game it is */
-  pal: { fields: ['x', 'z', 'face', 'speed', 'hp', 'maxHp', 'level', 'weapon', 'tool', 'work', 'load', 'gone'], up: ['hurtT', 'sinceShot'], down: ['down', 'dash'] },
+  pal: { fields: ['x', 'z', 'face', 'speed', 'hp', 'maxHp', 'level', 'weapon', 'tool', 'work', 'load', 'gone', 'mount'], up: ['hurtT', 'sinceShot'], down: ['down', 'dash'] },
 } satisfies Record<string, Shape>
 export type Part = keyof typeof SHAPES
 

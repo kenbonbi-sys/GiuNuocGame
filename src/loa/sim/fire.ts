@@ -193,7 +193,7 @@ export function makeFire(w: World): Guns {
   }
 
   const bow = (b: Work, m: Aim, dt: number) => {
-    const A = ranks(), i = b.level - 1, I = WORK.choiNo
+    const A = ranks(), i = b.level - 1, I = WORK[b.kind]
     let row = A.row(m.foe)
     if ((m.look -= dt) <= 0 || row < 0) {
       m.look = 0.3 + (b.id % 5) * 0.03
@@ -276,12 +276,12 @@ export function makeFire(w: World): Guns {
       b.sinceShot += dt
       if (b.ruined) continue
       switch (b.kind) {
-        case 'choiNo': case 'noThan': case 'mayDa': case 'thanCo': {
+        case 'don': case 'choiNo': case 'noThan': case 'mayDa': case 'thanCo': {
           const m = memory(b)
           m.quick -= dt
           b.t = Math.max(0, b.t - dt * quickAll * (m.quick > 0 ? QUICK : 1))
           if (!f.n || b.age < 0.4) break
-          if (b.kind === 'choiNo') bow(b, m, dt); else lob(b, b.kind, m, dt)
+          if (b.kind === 'choiNo' || b.kind === 'don') bow(b, m, dt); else lob(b, b.kind, m, dt)
           break
         }
         case 'chieng': b.t = Math.max(0, b.t - dt); if (f.n) gong(b); break

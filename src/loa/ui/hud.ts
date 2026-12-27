@@ -161,6 +161,8 @@ export class Hud {
     this.chart = small('Bản đồ', icon('banDo'), () => { kit.tap('mo'); host.show('banDo') }, () => ['Bản đồ', 'Nơi đã tới, ai đợi ở đâu, ngựa trạm.'])
     keycap(kit, this.chart, 'M'); this.chart.hidden = true
     this.mute = small('Tắt tiếng', '', () => this.toggle(), () => ['Âm thanh', host.settings.music || host.settings.sfx ? 'Bấm để tắt tiếng.' : 'Bấm để bật tiếng.'])
+    // a small page leaves this one out: there it is in the pause
+    this.mute.classList.add('l-tieng')
     small('Tạm dừng', icon('dung'), () => host.show('dung'), () => ['Tạm dừng', kit.touch ? 'Nghỉ, cách chơi, cài đặt.' : 'Phím Esc. Nghỉ, cách chơi, cài đặt.'])
     this.sound()
 

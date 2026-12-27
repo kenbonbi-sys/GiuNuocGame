@@ -95,8 +95,10 @@ export const WORK: Record<WorkKind, WorkInfo> = {
     cost: [{ go: 24, tre: 16, rom: 16 }, { go: 40, da: 30, tien: 60 }, { go: 70, da: 50, dong: 20, tien: 160 }], hp: [260, 420, 640], up: ['Thêm hai chỗ', 'Thêm hai chỗ nữa'], most: 3 },
   mieu: { name: 'Miếu thờ', blurb: 'Ai đứng gần thì lành vết thương. Xác quanh miếu khó dậy.', w: 3, d: 3, h: 4.5, from: 3,
     cost: [{ da: 24, go: 16, lua: 10 }, { da: 40, dong: 16, lua: 20 }, { da: 60, dong: 30, tien: 100 }], hp: [280, 420, 620], up: ['Lành nhanh hơn, rộng hơn', 'Xác quanh miếu nằm yên cả đêm'], reach: [9, 12, 15], most: 3 },
+  don: { name: 'Đồn', blurb: 'Dựng ngoài Cổ Loa. Quanh đồn thành đất mình, mỗi sáng góp hàng về.', w: 5, d: 5, h: 6.5, from: 2,
+    cost: [{ go: 40, tre: 30, da: 20 }, { go: 70, da: 70, tien: 90 }, { da: 120, sat: 50, tien: 240 }], hp: [600, 1000, 1600], up: ['Đất rộng hơn, góp nhiều hơn', 'Đất rộng nhất, góp nhiều nhất'], dmg: [14, 20, 28], gap: [0.8, 0.65, 0.5], reach: [18, 20, 23] },
 }
-export const WORK_ORDER: WorkKind[] = ['luy', 'cong', 'chong', 'choiNo', 'thieu', 'lan', 'ruong', 'kho', 'khach', 'xuong', 'loRen', 'mayDa', 'hoDau', 'chieng', 'mieu', 'cho', 'thanCo', 'noThan']
+export const WORK_ORDER: WorkKind[] = ['luy', 'cong', 'chong', 'choiNo', 'thieu', 'lan', 'ruong', 'kho', 'khach', 'xuong', 'loRen', 'mayDa', 'hoDau', 'chieng', 'mieu', 'cho', 'thanCo', 'noThan', 'don']
 /** share of all that was paid which comes back when a building is taken down */
 export const SELL = 0.6
 /** the heart opens the second level of everything at 3 and the third at 4 */
@@ -156,6 +158,10 @@ export const WEAPON: Record<Weapon, WeaponInfo> = {
   hoaHo: { name: 'Hỏa hổ', blurb: 'Ống phun lửa, đốt cả đám.', dmg: 9, gap: 0.1, reach: 8, cost: { go: 10, dong: 40, tien: 120 }, forge: 2, blast: 1.6 },
   sung: { name: 'Súng tay', blurb: 'Chậm mà nổ cả cụm.', dmg: 80, gap: 0.85, reach: 18, cost: { dong: 40, sat: 30, tien: 260 }, forge: 3, blast: 2 },
 }
+
+/** his own horse and boat: what they cost, how fast they go. The boat is faster where the water is deep */
+export const HORSE_COST: Cost = { tien: 40, lua: 20 }, BOAT_COST: Cost = { tre: 40, go: 20, rom: 10 }
+export const RIDE = { ngua: 12.4, spur: 19, thuyen: 9.5, khoi: 16 }
 
 export const SELF = { hp: 120, speed: 6.4, regen: 1.2, reviveAfter: 7, dashFor: 0.28, dashSpeed: 19, dashCd: 2.4, reach: 2.6, carry: 3 }
 /** experience from one level to the next */

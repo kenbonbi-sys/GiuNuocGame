@@ -89,6 +89,7 @@ export type WorkKind =
   | 'cho'      // market: coins for goods
   | 'khach'    // guest house: room for more generals
   | 'mieu'     // shrine: heals whoever stands near, slows the rising of the dead
+  | 'don'      // outpost: the only thing built outside Cổ Loa. Makes the land about it ours, sends goods home, see sim/forts.ts
 export type Level = 1 | 2 | 3 | 4 | 5
 
 export interface Work {
@@ -162,7 +163,7 @@ export interface Roads {
   settle(): void
   /** '' when he may ride there now; else why not: together, down, enemies near, there already, never been there, no horse here */
   may(to: string): '' | 'chung' | 'nga' | 'giac' | 'day' | 'la' | 'xa'
-  /** the post he stands at, '' at the fire, null elsewhere */
+  /** the post or outpost he stands at, '' at the fire, null elsewhere */
   mount(): string | null
   knows(x: number, z: number): boolean
   been(name: string): boolean
@@ -173,6 +174,8 @@ export interface Roads {
 export interface Lairs {
   /** how far the territory reaches from the fire */
   reach(): number
+  /** how far outside our land a point lies, that of the outposts counted; negative inside */
+  beyond(x: number, z: number): number
   of(id: number): Lair | undefined
   /** one of theirs was felled */
   fell(id: number): void
@@ -314,6 +317,8 @@ export interface Self {
   keys: [string, string, string]; cds: Record<string, number>
   /** bodies on the shoulder: ids */
   load: number[]
+  /** what carries him: his horse, his boat; nothing, or left out = his own feet */
+  mount?: '' | 'ngua' | 'thuyen'
 }
 
 export interface Folk {
@@ -416,10 +421,13 @@ export type Ev = (
   | { t: 'thay'; kind: FoeKind; x: number; y: number; z: number; n: number }          // those of a lair have seen somebody
   | { t: 'haO'; kind: LairKind; x: number; y: number; z: number; coins: number }     // a lair is empty
   | { t: 'toiNoi'; name: string; x: number; y: number; z: number }                  // a place seen for the first time
-  | { t: 'phi'; to: string; x: number; y: number; z: number }                       // ridden there; '' is home
+  | { t: 'phi'; to: string; x: number; y: number; z: number; sea?: boolean }        // ridden there; '' is home; over the sea by boat
+  | { t: 'len'; what: 'ngua' | 'thuyen' | ''; x: number; y: number; z: number }      // on horseback, into the boat, down again
+  | { t: 'sam'; what: 'ngua' | 'thuyen'; x: number; y: number; z: number }           // his own from now on
+  | { t: 'donGop'; n: number; goods: Cost }                                          // what the outposts sent this morning
   | { t: 'tuVa'; early: number }                                                   // the horn: come and try
   | { t: 'pha'; phase: Phase; day: number }
-  | { t: 'khong'; why: 'thieu' | 'cho' | 'cung' | 'day' | 'diem' | 'hoi' | 'xa' | 'khac' } // refused: too poor, bad place, tool too soft, full, no points, not ready, too far, other
+  | { t: 'khong'; why: 'thieu' | 'cho' | 'cung' | 'day' | 'diem' | 'hoi' | 'xa' | 'khac' | 'bo' /* no shore here */ | 'ngua' /* he has no horse yet */ | 'giac' /* the enemy is too near */ } // refused: too poor, bad place, tool too soft, full, no points, not ready, too far, other
 ) & { /** the seat of the chieftain it comes from */ by?: number }
 export type EvOf<K extends Ev['t']> = Extract<Ev, { t: K }>
 
@@ -459,8 +467,10 @@ export interface Commands {
   craft(what: 'dungCu' | Weapon): boolean
   /** at the market: negative n sells */
   trade(res: Res, n: number): boolean
-  /** by post-horse to a place he knows, '' home */
+  /** by post-horse to a place he knows, '' home, '#' and its number for an outpost */
   ride(to: string): boolean
+  /** up on his own horse, or into the boat when he stands before water; down again */
+  mount(): boolean
   /** the horn: let them come now */
   horn(): boolean
   /** straight on from a finished dusk or a quiet night */
@@ -468,7 +478,7 @@ export interface Commands {
 }
 
 /** What E would do here and now. */
-export interface Near { kind: 'gom' | 'xac' | 'thieu' | 'tuong' | 'nha' | 'sua' | 'nhom' /* light the first fire */; say: string; x: number; y: number; z: number; id: number; hero?: HeroId; /** shown but not possible yet, with the reason in `say` */ no?: boolean }
+export interface Near { kind: 'gom' | 'xac' | 'thieu' | 'tuong' | 'nha' | 'sua' | 'nhom' /* light the first fire */ | 'ngua' /* buy a horse */ | 'dongThuyen' /* build a boat */ | 'thuyen' /* get in, or ashore */; say: string; x: number; y: number; z: number; id: number; hero?: HeroId; /** shown but not possible yet, with the reason in `say` */ no?: boolean }
 
 // ------------------------------------------------------------------ the parts of the rules. Each file in sim/ exports one maker: (w: World) => Part
 
@@ -593,6 +603,7 @@ export interface Me {
   hurt(dmg: number, x: number, z: number): void
   xp(n: number, x: number, z: number): void
   near(): Near | null
+  mount: Commands['mount']
   use: Commands['use']; dash: Commands['dash']; cast: Commands['cast']; learn(talent: string): boolean; setKey: Commands['setKey']; wield: Commands['wield']
   skills(): Skill[]
   step(dt: number): void

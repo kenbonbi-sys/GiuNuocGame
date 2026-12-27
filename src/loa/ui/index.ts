@@ -7,7 +7,7 @@
  *   touch.ts   the thumbs                          screens.ts every screen that is not play
  *
  * Keys. The interface takes these and nobody else gets to see them: Esc and P, 1..9 and 0 and Tab (cards), B (hammer),
- * R while something is in the hand (turn), K and T (skill tree, generals), V (weapon), Z X C (followers), G (horn), and E or
+ * R while something is in the hand (turn), N (horse and boat), K and T (skill tree, generals), V (weapon), Z X C (followers), G (horn), and E or
  * Enter while a board, a talk or the dawn is open. Walking, E otherwise, Q R F, Space and the mouse belong to the page.
  */
 import '../../ui/base.css'
@@ -15,17 +15,18 @@ import './ui.css'
 import { WORK } from '../core/data.ts'
 import { HERO } from '../core/heroes.ts'
 import { isDead, type FoeKind } from '../core/types.ts'
+import { BY_SEA } from '../core/viet.ts'
 import { LAIR_NAME, TERRITORY } from '../sim/lairs.ts'
 import type { Cost, Ev, Hint, Host, Res, Screen, State, UiPart, WorkKind } from '../core/types.ts'
 import { clamp } from '../../core/math.ts'
 import { layBands } from '../../ui/bands.ts'
 import { el, flag, press, replay, text } from '../../ui/dom.ts'
 import type { Kit } from '../../ui/kit.ts'
-import { banner, seal, sheet } from '../../ui/paint.ts'
+import { banner, coin, seal, sheet } from '../../ui/paint.ts'
 import { Skins } from '../../ui/skin.ts'
 import { Tips } from '../../ui/tip.ts'
 import { wordShop } from '../../ui/words.ts'
-import { Board } from './board.ts'
+import { Board, goodsText } from './board.ts'
 import { Hud } from './hud.ts'
 import { icon, keycap, type IconName } from './icons.ts'
 import type { Form, LKit } from './kit.ts'
@@ -41,7 +42,7 @@ import { Tray, lackText } from './tray.ts'
 const SEEN: Partial<Record<FoeKind, string>> = { soi: 'Bầy sói đánh hơi thấy ta', heo: 'Lợn rừng nổi giận', ho: 'Cọp! Coi chừng nó vồ', casau: 'Cá sấu dưới bờ', xac: 'Bãi tha ma thức dậy', xacGiap: 'Bãi tha ma thức dậy' }
 
 type Why = Extract<Ev, { t: 'khong' }>['why']
-const WHY: Record<Why, string> = { thieu: 'Chưa đủ đồ', cho: 'Chỗ này không đặt được', cung: 'Rìu này chưa đủ cứng', day: 'Đầy rồi, không thêm được nữa', diem: 'Chưa đủ điểm', hoi: 'Chưa hồi sức xong', xa: 'Xa quá, lại gần bếp lửa', khac: 'Lúc này chưa làm được' }
+const WHY: Record<Why, string> = { thieu: 'Chưa đủ đồ', cho: 'Chỗ này không đặt được', cung: 'Rìu này chưa đủ cứng', day: 'Đầy rồi, không thêm được nữa', diem: 'Chưa đủ điểm', hoi: 'Chưa hồi sức xong', xa: 'Xa quá, lại gần bếp lửa', khac: 'Lúc này chưa làm được', bo: 'Chưa sát bờ', ngua: 'Chưa có ngựa, mua ở trạm', giac: 'Giặc gần quá' }
 const NUMS = /^(?:Digit|Numpad)([0-9])$/
 
 export class LoaUi implements UiPart {
@@ -108,6 +109,10 @@ export class LoaUi implements UiPart {
     const thumb = this.skills.row
     this.trigger = new Trigger(kit)
     thumb.prepend(this.trigger.el); thumb.append(this.tray.hammer, this.prompt.thumb)
+    // up on the horse, into the boat, and down again
+    const yen = (this.yen = { n: press('l-o l-yen', null, 'Lên ngựa', () => this.mount()), art: '' }); yen.n.hidden = true
+    skins.add(yen.n, coin); keycap(kit, yen.n, 'N'); thumb.append(yen.n)
+    this.tips.add(yen.n, () => (kit.touch ? null : this.yen.art === 'thuyen' ? ['Thuyền', 'Lên bờ khi đã sát bờ.'] : ['Ngựa', 'Nhanh gần gấp đôi. Đánh thì tự xuống ngựa.']))
     low.append(thumb); play.append(this.tray.hand)
 
     // ---- the horn; at dusk the same seal lets the night come
@@ -195,6 +200,7 @@ export class LoaUi implements UiPart {
       case 'KeyK': host.show('cay'); return true
       case 'KeyT': host.show('tuong'); return true
       case 'KeyM': this.kit.tap('mo'); host.show('banDo'); return true
+      case 'KeyN': this.mount(); return true
       case 'KeyV': this.skills.swap(); return true
       case 'KeyZ': this.skills.call(0); return true
       case 'KeyX': this.skills.call(1); return true
@@ -210,6 +216,17 @@ export class LoaUi implements UiPart {
     if (!s) return
     if (s.phase === 'chieu') { if (!host.cmd.next() && s.phase === 'chieu') this.refuse(`Còn ${s.bodies.length} xác. Bấm lần nữa nếu để mặc.`) }
     else if (host.cmd.horn()) replay(this.horn.n, 'nhan')
+  }
+
+  private yen!: { n: HTMLButtonElement; art: string }
+  private mount() { if (this.kit.host.cmd.mount()) replay(this.yen.n, 'nhan'); else replay(this.yen.n, 'lac') }
+  /** what carries him, or could */
+  private saddle(s: State, away: boolean, fight: boolean) {
+    const m = s.self.mount, show = !away && s.self.down <= 0 && (!!m || (!!s.marks.tuanMa && !(fight && this.kit.host.w.army.nearest(s.self.x, s.self.z, 14) >= 0))), q = this.yen, art = m === 'thuyen' ? 'thuyen' : 'ngua'
+    if (q.n.hidden === show) q.n.hidden = !show
+    if (!show) return
+    q.n.classList.toggle('dang', !!m)
+    if (q.art !== art) { q.art = art; q.n.querySelector('.ic')?.remove(); q.n.insertAdjacentHTML('beforeend', icon(art)) }
   }
 
   // ---- what the page calls
@@ -251,7 +268,7 @@ export class LoaUi implements UiPart {
     const talk = this.talk.update(s), busy = this.board.update(s, dt) || talk
     this.tray.update(s, dt, busy || dawn)
     this.mode.fight(fight); this.mode.plan(plan); this.mode.busy(busy || dawn); this.mode.tray(this.tray.spread && !plan)
-    this.trigger.update(s)
+    this.trigger.update(s); this.saddle(s, plan || busy || dawn, fight)
     this.prompt.update(plan || busy || dawn, this.site.update(s, plan || busy || dawn))
     this.words.update(s, dt)
     this.dawn.update(s)
@@ -290,14 +307,16 @@ export class LoaUi implements UiPart {
       case 'bossDen': news.boss(e.kind); break
       case 'chet': if (e.kind === 'toaDo' || e.kind === 'oMaNhi' || e.kind === 'thoatHoan') news.ribbon('ha', 'co', `Hạ được ${NAME[e.kind]}`, 2.8, 6); else if (e.kind === 'xacKhong') news.ribbon('haKhong', 'co', 'Xác Khổng Lồ đã ngã', 2, 4); break
       case 'xacDay': if (e.big) news.ribbon('khongLo', 'xacDay', 'Cả đống xác dậy thành một', 2, 4, 12); break
-      case 'toiNoi': news.ribbon('noi' + e.name, 'co', `Đã tới ${e.name}, có ngựa trạm`, 2.8, 6, 40); break
-      case 'phi': this.veil(e.to ? `Phi ngựa tới ${e.to}` : 'Phi ngựa về Cổ Loa'); break
+      case 'toiNoi': news.ribbon('noi' + e.name, 'co', BY_SEA.has(e.name) ? `Đã tới ${e.name}` : `Đã tới ${e.name}, có ngựa trạm`, 2.8, 6, 40); break
+      case 'phi': this.veil(e.sea ? (e.to ? `Giong thuyền tới ${e.to}` : 'Giong thuyền về Cổ Loa') : e.to ? `Phi ngựa tới ${e.to}` : 'Phi ngựa về Cổ Loa'); break
+      case 'sam': news.ribbon('sam' + e.what, e.what, e.what === 'ngua' ? 'Có ngựa rồi' : 'Có thuyền rồi', 2.4, 8); break
+      case 'donGop': news.ribbon('donGop', 'don', `${e.n > 1 ? e.n + ' đồn' : 'Đồn'} góp ${goodsText(e.goods)}`, 3.4, 20, 60); break
       case 'thay': { const say = SEEN[e.kind] ?? 'Trại giặc thấy ta rồi'; news.ribbon('thay' + say, isDead(e.kind) ? 'xacDay' : 'giac', say, 1.6, 2, 14); break }
       case 'haO': news.ribbon('haO', 'co', `Dẹp xong ${LAIR_NAME[e.kind].toLowerCase()}`, 2.4, 5, 1); break
-      case 'xay': if (e.kind === 'loi' && e.level > 1 && TERRITORY[e.level] > TERRITORY[e.level - 1]) news.ribbon('diaBan', 'co', 'Địa bàn mở rộng thêm', 2.4, 14, 5); break
+      case 'xay': if (e.kind === 'loi' && e.level > 1 && TERRITORY[e.level] > TERRITORY[e.level - 1]) news.ribbon('diaBan', 'co', 'Địa bàn mở rộng thêm', 2.4, 14, 5); else if (e.kind === 'don') news.ribbon('don', 'don', e.level > 1 ? 'Đất quanh đồn rộng thêm' : 'Dựng xong đồn, đất này là của mình', 2.8, 8); break
       case 'theo': news.joined(e.hero); break
       case 'ngaTuong': news.ribbon('nga' + e.hero, 'tim', `${HERO[e.hero].name} được cáng về`, 2.2, 5); break
-      case 'moKhoa': this.opened.push(e.kind); break
+      case 'moKhoa': if (e.kind === 'don') news.ribbon('moDon', 'don', 'Dựng đồn được rồi, ra ngoài Cổ Loa', 3, 30, 10); else this.opened.push(e.kind); break
       case 'dungCu': news.tool(e.tier); break
       case 'vuKhi': news.weapon(e.weapon); break
       case 'lenCap': if (e.who === 'self') this.levels = e.level; else news.ribbon('cap' + e.who, 'nang', `${HERO[e.who].name} lên cấp ${e.level}`, 1.8, 8); break

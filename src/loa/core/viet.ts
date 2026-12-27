@@ -54,6 +54,7 @@ export const RANGES: Range[] = [
   range('Tràng An', 12, 42, '105.45,20.55 105.72,20.28 105.86,20.12', { rock: true }), range('Trường Sơn', 26, 82, '104.40,19.90 104.45,19.45 104.75,19.20 105.05,18.60 105.40,18.15 105.90,17.70 106.30,17.20 106.70,16.70 107.20,16.10 107.60,15.70'),
   range('Phong Nha', 14, 45, '105.95,17.72 106.25,17.50 106.42,17.25', { rock: true }), range('Hoành Sơn', 13, 24, '105.95,18.00 106.48,17.96'), range('Bạch Mã', 21, 30, '107.40,16.15 107.85,16.20 108.12,16.20'), range('Ngọc Linh', 34, 90, '107.80,15.40 108.00,15.05 108.30,14.80'),
   range('Trường Sơn Nam', 24, 62, '108.70,14.90 108.85,14.30 108.80,13.70 108.92,12.90 108.88,12.40 108.72,12.05 108.65,11.60 108.30,11.35'), range('Tây Nguyên', 12, 115, '107.95,14.30 108.10,13.30 108.10,12.70 107.95,12.20 108.25,11.90 107.70,11.70', { flat: true }),
+  range('Cát Bà', 13, 26, '106.99,20.80 107.05,20.79', { rock: true }), range('Côn Đảo', 10, 15, '106.59,8.72 106.63,8.67'), range('Phú Quốc', 11, 34, '103.96,10.34 104.02,10.12'),
   range('Núi Nưa', 9, 14, '105.62,19.70 105.66,19.66'), range('Thất Sơn', 9, 17, '104.96,10.58 105.02,10.48'), range('Bà Đen', 13, 13, '106.16,11.38 106.18,11.37'), range('Ngũ Hành Sơn', 7, 8, '108.24,16.01 108.26,15.99', { rock: true }),
 ]
 
@@ -64,6 +65,7 @@ export const PLACES: { name: string; x: number; z: number; r: number }[] = ([
   ['Đường Lâm', 105.47, 21.14, 40], ['Võ Ninh', 106.20, 21.15, 34], ['Phù Ủng', 106.12, 20.83, 34], ['Thiên Mạc', 105.93, 20.70, 34], ['Hạ Bì', 106.28, 20.87, 34],
   ['Dạ Trạch', 105.98, 20.80, 32], ['Lam Sơn', 105.40, 19.93, 50], ['Núi Nưa', 105.64, 19.68, 32], ['Sa Nam', 105.50, 18.70, 50], ['Đèo Ngang', 106.49, 17.95, 38], ['Phong Nha', 106.28, 17.58, 45], ['Thuận Hóa', 107.58, 16.46, 55], ['Hải Vân', 108.13, 16.20, 38], ['Hội An', 108.33, 15.88, 45], ['Trà Khúc', 108.80, 15.12, 45],
   ['Tây Sơn', 108.92, 13.93, 50], ['Đồ Bàn', 109.10, 13.90, 40], ['Pleiku', 108.00, 13.98, 60], ['Buôn Ma Thuột', 108.04, 12.67, 70], ['Lang Biang', 108.44, 11.98, 60], ['Mũi Né', 108.28, 10.95, 45], ['Gia Định', 106.70, 10.78, 60], ['Bà Đen', 106.17, 11.38, 35], ['Thất Sơn', 104.99, 10.53, 45], ['Mũi Cà Mau', 104.76, 8.64, 60],
+  ['Cát Bà', 107.02, 20.79, 48], ['Lý Sơn', 109.12, 15.38, 40], ['Côn Đảo', 106.61, 8.69, 50], ['Phú Quốc', 103.98, 10.20, 70], ['Hoàng Sa', 112.0, 16.5, 60], ['Trường Sa', 114.0, 9.8, 60],
 ] as [string, number, number, number][]).map(([name, a, b, r]) => { const [x, z] = at(a, b); return { name, x, z, r } })
 /** Where each general waits: the land he came from, or the one his name belongs to. Those not named here are at home in Cổ Loa itself: Cao Lỗ, the sisters of Mê Linh, and Lý Thường Kiệt of Thăng Long, all within its square. */
 export const HOMES: Partial<Record<HeroId, { place: string; lon: number; lat: number }>> = {
@@ -73,7 +75,19 @@ export const HOMES: Partial<Record<HeroId, { place: string; lon: number; lat: nu
   baTrieu: { place: 'Núi Nưa', lon: 105.65, lat: 19.69 }, leLoi: { place: 'Lam Sơn', lon: 105.40, lat: 19.93 }, maiThucLoan: { place: 'Sa Nam', lon: 105.50, lat: 18.70 },
   nguyenHue: { place: 'Tây Sơn', lon: 108.91, lat: 13.93 }, buiThiXuan: { place: 'Tây Sơn', lon: 108.97, lat: 13.95 },
 }
-/** the archipelagos, for the chart: too far out for anybody on foot */
+/** the archipelagos: far out, to be reached by boat. The first named is the one with the landing */
 export const ISLES: { name: string; at: P2 }[] = [{ name: 'Hoàng Sa', at: at(112.0, 16.5) }, { name: 'Trường Sa', at: at(114.0, 9.8) }]
 /** and the great islands near the coast: half their length */
-export const NEARER: { name: string; at: P2; r: number }[] = [{ name: 'Phú Quốc', at: at(103.98, 10.22), r: 70 }, { name: 'Côn Đảo', at: at(106.61, 8.69), r: 30 }, { name: 'Lý Sơn', at: at(109.12, 15.38), r: 18 }, { name: 'Cát Bà', at: at(107.02, 20.79), r: 26 }]
+export const NEARER: { name: string; at: P2; r: number }[] = [{ name: 'Phú Quốc', at: at(103.98, 10.22), r: 116 }, { name: 'Côn Đảo', at: at(106.61, 8.69), r: 42 }, { name: 'Lý Sơn', at: at(109.12, 15.38), r: 25 }, { name: 'Cát Bà', at: at(107.02, 20.79), r: 46 }]
+/** places one comes to by boat and not on horseback */
+export const BY_SEA = new Set([...ISLES, ...NEARER].map(q => q.name))
+/** every island as an oval of land in the sea: middle, half its width and length, how it is turned. The two archipelagos are rings of low islets, closer together than they are */
+export interface Isle { x: number; z: number; rx: number; rz: number; turn: number }
+const ring = (p: P2, l: [number, number, number][]): Isle[] => l.map(([x, z, r]) => ({ x: p[0] + x, z: p[1] + z, rx: r * 1.25, rz: r, turn: (x - z) * 0.03 }))
+export const ISLETS: Isle[] = [
+  { x: NEARER[0].at[0], z: NEARER[0].at[1], rx: 50, rz: 116, turn: -0.16 }, { x: NEARER[1].at[0], z: NEARER[1].at[1], rx: 42, rz: 24, turn: 0.5 }, { x: NEARER[2].at[0], z: NEARER[2].at[1], rx: 26, rz: 20, turn: 0.1 }, { x: NEARER[3].at[0], z: NEARER[3].at[1], rx: 46, rz: 40, turn: 0.2 },
+  ...ring(ISLES[0].at, [[0, 0, 24], [62, -30, 17], [-58, 34, 16], [38, 58, 13], [-40, -52, 12], [104, 22, 14]]),
+  ...ring(ISLES[1].at, [[0, 0, 23], [70, 24, 15], [-66, -28, 16], [22, -72, 14], [-30, 74, 13], [120, -44, 13], [-118, 40, 12], [96, 96, 14]]),
+]
+/** as far as a boat may go: a little beyond the last islet */
+export const SEA = { x0: BOX.x0, x1: at(114.7, 0)[0], z0: at(0, 21.9)[1], z1: at(0, 8.0)[1] }

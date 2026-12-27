@@ -49,7 +49,7 @@ const HOW: Record<string, How> = {
   dan_chatGo: { db: -15, take: 'chatGo', max: 2, gap: 0.1 }, dan_ducDa: { db: -17, take: 'ducDa', max: 2, gap: 0.1 }, dan_ducDong: { db: -18, take: 'ducDong', max: 2, gap: 0.1, loose: 0.002 }, dan_ducSat: { db: -17, take: 'ducSat', max: 2, gap: 0.1 },
   minhNo: { db: -6.5, take: 'no', max: 4, gap: 0.03, rank: 5, loose: 0.05 }, minhLien: { db: -8, take: 'lien', max: 4, gap: 0.03, rank: 5, loose: 0.05 }, minhSung: { db: -2, take: 'sung', max: 2, gap: 0.1, rank: 5, wet: 2 },
   minhTen: { db: -7, take: 'ten', max: 3, gap: 0.03, rank: 4, loose: 0.08 }, dam: { db: -6, max: 3, gap: 0.04, rank: 4, loose: 0.08 }, riuTrung: { db: -8, max: 3, gap: 0.05, rank: 4, loose: 0.06 }, choang: { db: -10, max: 2, gap: 0.1, rank: 4 },
-  vungNhe: { db: -12, max: 2, gap: 0.05, rank: 4, loose: 0.08 }, vungRiu: { db: -8, max: 2, gap: 0.05, rank: 4, loose: 0.06 }, lanMinh: { db: -8, take: 'nhacXac', max: 1, rank: 4 }, ngua: { db: -4, max: 1, rank: 5 },
+  vungNhe: { db: -12, max: 2, gap: 0.05, rank: 4, loose: 0.08 }, vungRiu: { db: -8, max: 2, gap: 0.05, rank: 4, loose: 0.06 }, lanMinh: { db: -8, take: 'nhacXac', max: 1, rank: 4 }, ngua: { db: -4, max: 1, rank: 5 }, cheo: { db: -9, max: 2, gap: 0.3, loose: 0.08, rank: 4 }, minhHi: { db: -7, take: 'nguaHi', max: 1, gap: 1, loose: 0.04, rank: 5, wet: 2 },
   dau: { db: -6, max: 1, gap: 0.3, rank: 5 }, nga: { db: -2, max: 1, rank: 6 },
   // towers and walls
   thapNo: { db: -12, take: 'no', max: 3, gap: 0.05, loose: 0.07, many: ['loatTen', 12] }, loatTen: { db: -9, max: 3, gap: 0.24, loose: 0.06, rank: 2 }, noLon: { db: -2, max: 3, gap: 0.12, rank: 4, wet: 2 }, mayDa: { db: -6, max: 3, gap: 0.12, rank: 3 },
@@ -149,6 +149,7 @@ export class Hits {
   private alarmT = -99
   private waveT = -99
   private stepT = 0
+  private oarT = 0
   private wheelT = 0
   private acts = new Map<number, string>()
   /** told and played since the start; only the lab looks */
@@ -334,6 +335,9 @@ export class Hits {
       case 'nga': this.hit('nga'); this.desk.duck(0.4, 0.5, 1.2); return
       case 'dayLai': this.hit('chuong', { rate: 0.7492, db: 2 }); this.hit('chuong', { after: 0.16, db: 2 }); return
       case 'lan': if (e.horse) this.hit('ngua', { x: e.x, z: e.z }); else { this.hit('lanMinh', { x: e.x, z: e.z, rate: 1.7 }); this.hit('vungNhe', { x: e.x, z: e.z, rate: 0.7 }) } return
+      case 'len': if (e.what === 'ngua') { this.hit('minhHi', { x: e.x, z: e.z }); this.hit('lanMinh', { x: e.x, z: e.z, db: -3 }) } else if (e.what === 'thuyen') { this.hit('thuyenCap', { x: e.x, z: e.z, db: -5, rate: 1.15 }); this.hit('cheo', { x: e.x, z: e.z, after: 0.4 }) } else this.hit('lanMinh', { x: e.x, z: e.z, db: -5, rate: 0.9 }); return
+      case 'sam': this.hit('hocDuoc', { clear: open }); this.hit('buaDe', { clear: open, db: -4 }); return
+      case 'donGop': this.hit('xuNhieu', { clear: open, after: 1.2 }); this.hit('gop', { clear: open, after: 1 }); return
       case 'lenCap': if (e.who === 'self') { this.hit('lenCap', { clear: open }); this.desk.duck(0.55, 0.9, 1.4) } else this.hit('lenCapTuong', { clear: open, rate: 1.1225 }); return
       case 'hoc': this.hit('hocDuoc', { clear: open }); return
       case 'gap': this.hit('gap', { clear: open, rate: 1.3348 }); this.hit('bau', { clear: open, after: 0.5 }); this.desk.duck(0.6, 0.8, 1.6); return
@@ -521,7 +525,9 @@ export class Hits {
     const f = this.flameAt, dx = f.x - at.x, dz = f.z - at.z, on = this.flameT > 0 && !still
     this.flame.set(on ? db(-4) * clamp(1.3 - Math.hypot(dx, dz) / EARSHOT) : 0, on ? 0.035 : 0.09, clamp(this.ears.side(dx, dz) / 27, -1, 1) * 0.7)
     if (still) { for (let i = 0; i < this.nFull; i++) this.full[i].n = this.full[i].used = 0; this.nFull = 0; return }
-    const { giant, wheel } = this.ears, s = w.s
+    const { giant, wheel } = this.ears, s = w.s, h = s.self
+    // one pull of the oar after the other, until the sail does the work
+    if (h.mount === 'thuyen' && h.speed > 1 && h.speed < 12 && (this.oarT -= dt) <= 0) { this.oarT = 1.43; this.hit('cheo', { x: h.x, z: h.z }) }
     // giants: one foot after the other, quicker when there are more of them
     if (giant.n && (this.stepT -= dt) <= 0) { this.stepT = (0.92 / Math.min(2.2, giant.n ** 0.6)) * (0.9 + Math.random() * 0.2); this.heap('buocKhong', giant.x, giant.z, giant.near > 30 ? 5 : 0) }
     if (wheel.n && (this.wheelT -= dt) <= 0) { this.wheelT = 1.1 + Math.random() * 0.8; this.heap('banhXe', wheel.x, wheel.z) }

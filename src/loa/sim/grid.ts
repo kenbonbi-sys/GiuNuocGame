@@ -15,6 +15,7 @@ import { CELL, HALF, N, type Grid, type Wild, type Work, type WorkKind, type Wor
 import { WADE } from './land.ts'
 import { isOut } from './roam.ts'
 import { postNear } from './roads.ts'
+import { THICK, fortSpot, whyNoFort } from './forts.ts'
 
 /**
  * How many points of a wall weigh as much as one cell of walking: new bamboo is worth a way round of 75 steps, rammed
@@ -85,6 +86,8 @@ export function makeGrid(w: World): Ways {
   const snap = (v: number, n: number) => (n % 2 ? Math.floor(v / CELL) * CELL + CELL / 2 : Math.round(v / CELL) * CELL)
   const cover: Grid['cover'] = (kind, x, z, turn) => {
     const cells: number[] = []
+    // an outpost stands beyond the grid and covers none of it
+    if (kind === 'don') return { x: fortSpot(x), z: fortSpot(z), cells }
     let x0 = H0, z0 = H0, nx = H1 - H0, nz = nx
     if (kind === 'loi') x = z = 0
     else {
@@ -132,6 +135,7 @@ export function makeGrid(w: World): Ways {
 
   const fits: Grid['fits'] = (kind, x, z, turn) => {
     if (kind === 'loi' && (Math.abs(x) > CELL || Math.abs(z) > CELL)) return false
+    if (kind === 'don') return !whyNoFort(w, fortSpot(x), fortSpot(z))
     index()
     const i = WORK[kind], { x: mx, z: mz, cells } = cover(kind, x, z, turn), heartly = kind === 'loi'
     const nx = heartly ? 6 : turn % 2 ? i.d : i.w, nz = heartly ? 6 : turn % 2 ? i.w : i.d, hx = nx * CELL / 2, hz = nz * CELL / 2
@@ -370,7 +374,7 @@ export function makeGrid(w: World): Ways {
       for (let j = Math.max(0, j0 - 1); j <= Math.min(N - 1, j0 + 1); j++) for (let i = Math.max(0, i0 - 1); i <= Math.min(N - 1, i0 + 1); i++) for (let q = head[j * N + i]; q >= 0; q = next[q]) past(wilds![q])
       if (Math.abs(ox) > HALF - 4 || Math.abs(oz) > HALF - 4) for (const t of trunks) if (Math.abs(t.x - ox) < 4 && Math.abs(t.z - oz) < 4) past(t)
       for (const L of w.s.lairs) if (Math.abs(L.x - ox) < 16 && Math.abs(L.z - oz) < 16) for (const q of L.props) if (q.what !== 'moDat') round(q, q.r)
-      if (Math.abs(ox) > HALF || Math.abs(oz) > HALF) { const q = postNear(ox, oz); if (q) round(q, 1.7) }
+      if (Math.abs(ox) > HALF || Math.abs(oz) > HALF) { const q = postNear(ox, oz); if (q) round(q, 1.7); for (const b of w.s.works) if (b.kind === 'don' && Math.abs(b.x - ox) < 9 && Math.abs(b.z - oz) < 9) round(b, THICK) }
       // whatever pushed, it never pushes into a wall or into the river
       if (pushed && !clearOf(r)) continue
       if (fence[cz(put_.z) * N + cx(put_.x)] || (!land.open(put_.x, put_.z) && land.open(ox, oz))) continue

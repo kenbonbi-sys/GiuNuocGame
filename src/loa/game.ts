@@ -251,7 +251,8 @@ export class Game implements Host {
   choose(k: WorkKind | null) {
     if (!k || this.now !== 'choi' || this.sim.s.self.down > 0) { this.plans = null; return }
     this.house.id = -1; this.guest = null
-    const p = this.ahead(4)
+    // an outpost is large: it is thought of from a few steps farther off
+    const p = this.ahead(k === 'don' ? 9 : 4)
     this.plans = { kind: k, turn: this.plans?.turn ?? 0, x: p.x, z: p.z, ok: false, from: null, n: 1 }
     this.fixed = false
     this.aimPlan(true)
@@ -458,7 +459,7 @@ export class Game implements Host {
   private where(dt: number) {
     if ((this.atT -= dt) > 0) return
     this.atT = 0.5
-    const h = this.sim.s.self, out = Math.hypot(h.x, h.z) - this.sim.w.lairs.reach()
+    const h = this.sim.s.self, out = this.sim.w.lairs.beyond(h.x, h.z)
     // a step or two to and fro on the border is no news
     if (this.out ? out < -5 : out > 5) { this.out = !this.out; this.ui.border(this.out) }
     const { goal } = this.sim.s

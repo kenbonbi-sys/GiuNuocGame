@@ -6,6 +6,7 @@ import { FOE, LEVEL_NEEDS, PRICE, RES_NAME, TOOL_COST, TOOL_NAME, WEAPON, WORK, 
 import { RES, type Cost, type FoeKind, type Level, type Res, type State, type Tier, type Weapon, type Work } from '../core/types.ts'
 import { repairPrice, sellPrice } from '../sim/town.ts'
 import { clamp } from '../../core/math.ts'
+import { fortGives, fortName } from '../sim/forts.ts'
 import { cssNum, el, flag, press, replay, text } from '../../ui/dom.ts'
 import { banner, print, sheet } from '../../ui/paint.ts'
 import { TOOL_ICON, WEAPON_ICON, icon, keycap, photo, resIcon, short } from './icons.ts'
@@ -20,6 +21,9 @@ const PYRE = [1, 1.35, 1.7], LOT = 10
 
 /** What the next level of a building brings, or one of its numbers. Also for the generals' screen. */
 export const LEVEL_NAME = (b: { kind: Work['kind']; level: number }) => (b.kind === 'loi' ? ['Bếp lửa', 'Nhà dài', 'Đình làng', 'Thành điện', 'Điện An Dương'][b.level - 1] : WORK[b.kind].name)
+
+/** '24 gỗ, 12 lúa' */
+export const goodsText = (c: Cost) => RES.filter(r => c[r]).map(r => `${c[r]} ${RES_NAME[r].toLowerCase()}`).join(', ')
 
 interface Make { c: Card; pic: HTMLElement; name: (v: string) => void; line: (v: string) => void; what: 'dungCu' | Weapon | null }
 
@@ -176,11 +180,11 @@ export class Board {
 
   private fill(s: State, b: Work) {
     const i = WORK[b.kind], most = i.cost.length, h = heart(s)
-    this.name(b.ruined ? `${LEVEL_NAME(b)} đã sập` : LEVEL_NAME(b))
+    this.name(b.kind === 'don' ? fortName(s, b) : b.ruined ? `${LEVEL_NAME(b)} đã sập` : LEVEL_NAME(b))
     for (let k = 0; k < 5; k++) { const p = this.pips.children[k] as HTMLElement; p.hidden = k >= most; p.className = k < b.level ? 'co' : '' }
     this.pips.hidden = b.ruined
     this.bar.n.hidden = b.ruined
-    this.note(b.kind === 'kho' ? `Chứa được ${s.room}` : b.kind === 'khach' ? `Đủ chỗ cho ${s.seats} người` : '')
+    this.note(b.kind === 'kho' ? `Chứa được ${s.room}` : b.kind === 'khach' ? `Đủ chỗ cho ${s.seats} người` : b.kind === 'don' ? 'Mỗi sáng ' + goodsText(fortGives(this.kit.host.w, b)) : '')
     const more = !b.ruined && b.level < most, need = LEVEL_NEEDS[(b.level + 1) as Level], shut = more && b.kind !== 'loi' && h < need
     this.up.n.hidden = !more
     if (more) {

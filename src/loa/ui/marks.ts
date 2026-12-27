@@ -174,7 +174,7 @@ export class Marks {
     }
 
     // ---- he himself, and those he and his have just wounded: a splint over each, that runs down with every blow
-    if (me.down <= 0 && me.hp < me.maxHp && (me.hurtT < 4 || me.hp < me.maxHp * 0.35)) { const p = host.project(me.x, me.y + 2.75, me.z); this.bar(p.x, p.y, 54 * u, me.hp / me.maxHp, SON, me.hurtT < 0.12) }
+    if (me.down <= 0 && me.hp < me.maxHp && (me.hurtT < 4 || me.hp < me.maxHp * 0.35)) { const p = host.project(me.x, me.y + (me.mount === 'ngua' ? 4.1 : 2.75), me.z); this.bar(p.x, p.y, 54 * u, me.hp / me.maxHp, SON, me.hurtT < 0.12) }
     this.wounded(s, me.x, me.z, dt)
 
     // ---- friends who bleed, and the great ones
@@ -353,7 +353,7 @@ export class Marks {
   }
 }
 
-const ART: Record<Near['kind'], IconName> = { gom: 'tay', xac: 'xac', thieu: 'lua_', tuong: 'dan', nha: 'nha', sua: 'bua', nhom: 'lua_' }
+const ART: Record<Near['kind'], IconName> = { gom: 'tay', xac: 'xac', thieu: 'lua_', tuong: 'dan', nha: 'nha', sua: 'bua', nhom: 'lua_', ngua: 'ngua', dongThuyen: 'thuyen', thuyen: 'thuyen' }
 
 /** "E: Chặt tre". A key and a word over whatever is at hand; under a thumb it is a button. */
 export class Prompt {

@@ -21,7 +21,7 @@ export { STEP }
 export function newSelf(who = 0): Self {
   return {
     who, x: who ? 2.4 : 0, y: 0, z: 6, face: 0, speed: 0, hp: SELF.hp, maxHp: SELF.hp, down: 0, dash: 0, dashCd: 0, weapon: 'tay', owned: ['tay'], tool: 0,
-    work: -1, sinceShot: 9, hurtT: 9, level: 1, xp: 0, points: 0, learnt: [], keys: ['', '', ''], cds: {}, load: [],
+    work: -1, sinceShot: 9, hurtT: 9, level: 1, xp: 0, points: 0, learnt: [], keys: ['', '', ''], cds: {}, load: [], mount: '',
   }
 }
 
@@ -104,6 +104,7 @@ export class Sim implements Commands {
     const { w } = this, { s } = w, me = s.self
     // two together keep to Cổ Loa for now: the country beyond is made round one alone. Whoever is out there comes home
     w.land.shut = true
+    if (me.mount === 'thuyen') me.mount = ''
     if (!w.land.open(me.x, me.z)) { me.x = 2; me.z = 7; me.y = w.land.y(2, 7) }
     for (const m of s.mates) if (!w.land.open(m.x, m.z)) { m.x = me.x + 1.5; m.z = me.z + 1; w.grid.walk(m, 0.01, 0.01, 0.5) }
     w.roam.settle(); w.lairs.clear(); w.roads.settle()
@@ -179,6 +180,7 @@ export class Sim implements Commands {
   order(...a: Parameters<Commands['order']>) { return this.w.band.order(...a) }
   train(hero: HeroId, coins: number) { return this.w.band.train(hero, coins) }
   learn(who: HeroId | 'self', talent: string) { return who === 'self' ? this.w.me.learn(talent) : this.w.band.learn(who, talent) }
+  mount() { return this.w.me.mount() }
   ride(to: string) { return this.w.roads.ride(to) }
   horn() { return this.w.days.horn() }
   next() { return this.w.days.next() }

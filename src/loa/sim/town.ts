@@ -3,6 +3,7 @@ import { clamp, damp, wrapAngle } from '../../core/math.ts'
 import { FOLK_BLOW, LEVEL_NEEDS, NODE, PRICE, ROOM, ROOM_KHO, SELL, TOOL_COST, WEAPON, WORK, WORK_ORDER, heart } from '../core/data.ts'
 import { CELL, HALF, N, RES, type Body, type Cost, type Ev, type Folk, type Level, type Res, type Tier, type Town, type Wild, type Work, type WorkKind, type World } from '../core/types.ts'
 import { isOut } from './roam.ts'
+import { HOLD, THICK, fortGives, fortNear, forts } from './forts.ts'
 
 /** part of a level's price that a ruin costs to stand up again; what is only damaged costs its share of that */
 const REBUILD = 0.5
@@ -108,7 +109,7 @@ export function makeTown(w: World): Town {
 
   // ---------------------------------------------------------------- building
 
-  const can = (kind: WorkKind) => (kind === 'loi' ? !level('loi') : s.open.includes(kind) && (!WORK[kind].most || number(kind) < WORK[kind].most!))
+  const can = (kind: WorkKind) => (kind === 'loi' ? !level('loi') : kind === 'don' ? s.open.includes('don') && number('don') < HOLD[heart(s)] : s.open.includes(kind) && (!WORK[kind].most || number(kind) < WORK[kind].most!))
   /** after every change of what stands: room in the store, what is open, the houses of the villagers */
   const count = () => {
     let room = ROOM
@@ -121,6 +122,7 @@ export function makeTown(w: World): Town {
   /** Whoever stood where something solid went up steps aside. Not from the fire: one stands beside it when it is lit, and the grid leads them out when it grows. */
   const aside = (b: Work) => {
     if (WORK[b.kind].flat || b.kind === 'cong' || b.kind === 'loi') return
+    if (b.kind === 'don') { for (const p of [...w.crew.map(q => q.self), ...s.mates.filter(m => m.state === 'theo')]) { const dx = p.x - b.x, dz = p.z - b.z, l = Math.hypot(dx, dz) || 1; if (l < THICK + 1) { p.x = b.x + (dx / l) * (THICK + 1); p.z = b.z + (dz / l) * (THICK + 1) } } return }
     const hw = half(b, 0) + 0.6, hd = half(b, 1) + 0.6
     const move = (p: { x: number; z: number }) => {
       const dx = p.x - b.x, dz = p.z - b.z
@@ -184,7 +186,7 @@ export function makeTown(w: World): Town {
         x = z = 0
       } else {
         if (!s.open.includes(kind)) return refuse('khac')
-        if (!can(kind)) return refuse('day')
+        if (!can(kind)) return refuse(kind === 'don' ? 'khac' : 'day')
         if (!w.grid.fits(kind, x, z, turn)) return refuse('cho')
       }
       if (!pay(price(kind, 1))) return refuse('thieu')
@@ -351,7 +353,7 @@ export function makeTown(w: World): Town {
         if (--n.back > 0) continue
         // not through the floor of a house, nor through its wall
         const r = NODE[n.kind].solid * 0.8
-        if (built(n.x, n.z) || built(n.x - r, n.z) || built(n.x + r, n.z) || built(n.x, n.z - r) || built(n.x, n.z + r)) { n.back = 1; continue }
+        if (built(n.x, n.z) || built(n.x - r, n.z) || built(n.x + r, n.z) || built(n.x, n.z - r) || built(n.x, n.z + r) || fortNear(s, n.x, n.z, 0.8)) { n.back = 1; continue }
         n.back = 0; n.left = n.max; n.hitT = 9
       }
       const mend = s.folk.length ? Math.min(0.5, 0.12 + 0.02 * s.folk.length) : 0
@@ -365,6 +367,9 @@ export function makeTown(w: World): Town {
           if (rice) { gain('lua', rice); w.say({ t: 'thuLua', n: rice, x: b.x, y: w.land.y(b.x, b.z), z: b.z }) }
         }
       }
+      const held = forts(s), sent: Cost = {}
+      for (const b of held) { const q = fortGives(w, b); for (const r in q) sent[r as Res] = (sent[r as Res] ?? 0) + q[r as Res]! }
+      if (held.length) { for (const r in sent) gain(r as Res, sent[r as Res]!); w.say({ t: 'donGop', n: held.length, goods: sent }) }
       count(); folk.cleared()
     },
 

@@ -4,7 +4,8 @@
  * from wherever he stands he can ride home.
  */
 import { HEROES, HALF, type HeroId, type Roads, type World } from '../core/types.ts'
-import { HOMES, PLACES, at } from '../core/viet.ts'
+import { BY_SEA, HOMES, ISLES, PLACES, at } from '../core/viet.ts'
+import { THICK, fortName, forts } from './forts.ts'
 
 /** a square of the chart, in units; how far from him it clears */
 export const SQUARE = 64, SEE = 92
@@ -83,10 +84,13 @@ export function makeRoads(w: World): Roads {
       if (m && (m.state === 'xa' || m.state === 'gap')) { m.x = c.x; m.z = c.z; m.y = w.land.y(c.x, c.z); m.face = c.yaw }
     })
   }
+  /** an outpost by its call, '#' and its number */
+  const fort = (to: string) => (to[0] === '#' ? forts(s).find(b => b.id === +to.slice(1)) : undefined)
   /** the place whose post he stands at; '' at the fire; null anywhere else */
   const mount = (): string | null => {
     const p = s.self
     if (p.x * p.x + p.z * p.z < FIRE * FIRE) return ''
+    for (const b of forts(s)) if ((b.x - p.x) ** 2 + (b.z - p.z) ** 2 < POST * POST) return '#' + b.id
     for (const n of been) { const q = PLACES.find(o => o.name === n); if (!q || Math.abs(q.x - p.x) > 90 || Math.abs(q.z - p.z) > 90) continue; const o = postOf(w, n)!; if ((o.x - p.x) ** 2 + (o.z - p.z) ** 2 < POST * POST) return n }
     return null
   }
@@ -96,7 +100,7 @@ export function makeRoads(w: World): Roads {
     if (p.down > 0 || s.phase === 'thua') return 'nga'
     if (w.army.nearest(p.x, p.z, FOE) >= 0) return 'giac'
     if (!to) return Math.max(Math.abs(p.x), Math.abs(p.z)) < 40 ? 'day' : ''
-    if (!been.has(to)) return 'la'
+    if (to[0] === '#' ? !fort(to) : !been.has(to)) return 'la'
     const at = mount()
     return at === null ? 'xa' : at === to ? 'day' : ''
   }
@@ -108,12 +112,15 @@ export function makeRoads(w: World): Roads {
     post: n => (been.has(n) ? postOf(w, n) : null),
     ride(to) {
       if (may(to)) return false
-      const p = s.self, o = to ? postOf(w, to)! : { x: 0, z: 5 }, x = o.x + 3.4, z = o.z + 3.2
+      const p = s.self, b = fort(to), o = b ?? (to ? postOf(w, to)! : { x: 0, z: 5 }), sea = BY_SEA.has(to) || [...BY_SEA].some(n => been.has(n) && Math.hypot(postOf(w, n)!.x - p.x, postOf(w, n)!.z - p.z) < 160)
+      let x = o.x + 3.4, z = o.z + 3.2
+      // before the gate of an outpost, or beside it where that is better ground
+      if (b) for (let i = 0; i < 12; i++) { const a = (i % 2 ? -1 : 1) * Math.ceil(i / 2) * 0.52, px = b.x + Math.sin(a) * (THICK + 2.2), pz = b.z + Math.cos(a) * (THICK + 2.2); if (w.land.open(px, pz) && w.land.y(px, pz) > 0) { x = px; z = pz; break } }
       const from = { x: p.x, z: p.z }
-      p.x = x; p.z = z; p.y = w.land.y(x, z); p.work = -1; p.dash = 0
+      p.x = x; p.z = z; p.y = w.land.y(x, z); p.work = -1; p.dash = 0; if (p.mount === 'thuyen') p.mount = ''
       s.mates.forEach((m, i) => { if (m.state === 'theo' && m.order === 'theo' && Math.hypot(m.x - from.x, m.z - from.z) < 60) { const a = i * 1.9; m.x = x + Math.sin(a) * 2.2; m.z = z + Math.cos(a) * 2.2; if (!w.land.open(m.x, m.z)) { m.x = x; m.z = z } } })
       w.roam.settle(); last = -1
-      w.say({ t: 'phi', to, x, y: p.y, z })
+      w.say({ t: 'phi', to: b ? fortName(s, b) : to, x, y: p.y, z, sea })
       return true
     },
     step() {
@@ -130,6 +137,9 @@ export function makeRoads(w: World): Roads {
         if (been.has(q.name) || q.name === 'Cổ Loa' || Math.abs(q.x - p.x) > q.r || Math.abs(q.z - p.z) > q.r) continue
         been.add(q.name); s.been.push(q.name)
         w.say({ t: 'toiNoi', name: q.name, x: p.x, y: p.y, z: p.z })
+        // whoever sails so far does not come home with empty hands
+        const find = ISLES.some(o => o.name === q.name) ? 200 : BY_SEA.has(q.name) ? 60 : 0
+        if (find) { w.town.gain('tien', find); w.say({ t: 'roi', res: 'tien', n: find, x: p.x, y: p.y + 0.6, z: p.z }) }
       }
     },
   }

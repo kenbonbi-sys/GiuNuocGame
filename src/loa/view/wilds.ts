@@ -11,7 +11,8 @@ import { CELL, HALF, N, WATER, type Biome, type NodeKind, type Wild, type World 
 import { NODE } from '../core/data.ts'
 import { PIECE } from '../sim/world.ts'
 import { cleared, postOf } from '../sim/roads.ts'
-import { PLACES } from '../core/viet.ts'
+import { BY_SEA, PLACES } from '../core/viet.ts'
+import { LAND, fortNear, outside } from '../sim/forts.ts'
 import { propModel, wildModel, wildStump, type Prop } from '../models/wild.ts'
 import { Cover, Pool, Pools, STILL, lay } from './crowd.ts'
 
@@ -87,8 +88,8 @@ export class Wilds {
 
   *build() {
     for (const k of KINDS) { for (const v of [0, 1, 2]) { const p = this.pools.get(`w${k}-${v}`); if (TALL[k]) p.thin(); yield k + v } if (this.stumps(k)) this.pools.get(`s${k}-0`) }
-    for (const k of new Set([...SOW.map(q => q[0]), 'trai', 'ai', 'thuyenGiac', 'leuGiac', 'moDat', 'hangThu', 'coBien', 'bepTrai', 'tramNgua'])) { this.pools.get(`p${k}-0`); yield k }
-    for (const k of ['buiCay', 'lau', 'leuGiac', 'hangThu', 'tramNgua']) this.pools.get(`p${k}-0`).thin()
+    for (const k of new Set([...SOW.map(q => q[0]), 'trai', 'ai', 'thuyenGiac', 'leuGiac', 'moDat', 'hangThu', 'coBien', 'bepTrai', 'tramNgua', 'bienDao'])) { this.pools.get(`p${k}-0`); yield k }
+    for (const k of ['buiCay', 'lau', 'leuGiac', 'hangThu', 'tramNgua', 'bienDao']) this.pools.get(`p${k}-0`).thin()
     for (const k of [...HERD.map(h => h[0]), 'co']) { this.pools.get(`c${k}-0`); yield k }
   }
   private has = new Map<NodeKind, boolean>()
@@ -98,7 +99,7 @@ export class Wilds {
 
   load(w: World) {
     const { land, s } = w, rng = new Rng(land.seed * 131 + 7), all: { k: Prop; x: number; y: number; z: number; yaw: number; s: number }[] = []
-    this.strewn.clear(); this.si = this.sj = 1e9; this.owed.length = 0
+    this.strewn.clear(); this.rings.clear(); this.si = this.sj = 1e9; this.owed.length = 0
     this.of = null; this.come.fill(0); this.want.fill(0); this.camp.fill(-1)
     for (const b of this.herd) { b.seen = 0; b.home = false }
     // wild things, by the square they stand on, so that nothing is sown into them
@@ -169,13 +170,14 @@ export class Wilds {
     }
     // never into what can be gathered
     const wild = land.wide.wilds(a, b)
-    this.strewn.set((a + 512) * 4096 + b + 512, out.filter(o => !cleared(o.m[12], o.m[14], 5)).filter(o => !o.r || !wild.some(n => (n.x - o.m[12]) ** 2 + (n.z - o.m[14]) ** 2 < 3)))
+    this.strewn.set((a + 512) * 4096 + b + 512, out.filter(o => !cleared(o.m[12], o.m[14], 5) && !fortNear(w.s, o.m[12], o.m[14], 1.2)).filter(o => !o.r || !wild.some(n => (n.x - o.m[12]) ** 2 + (n.z - o.m[14]) ** 2 < 3)))
   }
 
   /** Something was built or has fallen: what is soft gives way, and the animals look for their houses. */
   built(w: World) {
     const { at } = w.grid
     for (const q of this.props) q.off = at[q.cell] >= 0
+    if (w.s.works.some(b => b.kind === 'don')) for (const [k, all] of this.strewn) if (all.some(o => fortNear(w.s, o.m[12], o.m[14], 1.2))) this.strewn.set(k, all.filter(o => !fortNear(w.s, o.m[12], o.m[14], 1.2)))
     const homes = w.s.works.filter(b => !b.ruined && (b.kind === 'ruong' || b.kind === 'lan' || b.kind === 'khach'))
     const field = homes.filter(b => b.kind === 'ruong'), house = homes.filter(b => b.kind !== 'ruong')
     this.herd.forEach((b, i) => {
@@ -210,7 +212,7 @@ export class Wilds {
     }
     this.camps(w, dt, time, x, z)
     // the post of every place with a name
-    for (const q of PLACES) if (Math.abs(q.x - x) < 170 && Math.abs(q.z - z) < 170) { const o = postOf(w, q.name); if (o) { const y = w.land.y(o.x, o.z), c = Cover.by(o.x, y, o.z, 2.2, 3.2), p = this.pools.get('ptramNgua-0'); (c > 0.02 ? p.thin() : p).put(o.x, y - 0.05, o.z, 0.4, 1, 1, 1, 0, o.x, 0, c * 0.8) } }
+    for (const q of PLACES) if (Math.abs(q.x - x) < 170 && Math.abs(q.z - z) < 170) { const o = postOf(w, q.name); if (o) { const y = w.land.y(o.x, o.z), c = Cover.by(o.x, y, o.z, 2.2, 3.2), p = this.pools.get(BY_SEA.has(q.name) ? 'pbienDao-0' : 'ptramNgua-0'); (c > 0.02 ? p.thin() : p).put(o.x, y - 0.05, o.z, 0.4, 1, 1, 1, 0, o.x, 0, c * 0.8) } }
     this.lairs(w, dt, time, x, z)
     this.fleet(w, dt, time)
     this.animals(w, dt, time, x, z, dist > 52)
@@ -301,6 +303,7 @@ export class Wilds {
 
   /** what stands at the lairs near by, and the pennants along the border of the territory */
   private posts: { x: number; y: number; z: number; ok: boolean }[] = []
+  private rings = new Map<string, { x: number; y: number; z: number; ok: boolean }>()
   private wide = 0
   private fallen = new Map<number, number>()
   private lairs(w: World, dt: number, time: number, x: number, z: number) {
@@ -322,6 +325,18 @@ export class Wilds {
     if (this.fallen.size > 40) this.fallen.clear()
     const r = w.lairs.reach()
     if (r !== this.wide) { this.wide = r; this.posts.length = 0 }
+    // round every outpost the same pennants, but not where its land meets other land of ours
+    for (const b of w.s.works) if (b.kind === 'don' && !b.ruined) {
+      const R = LAND[b.level - 1], d = hypot(x - b.x, z - b.z)
+      if (Math.abs(d - R) > 80) continue
+      const n = Math.round((TAU * R) / 19), here = Math.round((Math.atan2(x - b.x, z - b.z) / TAU) * n), pool = this.pools.get('pcoBien-0')
+      for (let i = here - 6; i <= here + 6; i++) {
+        const j = ((i % n) + n) % n, k = `${b.id}:${b.level}:${j}`
+        let q = this.rings.get(k)
+        if (!q) { const a = (j / n) * TAU, px = b.x + sin(a) * R, pz = b.z + cos(a) * R, y = land.y(px, pz); if (this.rings.size > 900) this.rings.clear(); this.rings.set(k, (q = { x: px, y, z: pz, ok: y > 0.3 && land.slope(px, pz) < 0.6 && hypot(px, pz) > r && outside(w.s, px, pz) > -2 })) }
+        if (q.ok) pool.put(q.x, q.y - 0.05, q.z, 0.5 + sin(j * 2.1) * 0.3, 1, 1, 1, 0, j)
+      }
+    }
     if (r < HALF + 20 || Math.abs(hypot(x, z) - r) > 80) return
     const n = Math.round((TAU * r) / 19), here = Math.round((Math.atan2(x, z) / TAU) * n), pool = this.pools.get('pcoBien-0')
     for (let i = here - 5; i <= here + 5; i++) {

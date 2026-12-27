@@ -327,6 +327,13 @@ function saddle(g: Geo, h: Hide, anim: Anim, trim: PalName) {
   const row = (z: number, f: number): V3[] => [-1, -0.62, 0, 0.62, 1].map((s, i) => [s * wide * f, 1.36 - Math.abs(s) ** 2.2 * (deep + (h.bony ? (i % 2) * 0.1 + z * 0.12 : 0)), z])
   sheet0(g, h.bony ? [row(-0.42, 1), row(0.36, 1)] : [row(-0.52, 1), row(-0.42, 1.01), row(0.36, 1.01)], h.cloth, { line, anim, paint: (i, j) => ((i === 0 && !h.bony) || j === 0 || j === 3 ? trim : h.cloth) })
 }
+/** The horses of our own people, saddled in red; three coats. Riders are set on them by the view, PERCH is how much higher they then are. */
+export const PERCH = 0.86
+export function mountModel(v: 0 | 1 | 2): { geo: THREE.BufferGeometry; pace: number } {
+  const g = new Geo(), h: Hide = { coat: (['dai', 'longXam', 'caoLong'] as PalName[])[v], mane: v === 1 ? 'muc' : 'toc', muzzle: 'trau', hoof: 'toc', cloth: 'son' }
+  horse(g, h, 0.62); saddle(g, h, canter(0.62).body, 'vang')
+  return { geo: g.build().scale(1.12, 1.12, 1.12), pace: 9.5 }
+}
 function horseFar(g: Geo, h: Hide, a: number) {
   const c = canter(a), b = h.bony
   skin(g, [[0, 1.04, -1.04, 0, 0], [0, 0.97, -0.68, 0.33, 0.36], [0, 1.0, 0.5, 0.32, 0.36], [0, 1.24, 0.95, 0, 0]], h.coat, { side: [1, 0, 0], sides: 4, line, anim: c.body, paint: (i, j) => (b && i > 0 && j % 2 ? 'vai' : h.coat) })

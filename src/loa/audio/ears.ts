@@ -81,6 +81,8 @@ export class Ears {
       if (d < near) near = d
       if (home < 52) press += (k === GIANT || k >= BOSS ? 0.3 : 0.03) * (1 - home / 52)
     }
+    // his own horse and those of his friends
+    for (const p of [w.s.self, ...w.s.pals]) if (!p.gone && p.mount === 'ngua' && p.speed > 2.5) { const dx = p.x - at.x, dz = p.z - at.z, right = this.side(dx, dz); horse.add(dx, dz, right, p.x, p.z, 2.4); for (const m of w.s.mates) if (m.state === 'theo' && m.order === 'theo' && (m.lead ?? 0) === p.who && m.speed > 2.5) horse.add(m.x - at.x, m.z - at.z, this.side(m.x - at.x, m.z - at.z), m.x, m.z, 1.2) }
     living.close(); dead.close(); horse.close(); giant.close(); wheel.close()
     this.calm = clamp((near - 14) / 34); this.press = press
   }

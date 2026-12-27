@@ -384,6 +384,8 @@ export class Ground {
     const homes: { x: number; z: number; r: number }[] = []
     let heart = false
     for (const b of list) {
+      // what stands in the country is no part of this map
+      if (b.kind === 'don') continue
       const info = WORK[b.kind], side = b.turn & 1, hw = (side ? info.d : info.w) * CELL / 2, hd = (side ? info.w : info.d) * CELL / 2
       const box = (to: Float32Array, grow: number, soft: number, k: number) => this.lay(to, b.x - hw - grow, b.z - hd - grow, b.x + hw + grow, b.z + hd + grow, soft, k, (x, z) => {
         const qx = Math.abs(x - b.x) - hw - grow + 0.9, qz = Math.abs(z - b.z) - hd - grow + 0.9

@@ -57,6 +57,10 @@ const SET = {
   sam: A('M29.4 1.4 8.6 27.4 20.8 27.6 16 46.6 39.6 18.4 27 18Z') + D('M26.4 9.4 16 23.6'),
   la: A('M43.6 3.6C20.4 3.4 5.2 15.6 8.2 37.4 29.6 40.4 44.4 27 43.6 3.6Z') + D('M37 10.4 8.6 37M29.6 17.4 28.4 28.4M22 24.6 20.6 34M27.4 19.6 17.4 19.8') + C('M9.6 36.4 2.6 45'),
   banDo: P('M2.6 9.4 16.6 4.4 31.4 9.4 45.4 4.4V38.6L31.4 43.6 16.6 38.6 2.6 43.6Z') + D('M16.6 4.4V38.6M31.4 9.4V43.6') + C('M8.4 34.6C14 28 18.6 33.4 23.4 27.4 26.6 23.4 29.4 24.4 32.6 21.4') + A('M36.4 23.6C31.4 17.6 30.6 15 32 11.8 33.6 8.4 39.2 8.4 40.8 11.8 42.2 15 41.4 17.6 36.4 23.6Z'),
+  // a horse's head under its bridle; a boat under sail; a watchtower behind stakes
+  ngua: A('M10.4 46.4C9.4 35 12.4 27.4 18.4 21.6 14.8 24.4 9.6 28.8 5.6 28 2 27.2 1.4 23.4 3.8 20.4L14.6 9.4 16.4 2.4 22 7.2C33.6 7.6 41.6 16.4 42.6 29.4L43.4 46.4Z') + B('M22 7.2C33.6 7.6 41.6 16.4 42.6 29.4L43.4 46.4H36.4C37 32 33.4 19.6 20.6 12.6Z') + D('M6.4 21.4 12.6 26.4M13.6 13.6 20.4 21.4M20.4 21.4 31 31.6') + C('M5 24.4 6.6 24.6'),
+  thuyen: C('M22.6 2.4V35') + A('M25.4 4.6C36.4 9.6 41.4 18 41.6 28.6L25.4 30.6Z') + D('M25.4 13.4 34.6 13M25.4 21.6 40 20.6') + B('M19.6 9.4 19.6 29.4 8.6 28.6C10.4 20.6 14 14 19.6 9.4Z') + P('M1.6 33.4C15 37.4 33 37.4 46.4 32.4L40.6 44C31 46.8 17 46.8 8 44Z') + D('M6 38.6C18 41.6 31 41.6 42.8 38'),
+  don: P('M17 14.6H31V38H17Z') + A('M12 15.4 24 4.6 36 15.4Z') + D('M17 24.6H31M20.6 14.6V24.4M27.4 14.6V24.4') + stake(6, 25, 4.4) + stake(15, 22, 4.4) + stake(33, 22, 4.4) + stake(42, 25, 4.4) + C('M1.4 37.4H46.6') + C('M24 4.6V1'),
   co: C('M9.6 1.6V46.6') + A('M11.4 5C21.4 .2 30.4 10 45.6 4.4L40.6 15.6 45.6 27C31 32.4 21.4 22 11.4 27Z') + D('M17.6 9.4V20M24.4 11V22.6M31.6 12.4V24'),
   voi: A('M3 44.6V27C3 16.6 10.6 11 21.4 11 24.2 5.4 32 3.2 38 6.8 44 10.4 45 18 44.4 26 44 31.6 44.8 34.6 47.4 35.8L44.6 41C39 39.6 37 35 37.2 28.4L34.2 27V44.6H26V35H13.4V44.6Z') + D('M24.4 11.6C22 17.6 24 24.6 30 27 34 22.4 34 15.4 30.4 11') + B('M36.4 13.6 39.8 13.8 37.8 17ZM36.6 26.6 43.4 21.6 37 30Z'),
   coc: stake(8.4, 14) + stake(24, 4, 5) + stake(39.6, 11) + B('M8.4 14 12.4 24H4.4ZM24 4 28.4 14.6H19.6ZM39.6 11 43.6 21H35.6Z') + C('M1.6 45.4H46.4'),
@@ -77,7 +81,7 @@ type NewName = keyof typeof SET
 export type IconName = NewName | OldName
 
 const TONE: Record<NewName, string> = {
-  banDo: 'son', riuDa: 'da', riuDong: 'dong', riuSat: 'sat', go: 'go', rom: 'lua', sat: 'sat', tien: 'vang', xac: 'giay2', giac: 'sat', xacDay: 'linh', tuVa: 'go', lua_: 'son', trang: 'vang', chieu: 'son', sao: 'vang', kiem: 'sat', khien: 'dong', gio: 'giay2', sam: 'vang', la: 'tre', co: 'son',
+  banDo: 'son', ngua: 'giay2', thuyen: 'son', don: 'go', riuDa: 'da', riuDong: 'dong', riuSat: 'sat', go: 'go', rom: 'lua', sat: 'sat', tien: 'vang', xac: 'giay2', giac: 'sat', xacDay: 'linh', tuVa: 'go', lua_: 'son', trang: 'vang', chieu: 'son', sao: 'vang', kiem: 'sat', khien: 'dong', gio: 'giay2', sam: 'vang', la: 'tre', co: 'son',
   voi: 'da', coc: 'go', sach: 'son', chan: 'go', luy: 'tre', nha: 'son', can: 'dong', dam: 'giay2', mua: 'go', lao: 'son', quay: 'son', xuyen: 'son', giam: 'vang',
 }
 export const icon = (k: IconName, cls = '') => (k in SET

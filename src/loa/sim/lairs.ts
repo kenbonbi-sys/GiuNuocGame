@@ -9,6 +9,7 @@
 import { Rng } from '../../core/math.ts'
 import { heart } from '../core/data.ts'
 import { settled } from './roads.ts'
+import { outside } from './forts.ts'
 import { HALF, type FoeKind, type Lair, type LairKind, type Lairs, type Res, type World } from '../core/types.ts'
 
 const LOT = 64
@@ -81,6 +82,7 @@ export function makeLairs(w: World): Lairs & { quiet(r: number): void } {
   let lots: NonNullable<ReturnType<typeof lairAt>>[] = []
   let told = 0
   const reach = () => told || TERRITORY[heart(s)]
+  const beyond = (x: number, z: number) => Math.min(Math.hypot(x, z) - reach(), outside(s, x, z))
   const share = (L: Lair) => 0.75 + 0.32 * (L.level - 1)
 
   /** they stand about; `far`: not under his eyes */
@@ -113,13 +115,12 @@ export function makeLairs(w: World): Lairs & { quiet(r: number): void } {
       // after a jump the nearest at once
       if (jump) for (let k = 0; k < 9; k++) question()
     }
-    const quiet = reach()
-    for (const L of near.values()) if (w.land.shut || Math.hypot(L.x - p.x, L.z - p.z) > GO || Math.hypot(L.x, L.z) < quiet) leave(L)
+    for (const L of near.values()) if (w.land.shut || Math.hypot(L.x - p.x, L.z - p.z) > GO || beyond(L.x, L.z) < 0) leave(L)
     if (w.land.shut) return
     let n = 0
     for (const L of near.values()) n += L.left
     for (const q of lots) {
-      if (near.has(q.id) || n >= MOST || Math.hypot(q.x - p.x, q.z - p.z) > COME || Math.hypot(q.x, q.z) < quiet) continue
+      if (near.has(q.id) || n >= MOST || Math.hypot(q.x - p.x, q.z - p.z) > COME || beyond(q.x, q.z) < 0) continue
       const was = s.dens[q.id]
       let left = q.most
       if (was) {
@@ -143,7 +144,7 @@ export function makeLairs(w: World): Lairs & { quiet(r: number): void } {
   }
 
   return {
-    reach, of: id => near.get(id),
+    reach, beyond, of: id => near.get(id),
     /** for the tools: a territory of that size whatever the fire says */
     quiet(r: number) { told = r },
     fell(id) {

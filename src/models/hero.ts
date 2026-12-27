@@ -12,6 +12,7 @@ import type { Hero, Weapon } from '../core/types.ts'
 import type { HeroPuppet } from './types.ts'
 import { TAU, clamp, damp, lerp, smooth, wrapAngle } from '../core/math.ts'
 import { Pose, aim, elbow, key, type Track } from './boss/kit.ts'
+import { Geo } from '../render/geo.ts'
 import { BONE, JOINT, flap, foot, foreArm, head, hips, shin, thigh, torso, upperArm, type Rank } from './hero/figure.ts'
 import { pal } from '../render/palette.ts'
 import { Cloak, Feathers, type Fall } from './hero/soft.ts'
@@ -36,6 +37,8 @@ export interface AnyHero extends Omit<Hero, 'weapon'> {
   pluck?: boolean
   /** a dash is a leap on his own feet, not a ride on the iron horse */
   onFoot?: boolean
+  /** he sits on his own horse, or stands in a boat with an oar */
+  ride?: '' | 'ngua' | 'thuyen'
   /** what he wears, 1 a loincloth .. 5 all of it; left out, all */
   rank?: Rank
 }
@@ -128,6 +131,11 @@ export function makeHero(o: { bare?: boolean; dye?: Map<number, number> } = {}):
   const axeFor = (tier: number) => { let m = axes.get(tier); if (!m) axes.set(tier, (m = put(tier === 1 ? axeStone() : tier === 3 ? axeIron() : axe()))); return m }
   let mAxe = axeFor(2)
   group.add(horse.group)
+  // his own horse and the oar exist only in Loa Thành
+  const steed = o.bare ? new Horse(true) : null, oar = o.bare ? put(paddle()) : null
+  if (steed) group.add(steed.group)
+  if (oar) oar.visible = false
+  let stroke_ = 0
 
   // weapons are built when first carried
   interface Gun extends Omit<Arm, 'geo'> { root: THREE.Group; cord: THREE.Mesh | null }
@@ -302,6 +310,26 @@ export function makeHero(o: { bare?: boolean; dye?: Map<number, number> } = {}):
     }
     g.wrap = 1.0; g.out = 0.55; g.open = 0.62
   }
+  /** Upright in the saddle, reins in both hands; the faster it goes, the lower he sits. */
+  const saddled = (h: AnyHero) => {
+    const s = steed!, y = SADDLE + s.bob * 0.9, k = smooth(3, 13, h.speed)
+    g.hx = 0; g.hy = y + 0.12; g.hz = -0.12; g.hp = 0.1 + s.pitch * 0.6; g.hw = 0; g.hr = 0
+    g.tp = lerp(0.06, 0.44, k) + s.pitch * 0.3; g.tw = 0; g.tr = 0; g.np = lerp(-0.06, 0, k); g.nr = 0
+    g.lx = STIRRUP[0]; g.rx = -STIRRUP[0]; g.ly = g.ry = STIRRUP[1] + s.bob * 0.8 - BONE.sole; g.lz = g.rz = STIRRUP[2] - 0.16; g.lp = g.rp = -0.2; g.fw = 0; g.knee = 1.5
+    g.ax = 0.15; g.bx = -0.15; g.ay = g.by = y + 0.56 + 0.05 * Math.sin(t * 9) * k; g.az = 0.62 + 0.14 * k; g.bz = 0.58 + 0.14 * k; g.both = 0; g.elbow = 0.7
+    g.ep = 1.3; g.ew = -0.2; g.er = 0; g.wrap = lerp(1.3, 1.0, k); g.out = lerp(0.36, 0.55, k); g.open = lerp(1, 0.68, k)
+  }
+  /** At the stern with one long oar, leaning into every pull. Under sail he only steers with it. */
+  const rowing = (h: AnyHero, dt: number) => {
+    const go = smooth(0.3, 3, h.speed), sail = smooth(10.5, 14, h.speed), k = go * (1 - sail * 0.85)
+    stroke_ += dt * lerp(0.6, 4.4, k)
+    const c = Math.cos(stroke_), s = Math.sin(stroke_)
+    g.lz += 0.3; g.rz -= 0.26; g.rx -= 0.05; g.lx += 0.03; g.hy -= 0.05 + 0.04 * k * c; g.hz += 0.12 * k * c
+    g.tp = 0.12 + 0.2 * k * c; g.tw = -0.35 + 0.12 * k * c; g.tr = 0.04 * s; g.np = -0.02; g.nw = 0.2; g.nr = 0
+    g.bx = -0.42 - 0.06 * k * s; g.by = 1.3 + 0.13 * k * s; g.bz = 0.5 + 0.34 * k * c; g.ax = 0.06; g.ay = 1.42 + 0.13 * k * s; g.az = 0.62 + 0.3 * k * c; g.both = 0; g.elbow = 0.8
+    g.wrap = 1.25; g.out = 0.4; g.open = 0.9
+  }
+
   /** On one knee behind the planted weapon, then slowly down until there is little left to see but the cloak. */
   const fallen = () => {
     const k = smooth(0.35, 1.9, since), breath = Math.sin(t * 1.7) * 0.012
@@ -406,12 +434,12 @@ export function makeHero(o: { bare?: boolean; dye?: Map<number, number> } = {}):
       due -= dt
 
       // ---- which pose
-      const down = h.down > RISE, leap = h.dash > 0 && !down && !!h.onFoot, ride = h.dash > 0 && !down && !leap, work = h.gather >= 0 && !ride && !leap && !down
-      const armed = !work && (night > 0.5 || h.sinceShot < 1 || !!h.alert), aims = armed && h.sinceShot < 1.1 && !ride && !leap && !down
+      const down = h.down > RISE, iron = h.dash > 0 && !h.onFoot, sits = h.ride === 'ngua' && !down && !iron && !!steed, afloat = h.ride === 'thuyen' && !down && !!oar, leap = h.dash > 0 && !down && !!h.onFoot && !sits, ride = h.dash > 0 && !down && !leap && !sits, work = h.gather >= 0 && !ride && !leap && !down
+      const armed = !work && !sits && !(afloat && h.sinceShot > 1.1) && (night > 0.5 || h.sinceShot < 1 || !!h.alert), aims = armed && h.sinceShot < 1.1 && !ride && !leap && !down
       if (work && due <= 0) due = STROKE
       const hands = work && (!!h.pluck || h.tool === 0)
       if (hands) { const k = beatOf(h); if (k < pull) turn = -turn; pull = k }
-      const now = down ? 'nga' : leap ? 'ne' : ride ? 'cuoi' : hands ? 'nhat' : work ? 'chat' : aims ? 'ngam' : armed ? 'cam' : 'di'
+      const now = down ? 'nga' : leap ? 'ne' : sits ? 'ngua' : ride ? 'cuoi' : hands ? 'nhat' : work ? 'chat' : aims ? 'ngam' : armed ? 'cam' : afloat ? 'cheo' : 'di'
       const change = now !== state
       if (change) {
         rate = now === 'ngam' || now === 'chat' ? 32 : now === 'ne' ? 26 : now === 'nga' ? 9 : state === 'nga' ? 8 : now === 'cuoi' ? 20 : 13
@@ -419,12 +447,14 @@ export function makeHero(o: { bare?: boolean; dye?: Map<number, number> } = {}):
       }
       const twist = travel(h)
       if (down) fallen()
+      else if (sits) saddled(h)
       else if (ride) riding(armed)
       else if (leap) leaping(armed)
       else if (hands) plucking(h)
       else if (work) chopping(h)
       else if (aims) { if (kind === 'tay') punching(h); else if (kind === 'riu') sweeping(h); else shooting(h) }
       else if (armed) { if (kind === 'tay') fists(1 - smooth(0.2, 1.4, pace)); else if (kind === 'riu') poised(twist); else ready(twist) }
+      else if (afloat) rowing(h, dt)
       else stroll(twist)
       pose.step(dt, change, rate)
       const p = pose.now
@@ -435,12 +465,13 @@ export function makeHero(o: { bare?: boolean; dye?: Map<number, number> } = {}):
       group.position.set(h.x, h.y, h.z)
       group.rotation.y = yaw
       horse.update(dt, ride, group.position, yaw, Math.max(h.speed, 9), hurt)
-      saddle = damp(saddle, ride ? 1 : 0, ride ? 18 : 7, dt)
+      steed?.update(dt, sits, group.position, yaw, h.speed, hurt)
+      saddle = damp(saddle, ride || sits ? 1 : 0, ride || sits ? 18 : 7, dt)
 
       place(p)
       const gone0 = armed || (down && stow < 0.5)
       stow = fresh ? (armed ? 0 : 1) : clamp(stow + (gone0 ? -dt : dt) / 0.24)
-      const belt = hands || (kind === 'riu' ? false : kind === 'tay' ? !work : gone0)
+      const belt = hands || sits || now === 'cheo' || (kind === 'riu' ? false : kind === 'tay' ? !work : gone0)
       haft = fresh ? (belt ? 0 : 1) : clamp(haft + (belt ? -dt : dt) / 0.24)
       hipAt.copy(mHips.position)
       fall.wrap = p.wrap; fall.out = p.out; fall.gust = Math.min(h.speed, 14)
@@ -451,6 +482,11 @@ export function makeHero(o: { bare?: boolean; dye?: Map<number, number> } = {}):
       B.set(...gun.fore).applyQuaternion(gun.root.quaternion).add(gun.root.position)
       A.set(p.ax, p.ay, p.az); A.lerp(B, p.both * (1 - smooth(0, 1, stow)))
       LEFT.copy(A); reach(0, LEFT, p.elbow)
+      if (oar) {
+        oar.visible = now === 'cheo'
+        // from between his hands over the side into the water
+        if (oar.visible) { D.addVectors(HAND, LEFT).multiplyScalar(0.5); P.set(-0.98, 0.42, -0.35); oar.position.copy(P); aim(oar, D.sub(P), FWD) }
+      }
       feathers.step(dt, mHead.matrix, yaw, vel.x, vel.y, p.open)
 
       // carried back to the drum by its spirit: burn out here, light up there
@@ -474,6 +510,13 @@ export function makeHero(o: { bare?: boolean; dye?: Map<number, number> } = {}):
   }
 }
 
+/** An oar of one piece of ironwood: it turns where it lies on the gunwale, the blade down in the water. */
+function paddle() {
+  const g = new Geo()
+  g.cyl(0.045, 0.05, 3.3, 6, 'go', { p: [0, -1.3, 0] }); g.box(0.2, 0.06, 0.06, 'goSam', { p: [0, 1.78, 0] })
+  g.box(0.34, 1.25, 0.06, 'go', { p: [0, -1.75, 0] }); g.box(0.36, 0.1, 0.075, 'son', { p: [0, -1.24, 0] })
+  return g.build()
+}
 const frac = (v: number) => v - Math.floor(v)
 /** Length of a full cycle of two steps, from a walk to a run. */
 const stride = (run: number) => lerp(1.55, 3.3, run)

@@ -964,7 +964,7 @@ export function makeArmy(w: World): Ranks {
     if (lureT[i] > 0) { if (m >= 0 && md < REACH[k] * 0.9) goal[i] = m + 1; else head(i, lureX[i] - x, lureZ[i] - z); return }
     const mx = m >= 0 ? menX[m] : 0, mz = m >= 0 ? menZ[m] : 0
     // Cổ Loa itself nobody enters, and its territory only in anger
-    const safe = m < 0 || (Math.abs(mx) < HALF + 2 && Math.abs(mz) < HALF + 2) || (f.hurtT[i] > 5 && Math.hypot(mx, mz) < w.lairs.reach())
+    const safe = m < 0 || (Math.abs(mx) < HALF + 2 && Math.abs(mz) < HALF + 2) || (f.hurtT[i] > 5 && w.lairs.beyond(mx, mz) < 0)
     if (!safe && L.tired <= 0 && md < NOTICE[k] && L.mad <= 0) { L.mad = 5; w.say({ t: 'thay', kind: FOES[k], x, y: f.y[i], z, n: L.left }) }
     if (!safe && L.mad > 0 && md < 44 && home < LEASH[k]) {
       if (md < NOTICE[k] * 1.4) L.mad = Math.max(L.mad, 3)

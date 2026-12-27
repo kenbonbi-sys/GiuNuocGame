@@ -81,6 +81,7 @@ export class Far extends Sim {
   private own<T>(f: () => T): T { this.mute = true; try { return f() } finally { this.mute = false } }
   override use() { const ok = this.own(() => super.use()); this.ask('use', []); return ok }
   override dash(dx: number, dz: number) { const ok = this.own(() => super.dash(dx, dz)); if (ok) this.ask('dash', [dx, dz]); return ok }
+  override mount() { const ok = this.own(() => super.mount()); this.ask('mount', []); return ok }
   override cast(k: 0 | 1 | 2, x: number, z: number) { const ok = this.own(() => super.cast(k, x, z)); if (ok) this.ask('cast', [k, x, z]); return ok }
   override wield(k: Parameters<Sim['wield']>[0]) { const ok = this.own(() => super.wield(k)); this.ask('wield', [k]); return ok }
   override setKey(...a: Parameters<Sim['setKey']>) { this.own(() => super.setKey(...a)); this.ask('setKey', a) }

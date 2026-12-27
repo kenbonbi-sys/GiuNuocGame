@@ -2,14 +2,16 @@
  * The chieftain: walks, works with his own hands, carries the fallen, fights, falls and gets up, learns. What E would do is
  * decided here too, and so are the numbers of the whole village (`stat`), because they come from what he has learnt.
  */
-import { CHOP, FOE, NEXT_XP, NODE, RES_NAME, SELF, TOOL_NAME, WEAPON, WORK, heart } from '../core/data.ts'
+import { BOAT_COST, CHOP, FOE, HORSE_COST, NEXT_XP, NODE, RES_NAME, RIDE, SELF, TOOL_NAME, WEAPON, WORK, heart } from '../core/data.ts'
 import { HERO } from '../core/heroes.ts'
 import { SELF_SKILLS, SELF_TREE } from '../core/self.ts'
 import { CELL, FOES, HALF, N, RES, SIZE, WATER } from '../core/types.ts'
 import type { Body, Cost, Effect, HeroId, Me, Near, NodeKind, Self, ShotKind, Skill, Stat, Tier, Wild, Work, World } from '../core/types.ts'
-import { TAU, clamp, wrapAngle } from '../../core/math.ts'
+import { TAU, clamp, damp, wrapAngle } from '../../core/math.ts'
 import { crafts } from './band.ts'
 import { PACE } from './fire.ts'
+import { floats, openWater, shore, water, type Place } from './boat.ts'
+import { postNear } from './roads.ts'
 
 const R = 0.5
 /** how fast he turns, on foot and with the iron horse under him, radians a second */
@@ -24,6 +26,8 @@ const PLUCK = 0.3, WINDUP = 0.16, LIFT = 0.18
 const CALM = 4
 /** each level by itself, without any talent */
 const PER_LEVEL = { mau: 6, satThuong: 0.03 }
+/** how fast his own horse and the boat turn; nobody mounts with a foe this near, and a blow brings him out of the saddle only when one is as near as that */
+const BRIDLE = 8, HELM = 2.7, SHY = 7, FRAY = 20
 /** a foe this near on a touch screen makes him leave his work */
 const ALARM = 5
 /** heights of the hand, for blades and for shots */
@@ -176,6 +180,7 @@ export function makeMe(w: World): Me {
 
   const near = (): Near | null => {
     if (me.down > 0 || s.phase === 'thua') return null
+    if (me.mount === 'thuyen') return bank ? tell('thuyen', 'Lên bờ', bank.x, bank.z, -1) : null
     const who = general(false)
     if (who) { const m = w.band.mate(who); return tell('tuong', m.state === 'xa' ? `Gặp ${HERO[who].name}` : `Trò chuyện với ${HERO[who].name}`, m.x, m.z, -1, false, who) }
 
@@ -194,6 +199,8 @@ export function makeMe(w: World): Me {
 
     const c = wild(YES)
     if (c) return tell('gom', NODE[c.kind].verb, c.x, c.z, c.id)
+    if (bank && s.marks.thuyen) return tell('thuyen', 'Xuống thuyền', bank.x, bank.z, -1)
+    if (!s.marks.tuanMa && !w.land.shut && heart(s) > 0) { const q = postNear(me.x, me.z); if (q) { const need = w.town.lack(HORSE_COST); return tell('ngua', need ? `Mua ngựa: thiếu ${listed(need)}` : `Mua ngựa: ${listed(HORSE_COST)}`, q.x, q.z, -1, !!need) } }
     const h = house(plain)
     if (h) return tell('nha', `Xem ${low(WORK[h.kind].name)}`, h.x, h.z, h.id)
 
@@ -207,6 +214,7 @@ export function makeMe(w: World): Me {
     if (l) return tell('nha', `Xem ${low(WORK[l.kind].name)}`, l.x, l.z, l.id)
     if (b) return tell('xac', 'Vai đã nặng, đem xác về lửa', b.x, b.z, b.id, true)
     if (s.phase === 'giac' || s.phase === 'dem') return null
+    if (bank && heart(s) > 1) { const need = w.town.lack(BOAT_COST); return tell('dongThuyen', need ? `Đóng thuyền: thiếu ${listed(need)}` : `Đóng thuyền: ${listed(BOAT_COST)}`, bank.x, bank.z, -1, !!need) }
     const own = general(true)
     if (own) { const m = w.band.mate(own); return tell('tuong', `Trò chuyện với ${HERO[own].name}`, m.x, m.z, -1, false, own) }
     return null
@@ -223,9 +231,11 @@ export function makeMe(w: World): Me {
         const q = byId.get(n.id)!, soft = work(q) === HARD
         if (soft) { q.hitT = 0; w.say({ t: 'cung', need: NODE[q.kind].need, x: n.x, y: n.y, z: n.z }) }
         w.say({ t: 'khong', why: soft ? 'cung' : 'day' })
-      } else w.say({ t: 'khong', why: n.kind === 'nhom' ? 'thieu' : 'day' })
+      } else w.say({ t: 'khong', why: n.kind === 'nhom' || n.kind === 'ngua' || n.kind === 'dongThuyen' ? 'thieu' : 'day' })
       return false
     }
+    // nobody works from the saddle
+    if (me.mount === 'ngua' && n.kind !== 'tuong' && n.kind !== 'nha' && n.kind !== 'thuyen') down()
     switch (n.kind) {
       case 'gom':
         // pressed again at the same thing it simply goes on
@@ -244,8 +254,65 @@ export function makeMe(w: World): Me {
         return ok
       }
       case 'nhom': return w.town.build('loi', 0, 0, 0)
+      case 'ngua': if (!w.town.pay(HORSE_COST)) return false; s.marks.tuanMa = 1; w.say({ t: 'sam', what: 'ngua', x: me.x, y: me.y, z: me.z }); return up()
+      case 'dongThuyen': if (!w.town.pay(BOAT_COST)) return false; s.marks.thuyen = 1; w.say({ t: 'sam', what: 'thuyen', x: n.x, y: n.y, z: n.z }); return true
+      case 'thuyen': return me.mount === 'thuyen' ? ashore() : aboard()
       default: return true // the page opens the talk or the board
     }
+  }
+
+  // ---------------------------------------------------------------- his horse and his boat
+
+  /** water before him to put the boat into, or in the boat the ground to step out on; looked for a few times a second */
+  let bank: Place | null = null, bankT = 0
+  /** how fast horse and boat are going just now; how long the bow has been held against the land */
+  let rein = 0, way = 0, stuck = 0
+  const said = (what: NonNullable<Self['mount']>) => { me.mount = what; rein = me.speed; way = 0; stuck = 0; bank = null; bankT = 0.2; w.say({ t: 'len', what, x: me.x, y: me.y, z: me.z }) }
+  const down = () => { if (me.mount === 'ngua') said('') }
+  const up = () => {
+    if (!s.marks.tuanMa) { w.say({ t: 'khong', why: 'ngua' }); return false }
+    if (w.army.nearest(me.x, me.z, SHY) >= 0) { w.say({ t: 'khong', why: 'giac' }); return false }
+    stop(); said('ngua')
+    return true
+  }
+  const aboard = () => {
+    const q = bank ?? water(w, me.x, me.z, me.face)
+    if (!q || !s.marks.thuyen) return false
+    stop(); me.x = q.x; me.z = q.z; me.face = q.a; said('thuyen')
+    return true
+  }
+  const ashore = (to = me.face) => {
+    const q = shore(w, me.x, me.z, to)
+    if (!q) { w.say({ t: 'khong', why: 'bo' }); return false }
+    me.x = q.x; me.z = q.z; me.face = q.a; me.y = w.land.y(q.x, q.z); said('')
+    return true
+  }
+  const mount = () => {
+    if (me.down > 0 || me.dash > 0) return false
+    if (me.mount === 'ngua') { down(); return true }
+    if (me.mount === 'thuyen') return ashore()
+    // before water it is the boat he means
+    if (s.marks.thuyen && water(w, me.x, me.z, me.face, 0.5) && aboard()) return true
+    return up()
+  }
+  const look2 = () => { bank = me.mount === 'thuyen' ? shore(w, me.x, me.z, me.face) : heart(s) > 0 ? water(w, me.x, me.z, me.face) : null }
+  /** the boat has way on it and turns slowly; along the bank it slides, and held against it he steps out */
+  const row = (mx: number, mz: number, ml: number, dt: number) => {
+    const deep = openWater(w, me.x, me.z), k = Math.min(1, ml)
+    way = damp(way, k * (deep ? RIDE.khoi : RIDE.thuyen), k ? (deep ? 0.9 : 1.6) : 1.1, dt)
+    if (k > 0.15) { const d = wrapAngle(Math.atan2(mx, mz) - me.face); me.face = wrapAngle(me.face + clamp(d, -HELM * dt, HELM * dt)); if (Math.abs(d) > 1.9) way *= Math.exp(-2.5 * dt) }
+    const st = way * dt
+    let ok = false
+    for (const o of [0, 0.5, -0.5, 1, -1, 1.4, -1.4]) {
+      const a = me.face + o, sn = Math.sin(a), cs = Math.cos(a)
+      if (!floats(w, me.x + sn * (st + 3), me.z + cs * (st + 3)) || !floats(w, me.x + sn * st, me.z + cs * st)) continue
+      me.x += sn * st; me.z += cs * st; ok = o === 0
+      if (o) { way *= Math.exp(-1.2 * dt); if (k < 0.15 || Math.abs(o) > 0.9) me.face = wrapAngle(me.face + clamp(o, -dt, dt)) }
+      break
+    }
+    if (!ok && k > 0.4) { stuck += dt; if (stuck > 0.4) { const q = shore(w, me.x, me.z, Math.atan2(mx, mz), 0.7); stuck = 0; if (q) { ashore(Math.atan2(mx, mz)); return } } } else stuck = Math.max(0, stuck - dt * 2)
+    if (!ok) way = Math.min(way, 5)
+    me.speed = way
   }
 
   // ---------------------------------------------------------------- bodies
@@ -293,7 +360,7 @@ export function makeMe(w: World): Me {
     dauN += dmg
     if (dauT <= 0) tellHurt()
     if (me.hp > 0) return
-    me.hp = 0; me.down = SELF.reviveAfter; me.dash = 0; me.speed = 0; firm = 0
+    me.hp = 0; me.down = SELF.reviveAfter; me.dash = 0; me.mount = ''; me.speed = 0; firm = 0
     stop(); shed()
     w.say({ t: 'nga' })
   }
@@ -329,6 +396,7 @@ export function makeMe(w: World): Me {
     if ((mendT -= dt) <= 0) {
       mendT = 0.5; shrine = 0
       for (const b of s.works) if (b.kind === 'mieu' && !b.ruined && b.level > shrine && Math.hypot(b.x - me.x, b.z - me.z) <= WORK.mieu.reach![b.level - 1]) shrine = b.level
+        else if (b.kind === 'don' && !b.ruined && b.level > shrine && Math.hypot(b.x - me.x, b.z - me.z) <= 16) shrine = b.level
       // the iron horse comes with the palace
       if (!s.marks.ngua && heart(s) >= 4) s.marks.ngua = 1
     }
@@ -366,6 +434,9 @@ export function makeMe(w: World): Me {
     const id = me.keys[key], k = id ? skills().find(o => o.id === id) : undefined
     if (!k || me.down > 0) return false
     if ((me.cds[id] ?? 0) > 0) { w.say({ t: 'khong', why: 'hoi' }); return false }
+    // no charge out of a boat, and no skill from the saddle
+    if (me.mount === 'thuyen' && k.move === 'lao') return false
+    down()
     let dx = x - me.x, dz = z - me.z
     const d = Math.hypot(dx, dz)
     if (d < 0.05) { dx = Math.sin(me.face); dz = Math.cos(me.face) } else { dx /= d; dz /= d }
@@ -386,12 +457,14 @@ export function makeMe(w: World): Me {
   // ---------------------------------------------------------------- the dodge and the iron horse
 
   const dash = (dx: number, dz: number) => {
-    if (me.down > 0 || me.dash > 0 || me.dashCd > 0) return false
+    if (me.down > 0 || me.dash > 0 || me.dashCd > 0 || me.mount === 'thuyen') return false
     const d = Math.hypot(dx, dz)
     if (d < 0.05) { rx = Math.sin(me.face); rz = Math.cos(me.face) } else { rx = dx / d; rz = dz / d }
     horse = !!s.marks.ngua; borne = false
-    pace = horse ? HORSE.speed : SELF.dashSpeed
-    me.dash = horse ? HORSE.time : SELF.dashFor
+    // given the spur his own horse leaps ahead
+    const spur = !horse && me.mount === 'ngua'
+    pace = horse ? HORSE.speed : spur ? RIDE.spur : SELF.dashSpeed
+    me.dash = horse ? HORSE.time : spur ? 0.6 : SELF.dashFor
     me.dashCd = horse ? HORSE.cd : SELF.dashCd
     blowT = 0
     stop()
@@ -442,6 +515,9 @@ export function makeMe(w: World): Me {
   /** strikes when ready; returns the heading to hold, or NaN when his hands are free */
   const fight = (): number => {
     const i = w.input, W = WEAPON[me.weapon], reach = stat('tam', W.reach)
+    // from the boat only what flies; and out of the saddle for a blow, when there is somebody to strike
+    if (me.mount === 'thuyen' && W.melee) return NaN
+    if (me.mount === 'ngua') { if (!i.fire || w.army.nearest(me.x, me.z, FRAY) < 0) return NaN; down() }
     let row = -1
     const hand = i.fire && i.hasAim
     if (hand) {
@@ -546,16 +622,27 @@ export function makeMe(w: World): Me {
       me.down = Math.max(0, was - dt); me.speed = 0
       if (was > 0.6 && me.down <= 0.6) home() // carried back to the fire, a moment before he gets up
       if (me.down === 0) { me.hp = me.maxHp * 0.5; me.hurtT = 9; w.say({ t: 'dayLai' }) }
-      me.y = w.land.y(me.x, me.z)
+      // brought down in his boat he floats
+      me.y = Math.max(w.land.y(me.x, me.z), WATER - 0.7)
       return
     }
     mend(dt)
+    if ((bankT -= dt) <= 0) { bankT = 0.2; look2() }
 
     // legs
     let mx = w.input.mx, mz = w.input.mz
     const ml = Math.hypot(mx, mz)
     if (ml > 1) { mx /= ml; mz /= ml }
     let vx: number, vz: number
+    if (me.mount === 'thuyen') {
+      row(mx, mz, ml, dt)
+      me.y = me.mount === 'thuyen' ? WATER + 0.28 : w.land.y(me.x, me.z)
+      if (me.load.length) bear()
+      const want = me.mount === 'thuyen' ? fight() : NaN
+      // he may shoot to the side; the boat keeps its course
+      if (want === want && w.input.fire) me.face = wrapAngle(me.face + clamp(wrapAngle(want - me.face), -HELM * 2 * dt, HELM * 2 * dt))
+      return
+    }
     if (me.dash > 0) {
       me.dash = Math.max(0, me.dash - dt)
       // the horse answers the rein: whatever way is held bends its run
@@ -570,12 +657,15 @@ export function makeMe(w: World): Me {
       }
     } else {
       const deep = WATER - w.land.y(me.x, me.z)
-      const v = stat('chay', SELF.speed) * (deep > 1.1 ? 0.5 : deep > 0.3 ? 0.72 : 1) * Math.max(0.4, 1 - 0.06 * me.load.length) * (me.work >= 0 ? 0.65 : 1)
+      const own = stat('chay', SELF.speed)
+      // a horse needs a few steps to be at full speed, and a few to stand
+      if (me.mount === 'ngua') rein = damp(rein, ml > 0.1 ? own * (RIDE.ngua / SELF.speed) : 0, ml > 0.1 ? 2.6 : 9, dt)
+      const v = (me.mount === 'ngua' ? Math.max(rein, own * 0.6) : own) * (deep > 1.1 ? 0.5 : deep > 0.3 ? 0.72 : 1) * Math.max(0.4, 1 - 0.06 * me.load.length) * (me.work >= 0 ? 0.65 : 1)
       vx = mx * v; vz = mz * v
     }
     if (vx || vz) {
       const ox = me.x, oz = me.z
-      w.grid.walk(me, vx * dt, vz * dt, R)
+      w.grid.walk(me, vx * dt, vz * dt, me.mount ? 0.7 : R)
       // the feet show how far he really got
       me.speed = Math.hypot(me.x - ox, me.z - oz) / dt
       // a run ends at a wall
@@ -594,11 +684,12 @@ export function makeMe(w: World): Me {
       }
     }
     if (want !== want) want = vx || vz ? Math.atan2(vx, vz) : me.face
-    me.face = wrapAngle(me.face + clamp(wrapAngle(want - me.face), -TURN * dt, TURN * dt))
+    const quick = (me.mount ? BRIDLE : TURN) * dt
+    me.face = wrapAngle(me.face + clamp(wrapAngle(want - me.face), -quick, quick))
   }
 
   return {
-    stat, hurt, xp, near, use, dash, cast, learn, setKey, skills, step,
+    stat, hurt, xp, near, mount, use, dash, cast, learn, setKey, skills, step,
     wield(k) {
       if (!me.owned.includes(k)) return false
       // changing hands is no way to strike sooner

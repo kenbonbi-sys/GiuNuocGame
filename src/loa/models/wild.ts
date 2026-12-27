@@ -391,7 +391,7 @@ export function wildStump(kind: NodeKind): BufferGeometry | null {
 
 // ------------------------------------------------------------------ the rest of the land
 
-export type Prop = 'thuyenGiac' | 'ai' | 'trai' | 'xeXac' | 'bia' | 'coc' | 'nam' | 'hoa' | 'lau' | 'sen' | 'buiCay' | 'cayDo' | 'daRong' | 'diaPhuong' | 'cocMoc' | 'thungTen' | 'leuGiac' | 'moDat' | 'hangThu' | 'coBien' | 'bepTrai' | 'tramNgua'
+export type Prop = 'thuyenGiac' | 'ai' | 'trai' | 'xeXac' | 'bia' | 'coc' | 'nam' | 'hoa' | 'lau' | 'sen' | 'buiCay' | 'cayDo' | 'daRong' | 'diaPhuong' | 'cocMoc' | 'thungTen' | 'leuGiac' | 'moDat' | 'hangThu' | 'coBien' | 'bepTrai' | 'tramNgua' | 'thuyenMinh' | 'bienDao'
 interface Made { g: Geo; height: number; lamps?: V3[] }
 
 /** A fire over a heap of logs or in a bowl; `r` its width. It is drawn by fx/blaze.ts, here are only its coals. */
@@ -718,6 +718,48 @@ function postHorse(g: Geo) {
   sheet(g, [-0.4, 0.32].map(z => [-0.35, -0.22, 0, 0.22, 0.35].map((x): V3 => [x, 1.36 - Math.abs(x) ** 2 * 3.6, z])), 'son'); g.box(0.3, 0.13, 0.5, 'goSam', { p: [0, 1.4, -0.04] })
 }
 
+/** Our own boat, long and low, of planks tied and tarred: a brown sail on a bamboo mast before, room for four behind it. He stands at z = -1.9; y = 0 is the water. */
+function thuyenMinh(): Made {
+  const g = new Geo(), L = 4.3, N = 12
+  const half = (u: number) => 0.92 * Math.max(0.05, 1 - Math.abs(u) ** (u > 0 ? 2.3 : 3.2)), rim = (u: number) => 0.52 + (u > 0 ? 0.95 * u ** 3 : 0.6 * Math.abs(u) ** 3.4), keel = (u: number) => -0.42 + 0.95 * Math.abs(u) ** 3.6
+  const rows = (f: (u: number) => V3[]) => Array.from({ length: N + 1 }, (_, i) => f((i / N) * 2 - 1))
+  const side = (s: number, k0: number, k1: number, c: PalName, lift = 0) => sheet(g, rows(u => { const at_ = (k: number): V3 => [s * (half(u) * lerp(0.36, 1, Math.sqrt(k)) + lift), lerp(keel(u), rim(u), k), u * L * lerp(0.9, 1, k)]; const q = [at_(k0), at_((k0 + k1) / 2), at_(k1)]; return s > 0 ? q : q.reverse() }), c, { flat: false })
+  for (const s of [1, -1]) {
+    side(s, 0, 0.6, 'mocSam'); side(s, 0.6, 0.86, 'go'); side(s, 0.84, 1, 'son', 0.015)
+    sheet(g, rows(u => { const a: V3 = [s * half(u) * 0.99, rim(u), u * L], b: V3 = [s * Math.max(0, half(u) - 0.12), rim(u) - 0.02, u * L]; return s > 0 ? [a, b] : [b, a] }), 'goSam')
+    // inside of the planks
+    sheet(g, rows(u => { const a: V3 = [s * Math.max(0, half(u) - 0.1), rim(u) - 0.03, u * L * 0.99], b: V3 = [s * half(u) * 0.62, 0.02 + Math.max(0, keel(u)), u * L * 0.95]; return s > 0 ? [a, b] : [b, a] }), 'goSam')
+    // the eye that finds the way
+    g.at([s * 0.5, 0.78, 3.28], () => { g.lathe([[0.17, 0], [0.13, 0.03], [0.001, 0.045]], 10, 'giay', { r: [0, 0, -s * 1.35] }); g.lathe([[0.085, 0.03], [0.001, 0.07]], 8, 'muc', { r: [0, 0, -s * 1.35] }) }, [0, -s * 0.42, 0])
+  }
+  sheet(g, rows(u => [[half(u) * 0.66, 0.03 + Math.max(0, keel(u)), u * L * 0.95], [-half(u) * 0.66, 0.03 + Math.max(0, keel(u)), u * L * 0.95]]), 'go')
+  for (const z of [-2.9, -0.9, 0.05, 1.0]) g.box(1.56, 0.07, 0.3, 'go', { p: [0, 0.4, z] })
+  // jars, a basket and a coil of rope lie between the thwarts
+  g.lathe([[0.12, 0], [0.2, 0.16], [0.16, 0.34], [0.1, 0.4], [0.13, 0.44]], 8, 'phuSa', { p: [0.42, 0.04, -3.1] }); g.lathe([[0.22, 0], [0.3, 0.2], [0.24, 0.22]], 8, 'rom', { p: [-0.4, 0.04, -3.2] }); g.torus(0.2, 0.055, 12, 4, 'dai', { p: [0.36, 0.1, 1.9], r: [Math.PI / 2, 0, 0] })
+  // mast and sail: matting between battens, bellied by the wind from behind
+  rod(g, [0, -0.1, 2.35], [0, 5.0, 2.2], 0.085, 0.05, 6, 'tre', { cap: false })
+  g.at([0, 0, 2.3], () => {
+    const w = (v: number) => lerp(3.1, 2.0, v ** 1.4), at_ = (s: number, v: number): V3 => [(s - 0.4) * w(v), 1.75 + 2.95 * v + 0.35 * (s - 0.4) * v, 0.1 + 0.42 * Math.sin(Math.PI * s) * (1 - 0.3 * v)], anim: Sway = (_x, y) => [0, 0, 0.012, y * 0.7], n = 5
+    for (let i = 0; i < n; i++) sheet(g, [0, 1].map(k => Array.from({ length: 6 }, (_, j) => at_(j / 5, (i + k) / n))), i % 2 ? 'dai' : 'datSam', { anim, flat: false })
+    for (let i = 0; i <= n; i++) rod(g, add(at_(0, i / n), [-0.08, 0, 0.02]), add(at_(1, i / n), [0.1, 0, 0.02]), 0.04, 0.04, 4, 'tre', { cap: false })
+  }, [0, 0.28, 0])
+  const fly: Sway = (x, y) => { const k = Math.max(0, x); return [0, 0.1 * k, 0.26 * k, -x * 2.6 + y] }
+  g.tris([0.02, 5.05, 2.2, 0.02, 4.55, 2.2, 1.15, 4.8, 2.2], 'son', { anim: fly })
+  return { g, height: 5.1 }
+}
+
+/** On the far islands: a stele on a turtle's back that says whose they are, red flag over it, and a landing stage with a small boat drawn up. */
+function bienDao(): Made {
+  const { g } = bia()
+  bamboo_(g, [1.7, 0, -0.5], [1.76, 6.2, -0.5]); for (let i = 0; i < 6; i++) pebble(g, add(polar(0.34, i * 1.05, 0.09), [1.7, 0, -0.5]), 0.2, [1.1, 0.8, 0.9], i % 2 ? 'da' : 'daSam', i)
+  const fly: Sway = (x, y) => { const k = Math.max(0, x - 1.76); return [0, 0.1 * k, 0.3 * k, -x * 2.2 + y] }, at_ = (u: number, v: number): V3 => [1.78 + u * 2.5, 6.05 - v * 1.6, -0.5 + 0.06 * Math.sin(u * 5)]
+  sheet(g, [0, 0.5, 1].map(v => [0, 0.25, 0.5, 0.75, 1].map(u => at_(u, v))), 'son', { anim: fly, flat: false })
+  // the many-rayed sun of the drums in gold, on both sides
+  for (const z of [0.05, -0.05]) { const t: number[] = [], c = at_(0.48, 0.5); for (let i = 0; i < 10; i++) { const a = (i / 10) * TAU, r = (o: number, k: number): V3 => [c[0] + Math.sin(a + o) * k, c[1] + Math.cos(a + o) * k, c[2] + z]; t.push(...r(-0.31, 0.2), ...r(0.31, 0.2), ...r(0, 0.56), c[0], c[1], c[2] + z, ...r(-0.31, 0.2), ...r(0.31, 0.2)) } g.tris(t, 'vang', { anim: fly }) }
+  for (let i = 0; i < 4; i++) g.at([-2.3, 0.1, 0.5 + i * 0.62], () => g.box(1.5, 0.09, 0.5, 'go'), [0, 0.04 * (i % 2 ? 1 : -1), 0]); for (const x of [-2.95, -1.65]) rod(g, [x, -0.3, 2.6], [x, 0.75, 2.6], 0.08, 0.07, 5, 'goSam')
+  return { g, height: 6.4 }
+}
+
 /** The fire of a camp, a cauldron over it on three spears, logs to sit on. */
 function bepTrai(): Made {
   const g = new Geo()
@@ -769,7 +811,7 @@ function coBien(): Made {
 const bamboo_ = (g: Geo, a: V3, b: V3) => { rod(g, a, b, 0.07, 0.05, 6, 'tre'); for (let i = 1; i < 6; i++) { const p = mix(a, b, i / 6); rod(g, p, add(p, [0, 0.06, 0]), 0.085, 0.085, 6, 'treNon', { cap: false }) } }
 
 const PROP: Record<Prop, () => Made> = {
-  leuGiac, moDat, hangThu, coBien, bepTrai, tramNgua,
+  leuGiac, moDat, hangThu, coBien, bepTrai, tramNgua, thuyenMinh, bienDao,
   thuyenGiac, ai, trai, xeXac, bia, coc, nam, buiCay, cayDo, daRong, diaPhuong, cocMoc, thungTen,
   hoa: () => ({ g: hoaDong(), height: 0.8 }), lau: () => ({ g: lau(), height: 3.1 }), sen: () => ({ g: sen(), height: 1.1 }),
 }
